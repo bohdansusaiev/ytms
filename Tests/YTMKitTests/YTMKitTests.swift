@@ -166,6 +166,23 @@ func fixture(_ name: String) throws -> JSON {
         #expect(stream.isHLS && stream.url.lastPathComponent == "live.m3u8", "the live edge's itag 140 isn't a file")
     }
 
+    /// googlevideo refusing files partway: first a new visitor ID, then HLS for the rest of the run (asked of no one).
+    @Test func refusedFilesFallBackToHLS() async throws {
+        let player: JSON = [
+            "streamingData": [
+                "adaptiveFormats": [["itag": 140, "url": "https://example.com/140", "mimeType": "audio/mp4",
+                                     "contentLength": "5000000"]],
+                "hlsManifestUrl": "https://example.com/song.m3u8",
+            ],
+        ]
+        let client = YTMClient()
+        await client.fileRefused()
+        #expect(await client.cutOff.isEmpty, "the first refusal only renews the visitor ID")
+        await client.fileRefused()
+        let stream = try await client.stream(from: player, client: .visionOS, opus: true)
+        #expect(stream.isHLS && stream.url.lastPathComponent == "song.m3u8")
+    }
+
     @Test func refusals() {
         func error(_ status: String, _ reason: String) -> YTMError? {
             YTMClient.playabilityError(["status": .string(status), "reason": .string(reason)])

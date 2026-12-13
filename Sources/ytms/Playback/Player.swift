@@ -116,6 +116,7 @@ final class Player {
             MainActor.assumeIsolated { self?.itemEnded(ended) }
         }
         registerRemoteCommands()
+        OpusServer.shared.refused = { [weak self] deck in self?.streamRefused(on: deck) }
     }
 
 }
@@ -370,6 +371,18 @@ extension Player {
             lastError = current.error?.localizedDescription ?? "This stream won't play."
             isPlaying = false
             publishNowPlaying()
+        }
+    }
+
+    /// googlevideo stopped giving a deck's song partway (`OpusServer`, which has had `YTMClient` find a way round:
+    /// a new visitor ID, else HLS). The playing song is fetched again and goes on from where it is, a paused one at
+    /// the next Play; a next song is fetched again now.
+    private func streamRefused(on deck: Int) {
+        if fade != nil { finishFade() }
+        if deck == active, let i = index {
+            if isPlaying { start(i, at: position) } else { restored = true }
+        } else if ready?.deck == deck {
+            prepareNext()
         }
     }
 

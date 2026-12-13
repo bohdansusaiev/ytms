@@ -115,7 +115,7 @@ extension YTMClient {
 
     /// The file (Opus, if asked for and there is one), unless it's cut off here and there's HLS to play
     /// instead; always HLS when live (a live stream's itag 140 is its live edge, which AVPlayer can't play
-    /// as a file).
+    /// as a file). The cut-off is probed on the file that would play: a refused Opus file's AAC can pass.
     func stream(from player: JSON, client: ClientProfile, opus: Bool = false) async throws -> ResolvedStream {
         let hls = Self.hlsStream(player)
         if Self.isLive(player) {
@@ -123,11 +123,13 @@ extension YTMClient {
             hls.isLive = true
             return hls
         }
-        let file = Self.fileStream(player)
-        if let file, let hls, await isCutOff(file, client: client) { return hls }
-        if opus, let stream = await opusStream(player) { return stream }
-        guard let stream = file ?? hls else { throw YTMError.noAudioStream }
-        return stream
+        let opusFile = opus ? await opusStream(player) : nil
+        guard let file = opusFile ?? Self.fileStream(player) else {
+            guard let hls else { throw YTMError.noAudioStream }
+            return hls
+        }
+        if let hls, await isCutOff(file, client: client) { return hls }
+        return file
     }
 
     /// itag 251 with its playlist, read from the WebM file's header and index (its first few hundred
@@ -136,7 +138,7 @@ extension YTMClient {
         guard let f = Self.audioFormat(player, itag: 251), let url = URL(string: f["url"].string ?? ""),
               let length = f["contentLength"].string.flatMap({ Int64($0) }),
               let index = Self.byteRange(f["indexRange"]),
-              let head = await bytes(of: url, 0...index.upperBound, timeout: 10),
+              let head = try? await bytes(of: url, 0...index.upperBound, timeout: 10),
               let remux = OpusRemux.head(head, fileLength: length) else { return nil }
         var stream = Self.fileStream(f, url: url, player: player)
         stream.opus = remux
@@ -147,7 +149,7 @@ extension YTMClient {
 
     /// Whether googlevideo refuses this client's file bytes past 1 MiB on this network: one
     /// ranged GET at `offset`, just past the mark by default (403 there means cut off).
-    /// ponytail: probed once per client per run; probe per song if networks flip mid-session.
+    /// ponytail: probed once per client and visitor ID (`fileRefused` renews it); per song if networks flip mid-run.
     func isCutOff(_ file: ResolvedStream, client: ClientProfile, at offset: Int64 = cutOffOffset) async -> Bool {
         guard let length = file.contentLength, length > Self.cutOffOffset else { return false }
         if let known = cutOff[client.name] { return known }
@@ -161,6 +163,23 @@ extension YTMClient {
               status == 403 || (200..<300).contains(status) else { return false }
         cutOff[client.name] = status == 403
         return status == 403
+    }
+
+    /// googlevideo refused an app client's file partway (`opusFragment` threw `YTMError.http`). Seen Dec 2026: a
+    /// run's visitor ID held to each file's first ~1 MiB while new ones got every byte, which `isCutOff`'s probe
+    /// (then of the AAC file only) let through. The first time, the anonymous visitor ID goes, so the next stream
+    /// is asked for, and probed, under a new one; after that, these clients' files count as cut off and their HLS
+    /// plays, for the rest of the run.
+    /// ponytail: one new visitor ID per run; any later refusal (an expired URL's too) means HLS until relaunch.
+    public func fileRefused() {
+        if renewedVisitor {
+            for client in [ClientProfile.visionOS, .iosProducer] { cutOff[client.name] = true }
+        } else {
+            renewedVisitor = true
+            anonymousWeb = nil
+            if auth == nil { web = nil }   // signed out, they ask with webConfig's visitor ID
+            for client in [ClientProfile.visionOS, .iosProducer] { cutOff[client.name] = nil }   // probed again
+        }
     }
 
     // MARK: Reading the player response

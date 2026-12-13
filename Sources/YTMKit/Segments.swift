@@ -15,7 +15,7 @@ extension YTMClient {
     func withPlaylist(_ stream: ResolvedStream) async -> ResolvedStream {
         guard !stream.isHLS, stream.playlist == nil,
               let initRange = stream.initRange, let indexRange = stream.indexRange,
-              let data = await bytes(of: stream.url, indexRange, timeout: 10),
+              let data = try? await bytes(of: stream.url, indexRange, timeout: 10),
               let segments = Self.segments(sidx: data, endingAt: indexRange.upperBound) else { return stream }
         var stream = stream
         stream.segments = segments
@@ -31,15 +31,15 @@ extension YTMClient {
         if let opus = stream.opus {
             var data = opus.initSegment
             for segment in picked {
-                guard let i = all.firstIndex(of: segment), let fragment = await opusFragment(of: stream, at: i)
+                guard let i = all.firstIndex(of: segment), let fragment = try? await opusFragment(of: stream, at: i)
                 else { return nil }
                 data += fragment
             }
             return AudioClip(data: data, startsAt: startsAt)
         }
         guard let initRange = stream.initRange, let first = picked.first, let last = picked.last,
-              let header = await bytes(of: stream.url, initRange, timeout: 15),
-              let body = await bytes(of: stream.url, first.offset...(last.offset + last.size - 1), timeout: 15)
+              let header = try? await bytes(of: stream.url, initRange, timeout: 15),
+              let body = try? await bytes(of: stream.url, first.offset...(last.offset + last.size - 1), timeout: 15)
         else { return nil }
         return AudioClip(data: header + body, startsAt: startsAt)
     }
@@ -57,21 +57,25 @@ extension YTMClient {
         return atEnd ? (picked.reversed(), total - covered) : (picked, 0)
     }
 
-    /// An Opus stream's segment `index` as an MP4 fragment: its WebM clusters fetched and remuxed.
-    public func opusFragment(of stream: ResolvedStream, at index: Int) async -> Data? {
-        guard let opus = stream.opus, opus.segments.indices.contains(index) else { return nil }
+    /// An Opus stream's segment `index` as an MP4 fragment: its WebM clusters fetched and remuxed. Throws
+    /// googlevideo's refusal (`YTMError.http`), or why no answer came (offline, timed out).
+    public func opusFragment(of stream: ResolvedStream, at index: Int) async throws -> Data {
+        guard let opus = stream.opus, opus.segments.indices.contains(index) else { throw YTMError.noAudioStream }
         let segment = opus.segments[index]
-        guard let data = await bytes(of: stream.url, segment.offset...(segment.offset + segment.size - 1), timeout: 15)
-        else { return nil }
-        return OpusRemux.fragment(data, sequence: UInt32(index + 1), timestampScale: opus.timestampScale)
+        let data = try await bytes(of: stream.url, segment.offset...(segment.offset + segment.size - 1), timeout: 15)
+        guard let fragment = OpusRemux.fragment(data, sequence: UInt32(index + 1), timestampScale: opus.timestampScale)
+        else { throw YTMError.badResponse("segment \(index) isn't whole clusters") }
+        return fragment
     }
 
-    func bytes(of url: URL, _ range: ClosedRange<Int64>, timeout: TimeInterval) async -> Data? {
+    /// A byte range of a googlevideo file. Any answer but 206 throws as `YTMError.http`.
+    func bytes(of url: URL, _ range: ClosedRange<Int64>, timeout: TimeInterval) async throws -> Data {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpShouldHandleCookies = false
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
-        guard let (data, response) = try? await session.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 206 else { return nil }
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 206 else { throw YTMError.http(status: status, message: "") }
         return data
     }
 

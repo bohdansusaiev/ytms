@@ -14,6 +14,10 @@ import YTMKit
     private var waiting: [CheckedContinuation<Bool, Never>] = []
     /// What each deck plays, under its name: a deck's next song replaces it, and asks for the old one find nothing.
     private var decks: [Int: (name: String, stream: ResolvedStream)] = [:]
+    /// A deck whose song googlevideo stopped giving: its player fetches the song again (`Player`).
+    var refused: ((Int) -> Void)?
+    /// Each song's segment failures already handled, by name and kind: AVPlayer asks again, and for several at once.
+    private var failures: Set<String> = []
 
     /// Listens, if it isn't already; false where it can't, and AAC plays instead.
     func start() async -> Bool {
@@ -97,7 +101,11 @@ import YTMKit
         case (let stream?, "init.mp4"):
             body = stream.opusInitSegment
         case (let stream?, let file?) where file.hasSuffix(".m4s"):
-            if let i = Int(file.dropLast(4)) { body = await ytm.opusFragment(of: stream, at: i) }
+            if let i = Int(file.dropLast(4)) {
+                do { body = try await ytm.opusFragment(of: stream, at: i) } catch {
+                    await segmentFailed(path[0], segment: i, error)
+                }
+            }
         default: break
         }
         let status = body != nil ? "200 OK" : stream != nil ? "502 Bad Gateway" : "404 Not Found"
@@ -105,5 +113,18 @@ import YTMKit
             + "Connection: close\r\n\r\n"
         connection.send(content: Data(head.utf8) + (body ?? Data()),
                         completion: .contentProcessed { _ in connection.cancel() })
+    }
+
+    /// A segment of the song served as `name` that didn't come. googlevideo refusing it (an HTTP status) has
+    /// `YTMClient` find a way round, then the song's deck fetch it again; no answer at all (offline) is left to
+    /// AVPlayer, which waits and asks again.
+    private func segmentFailed(_ name: String, segment: Int, _ error: any Error) async {
+        let isRefusal = if case YTMError.http = error { true } else { false }
+        guard failures.insert("\(name) \(isRefusal)").inserted else { return }
+        devLog("opus: segment \(segment) didn't come: \(error.localizedDescription)")
+        guard isRefusal else { return }
+        await ytm.fileRefused()
+        // Unless the deck has gone on to another song meanwhile.
+        if let deck = decks.first(where: { $0.value.name == name })?.key { refused?(deck) }
     }
 }
