@@ -60,6 +60,9 @@ struct NowPlayingView: View {
     @AppStorage("nowPlayingPanelWidth") private var panelWidth = Double(WindowChrome.panelWidth)
     @Environment(\.isFullScreen) private var isFullScreen
     @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(FullScreenReveal.self) private var reveal: FullScreenReveal?
     @Environment(\.showsNowPlaying) private var showsNowPlaying
     @State private var extras = SongExtras()
@@ -85,16 +88,23 @@ struct NowPlayingView: View {
                         panel
                             .frame(width: layout.panelWidth)
                             .frame(maxHeight: .infinity)
-                            .background(.black.opacity(0.24), in: .rect(cornerRadius: WindowChrome.panelCornerRadius))
+                            .background(panelFill, in: .rect(cornerRadius: WindowChrome.panelCornerRadius))
+                            .overlay {
+                                if contrast == .increased {
+                                    RoundedRectangle(cornerRadius: WindowChrome.panelCornerRadius)
+                                        .strokeBorder(.white.opacity(0.3))
+                                }
+                            }
                             .clipShape(.rect(cornerRadius: WindowChrome.panelCornerRadius))
                             .overlay(alignment: .leading) {
                                 PanelResizeEdge(width: $panelWidth,
                                                 range: Double(WindowChrome.panelWidth)...Double(layout.maxPanelWidth))
                             }
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                            .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                     }
                 }
-                .animation(.spring(duration: 0.35, bounce: 0.15), value: showsPanel)
+                .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15),
+                           value: showsPanel)
                 .padding(.top, layout.topPadding)
                 .padding(.leading, layout.leadingPadding)
                 .padding(.trailing, layout.trailingPadding)
@@ -113,6 +123,11 @@ struct NowPlayingView: View {
         .focused($hasFocus)
         .onAppear { hasFocus = true }
         .modifier(IdleFade(isOn: isFullScreen))
+    }
+
+    private var panelFill: Color {
+        if reduceTransparency { return Color(white: 0.12) }
+        return contrast == .increased ? .black.opacity(0.55) : .black.opacity(0.24)
     }
 
     /// In the title bar: the panel's tabs, AirPlay, Mini Player. Close is the window toolbar's one
@@ -283,6 +298,7 @@ private struct PlayerColumn: View {
 private struct Transport: View {
     var spacing: CGFloat = 22
     @Environment(Player.self) private var player
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         @Bindable var player = player
@@ -291,6 +307,11 @@ private struct Transport: View {
                 Label("Shuffle", systemImage: "shuffle")
                     .font(.system(size: 18))
                     .frame(width: 38, height: 38)
+                    .overlay(alignment: .bottom) {
+                        if differentiateWithoutColor && player.isShuffled {
+                            Circle().frame(width: 4, height: 4).offset(y: -3)
+                        }
+                    }
                     .contentShape(.circle)
             }
             .foregroundStyle(player.isShuffled ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
@@ -319,6 +340,11 @@ private struct Transport: View {
                 Label("Repeat", systemImage: "repeat")
                     .font(.system(size: 18))
                     .frame(width: 38, height: 38)
+                    .overlay(alignment: .bottom) {
+                        if differentiateWithoutColor && player.repeatAll {
+                            Circle().frame(width: 4, height: 4).offset(y: -3)
+                        }
+                    }
                     .contentShape(.circle)
             }
             .foregroundStyle(player.repeatAll ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
@@ -395,41 +421,5 @@ private struct MoreMenu: View {
     private func copy(_ url: URL) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(url.absoluteString, forType: .string)
-    }
-}
-
-/// The artwork, blurred and saturated, drifting slowly; a still blur with Reduce Motion.
-private struct LivingArtwork: View {
-    let url: URL?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Settings › Appearance › Living artwork; off, like Reduce Motion, the blur stands still.
-    @AppStorage("livingArtwork") private var living = true
-
-    var body: some View {
-        let still = reduceMotion || !living
-        GeometryReader { geo in
-            // Blurred small, flattened, then scaled up to cover the window: it looks the same as
-            // blurring a window-sized picture every frame, for a sliver of the work.
-            let base: CGFloat = 120
-            let fill = max(geo.size.width, geo.size.height) / base * 1.6
-            TimelineView(.animation(paused: still)) { context in
-                let t = still ? 0 : context.date.timeIntervalSinceReferenceDate
-                ArtworkView(url: url)
-                    .frame(width: base, height: base)
-                    .blur(radius: 70 / fill)
-                    .saturation(1.4)
-                    .drawingGroup()
-                    .scaleEffect(fill * (1 + 0.05 * sin(t / 9)))
-                    .rotationEffect(.degrees(6 * sin(t / 13)))
-                    .offset(x: 40 * sin(t / 11), y: 30 * cos(t / 15))
-                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
-            }
-        }
-        .overlay { Color.black.opacity(0.32) }
-        // The design's ground, under a cover still loading or a song without one: never the page.
-        .background(Color(red: 20 / 255, green: 20 / 255, blue: 22 / 255))
-        .clipped()
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
     }
 }

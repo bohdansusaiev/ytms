@@ -1,17 +1,53 @@
 import SwiftUI
 
 /// The mini player's strip, for a corner of the screen: the cover, the song, Play and Next, with a
-/// hairline of progress along the bottom. Under the pointer it adds Save to Playlist, Like, Previous and ⋯.
+/// progress bar tinted from the cover artwork along the bottom. Hovering keeps Play and Next in
+/// place and hints that swiping left reveals Save to Playlist, Like, Previous and ⋯.
 struct MiniPlayerStrip: View {
     @Environment(Player.self) private var player
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var hovering = false
+    /// Whether the secondary controls have been swiped open.
+    @State private var revealed = false
     /// Save to Playlist is open: the + it hangs from stays.
     @State private var saving = false
+    /// Dominant color extracted from the current track's cover artwork.
+    @State private var artworkRGB: ArtworkRGB?
+
+    private static let swipeThreshold: CGFloat = 28
 
     var body: some View {
-        let showsMore = hovering || saving || voiceOver || switchControl
+        let showsMore = revealed || saving || voiceOver || switchControl
+        let fill = artworkRGB?.accessible(for: colorScheme, increasedContrast: contrast == .increased).color
+
+        VStack(spacing: 0) {
+            controlsRow(showsMore: showsMore)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
+                .gesture(revealSwipeGesture)
+            ProgressLine(thickness: 3, fillColor: fill)
+                .clipShape(.capsule)
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .padding(.bottom, 5)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onHover { isHovering in
+            hovering = isHovering
+            if !isHovering && !saving {
+                setRevealed(false)
+            }
+        }
+        .task(id: player.current?.artworkURL) {
+            await loadArtworkColor()
+        }
+    }
+
+    private func controlsRow(showsMore: Bool) -> some View {
         HStack(spacing: 8) {
             ArtworkView(url: player.current?.artworkURL)
                 .frame(width: 44, height: 44)
@@ -28,14 +64,28 @@ struct MiniPlayerStrip: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 2)
+
             if showsMore {
-                SaveToPlaylistButton(song: player.current, isOpen: $saving)
-                    .buttonStyle(GlyphButtonStyle(size: 28))
-                LikeButton(videoID: player.current?.videoID)
-                    .buttonStyle(GlyphButtonStyle(size: 28))
-                Button("Previous", systemImage: "backward.fill", action: player.previous)
-                    .disabled(player.current == nil)
+                Group {
+                    SaveToPlaylistButton(song: player.current, isOpen: $saving)
+                        .buttonStyle(GlyphButtonStyle(size: 28))
+                    LikeButton(videoID: player.current?.videoID)
+                        .buttonStyle(GlyphButtonStyle(size: 28))
+                    Button("Previous", systemImage: "backward.fill", action: player.previous)
+                        .disabled(player.current == nil)
+                }
+                .transition(.opacity)
+            } else if hovering {
+                Button("More Controls", systemImage: "chevron.left") {
+                    setRevealed(true)
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .buttonStyle(GlyphButtonStyle(size: 22))
+                .help("Swipe left for more controls")
+                .transition(.opacity)
             }
+
             Button(player.isPlaying ? "Pause" : "Play",
                    systemImage: player.isPlaying ? "pause.fill" : "play.fill",
                    action: player.togglePlay)
@@ -45,20 +95,56 @@ struct MiniPlayerStrip: View {
                 .disabled(player.current == nil)
             Button("Next", systemImage: "forward.fill", action: player.next)
                 .disabled(player.current == nil)
+
             if showsMore {
                 MiniPlayerOptionsButton(size: 28, onGlass: false)
+                    .transition(.opacity)
             }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(GlyphButtonStyle(size: 32))
         .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .bottom) {
-            ProgressLine(thickness: 2)
-                .clipShape(.capsule)
-                .padding(.horizontal, 14)
+        .padding(.top, 4)
+        .animation(reduceMotion ? nil : .spring(duration: 0.28, bounce: 0.12),
+                   value: showsMore)
+    }
+
+    private var revealSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 14)
+            .onEnded { value in
+                let dx = value.translation.width
+                guard abs(dx) > abs(value.translation.height) else { return }
+                if dx <= -Self.swipeThreshold {
+                    setRevealed(true)
+                } else if dx >= Self.swipeThreshold && !saving {
+                    setRevealed(false)
+                }
+            }
+    }
+
+    private func setRevealed(_ value: Bool) {
+        if reduceMotion {
+            revealed = value
+        } else {
+            withAnimation(.spring(duration: 0.28, bounce: 0.12)) {
+                revealed = value
+            }
         }
-        .contentShape(.rect)
-        .onHover { hovering = $0 }
+    }
+
+    private func loadArtworkColor() async {
+        guard let url = player.current?.artworkURL else {
+            artworkRGB = nil
+            return
+        }
+        guard let image = await Covers.image(for: url), !Task.isCancelled else {
+            if player.current?.artworkURL == url { artworkRGB = nil }
+            return
+        }
+        let extracted = await Task.detached(priority: .utility) {
+            ArtworkColor.dominant(in: image)
+        }.value
+        guard !Task.isCancelled, player.current?.artworkURL == url else { return }
+        artworkRGB = extracted
     }
 }

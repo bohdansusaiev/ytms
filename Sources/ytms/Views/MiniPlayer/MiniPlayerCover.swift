@@ -10,11 +10,15 @@ struct MiniPlayerCover: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
     /// Save to Playlist is open: the controls stay, or the + it hangs from would go with them.
     @State private var saving = false
     @State private var showsInfo = false
     @State private var extras = SongExtras()
+    @State private var scrubberFrame = CGRect.zero
+    @Namespace private var coverSpace
+    private static let progressThickness: CGFloat = 3
 
     var body: some View {
         let song = player.current
@@ -33,16 +37,22 @@ struct MiniPlayerCover: View {
                 } else if showsControls {
                     controls.transition(.opacity)
                 } else {
-                    ProgressLine(thickness: 3)
+                    ProgressLine(thickness: Self.progressThickness)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .transition(.opacity)
                 }
             }
             .clipped()
         .contentShape(.rect)
+        .background {
+            MiniPlayerCoverScroll(player: player, enabled: !showsInfo,
+                                  scrubberFrame: showsControls ? scrubberFrame : .zero,
+                                  restingLineHeight: Self.progressThickness)
+        }
+        .coordinateSpace(name: coverSpace)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.2), value: showsControls)
-        .animation(.easeInOut(duration: 0.2), value: showsInfo)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showsControls)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: showsInfo)
         .environment(\.colorScheme, .dark)
     }
 
@@ -63,6 +73,14 @@ struct MiniPlayerCover: View {
             .font(.system(size: 11, weight: .semibold))
             .buttonStyle(GlyphButtonStyle(size: 24, onGlass: true))
             Spacer(minLength: 0)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    if let trackID = player.current?.id {
+                        MiniPlayerCoverDrag { direction in
+                            if !showsInfo, player.current?.id == trackID { direction.perform(on: player) }
+                        }
+                    }
+                }
             transport
             Spacer(minLength: 0)
             songAndTime
@@ -117,7 +135,10 @@ struct MiniPlayerCover: View {
                     .font(.system(size: 15))
                     .buttonStyle(GlyphButtonStyle(size: 28))
             }
-            SeekBar(thickness: 3, height: 13)
+            SeekBar(thickness: Self.progressThickness, height: 13)
+                .onGeometryChange(for: CGRect.self) { [coverSpace] proxy in
+                    proxy.frame(in: .named(coverSpace))
+                } action: { scrubberFrame = $0 }
             MiniPlayerTimes()
         }
         .padding(.horizontal, 4)
