@@ -2,6 +2,12 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.19] - 2026-12-13
+
+### Bug Fixes
+
+- A song YouTube stops sending partway goes on, from a new visitor ID or YouTube's HLS, and the diagnostic log says why
+
 ## [0.0.18] - 2026-12-13
 
 ### Features
