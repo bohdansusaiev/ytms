@@ -6,6 +6,8 @@ import YTMKit
 struct CommentsPanel: View {
     let extras: SongExtras
     let comments: SongComments
+    /// Optional client-side page size (e.g. 5 in Mini Player) so only a small slice renders per scroll.
+    var pageSize: Int?
     @Environment(Player.self) private var player
 
     var body: some View {
@@ -46,7 +48,7 @@ struct CommentsPanel: View {
                     .padding(.trailing, 14)
                     .padding(.top, 10)
                     .padding(.bottom, 4)
-                    CommentList(comments: comments, isLoading: page == nil)
+                    CommentList(comments: comments, isLoading: page == nil, pageSize: pageSize)
                     CommentComposer(comments: comments, page: page)
                 }
             }

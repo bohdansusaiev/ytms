@@ -23,6 +23,7 @@ final class SongComments {
 
     /// The song these are for.
     private(set) var videoID: String?
+    private let firstPages = SongRequest<String, CommentsPage?>()
     /// The first page (the count, the orders, what posting needs). Nil while it loads; `.success(nil)` when the
     /// song's comments are turned off.
     private(set) var first: Result<CommentsPage?, any Error>?
@@ -47,20 +48,25 @@ final class SongComments {
 
     /// The song's first page, once a song (a failure is tried again the next time the tab shows).
     func load(_ videoID: String?, extras: SongExtras) async {
-        guard let videoID else { return }
+        guard !Task.isCancelled, let videoID else { return }
         if videoID != self.videoID { reset(videoID) }
         if case .success = first { return }
         first = nil
         do {
             var page: CommentsPage?
-            if let token = try await extras.tabIDs(videoID).commentsToken { page = try await ytm.comments(token) }
+            if let token = try await extras.tabIDs(videoID).commentsToken {
+                page = try await firstPages.value(for: videoID) { try await ytm.comments(token) }
+            }
             guard videoID == self.videoID else { return }
             first = .success(page)
             comments = page?.comments ?? []
             continuation = page?.continuation
         } catch where !Task.isCancelled && videoID == self.videoID {
+            devLog("comments: failed (\(error.localizedDescription))")
             first = .failure(error)
-        } catch {}
+        } catch {
+            devLog("comments: cancelled or superseded")
+        }
     }
 
     /// The next page, as the list reaches its end.
