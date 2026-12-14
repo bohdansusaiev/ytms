@@ -29,7 +29,6 @@ struct HistoryView: View {
                     }
                 }
             }
-            .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
