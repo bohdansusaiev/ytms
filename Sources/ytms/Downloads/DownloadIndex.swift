@@ -1,4 +1,13 @@
 import Foundation
+import YTMKit
+
+/// Matches from the local downloads index when searching offline.
+struct DownloadSearchResults: Equatable, Sendable {
+    var songs: [Track] = []
+    var items: [DownloadItem] = []
+
+    var isEmpty: Bool { songs.isEmpty && items.isEmpty }
+}
 
 /// What's downloaded, as saved in Application Support/ytms/downloads.json.
 struct DownloadIndex: Codable, Equatable, Sendable {
@@ -36,5 +45,48 @@ struct DownloadIndex: Codable, Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(self).write(to: url, options: .atomic)
+    }
+
+    /// Searches downloaded songs, albums, and playlists on disk matching every word in `query`.
+    func search(_ query: String, filter: SearchFilter? = nil) -> DownloadSearchResults {
+        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !terms.isEmpty else { return DownloadSearchResults() }
+
+        let wantSongs = filter == nil || filter == .songs || filter == .artists
+        let wantAlbums = filter == nil || filter == .albums || filter == .artists
+        let wantPlaylists = filter == nil || filter == .playlists
+
+        var matchedSongs: [Track] = []
+        if wantSongs {
+            let ready = songs.values.filter { $0.file != nil }
+            let filtered = ready.filter { song in
+                let haystack = filter == .artists
+                    ? [song.artist]
+                    : [song.title, song.artist, song.album ?? ""]
+                return terms.allSatisfy { term in haystack.contains { $0.localizedStandardContains(term) } }
+            }
+            matchedSongs = filtered
+                .sorted { lhs, rhs in
+                    let lhsTitle = terms.allSatisfy { lhs.title.localizedStandardContains($0) }
+                    let rhsTitle = terms.allSatisfy { rhs.title.localizedStandardContains($0) }
+                    if lhsTitle != rhsTitle { return lhsTitle }
+                    return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+                }
+                .map(\.track)
+        }
+
+        var matchedItems: [DownloadItem] = []
+        if wantAlbums || wantPlaylists {
+            matchedItems = items.filter { item in
+                guard (item.kind == .album && wantAlbums) || (item.kind == .playlist && wantPlaylists) else {
+                    return false
+                }
+                guard item.videoIDs.contains(where: { songs[$0]?.file != nil }) else { return false }
+                let haystack = filter == .artists ? [item.subtitle] : [item.title, item.subtitle]
+                return terms.allSatisfy { term in haystack.contains { $0.localizedStandardContains(term) } }
+            }
+        }
+
+        return DownloadSearchResults(songs: matchedSongs, items: matchedItems)
     }
 }

@@ -1,8 +1,49 @@
 import Foundation
 import Testing
+import YTMKit
 @testable import ytms
 
 struct DownloadTests {
+    @MainActor @Test func sharedOwnershipPreservesFiles() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            Downloads.saving.sync {}
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let url = folder.appending(path: "downloads.json")
+        let file = folder.appending(path: "song.m4a")
+        let track = Track(videoID: "T1", title: "Song", artists: [], album: nil, duration: nil,
+                          thumbnails: [], isExplicit: false)
+        let album = DownloadItem(id: "A1", kind: .album, title: "Album", subtitle: "", videoIDs: ["T1"])
+        var index = DownloadIndex()
+        index.songs["T1"] = DownloadedSong(videoID: "T1", title: "Song", artist: "", file: file)
+        try index.write(to: url)
+        try Data([1]).write(to: file)
+        let downloads = Downloads(indexURL: url)
+        await downloads.load()
+        downloads.download(album, tracks: [track])
+        downloads.download(track)
+        downloads.download(track)
+        #expect(downloads.index.items.map(\.kind) == [.song, .album])
+        #expect(downloads.index.songs == index.songs)
+        #expect(downloads.progress.isEmpty)
+
+        downloads.remove(videoID: "T1")
+        #expect(downloads.index.items == [album])
+        #expect(downloads.files(album) == [file])
+
+        downloads.download(track)
+        downloads.remove(album)
+        #expect(downloads.index.items.map(\.kind) == [.song])
+        #expect(downloads.index.songs == index.songs)
+
+        downloads.download(album, tracks: [track])
+        downloads.remove(videoID: "T1")
+        downloads.remove(album)
+        #expect(downloads.index.songs.isEmpty)
+        #expect(downloads.index.items.isEmpty)
+    }
+
     @Test func theIndexRoundTripsAndForgetsFilesDeletedInFinder() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "ytms-index-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -55,5 +96,30 @@ struct DownloadTests {
         #expect(SongDownload.safeName("   ") == "Unknown")
         let long = SongDownload.safeName(String(repeating: "音", count: 120))   // 3 bytes each
         #expect(long.utf8.count <= 200 && long.allSatisfy { $0 == "音" })
+    }
+
+    @Test func offlineSearchMatchesDownloadedSongsAlbumsAndPlaylists() {
+        let file = URL(filePath: "/tmp/rise.m4a")
+        var index = DownloadIndex()
+        index.songs["s1"] = DownloadedSong(videoID: "s1", title: "Rise", artist: "Frequency",
+                                           album: "Nightfall", file: file, size: 100)
+        index.songs["s2"] = DownloadedSong(videoID: "s2", title: "Queued Rise", artist: "Frequency")
+        index.items = [
+            DownloadItem(id: "s1", kind: .song, title: "Rise", subtitle: "Frequency", videoIDs: ["s1"]),
+            DownloadItem(id: "MPREb_1", kind: .album, title: "Nightfall", subtitle: "Frequency", videoIDs: ["s1"]),
+            DownloadItem(id: "VLPL1", kind: .playlist, title: "Morning Rise", subtitle: "", videoIDs: ["s1"]),
+        ]
+
+        let all = index.search("rise")
+        #expect(all.songs.map(\.videoID) == ["s1"], "queued songs without a file are excluded")
+        #expect(all.items.map(\.id) == ["VLPL1"])
+
+        let albums = index.search("frequency", filter: .albums)
+        #expect(albums.songs.isEmpty)
+        #expect(albums.items.map(\.id) == ["MPREb_1"])
+
+        let artists = index.search("frequency", filter: .artists)
+        #expect(artists.songs.map(\.videoID) == ["s1"])
+        #expect(artists.items.map(\.id) == ["MPREb_1"])
     }
 }

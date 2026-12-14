@@ -1,15 +1,16 @@
 import AppKit
 import SwiftUI
 
-/// A download: cover, title, what it is ("Album · Marsh · 11 songs"), and its size once it's here,
-/// or how far along it is. Clicking plays it; right-click removes it or shows its files.
+/// A download row: cover, title, summary, and size or download progress.
+/// Collections open their Downloads hierarchy view when `onOpen` is provided; songs play directly.
 struct DownloadRow: View {
     let item: DownloadItem
+    var onOpen: (() -> Void)?
     @Environment(Downloads.self) private var downloads
     @Environment(Player.self) private var player
 
     var body: some View {
-        Button(action: play) {
+        Button(action: primaryAction) {
             HStack(spacing: 12) {
                 ArtworkView(url: item.artworkURL)
                     .frame(width: 38, height: 38)
@@ -20,7 +21,6 @@ struct DownloadRow: View {
                 }
                 .lineLimit(1)
                 Spacer(minLength: 8)
-                // How far along while it downloads; its size once it's here.
                 HStack(spacing: 8) {
                     let size = downloads.size(of: item)
                     if let share = downloads.progress(of: item) {
@@ -31,7 +31,12 @@ struct DownloadRow: View {
                     } else if size > 0 {
                         Text(size, format: .byteCount(style: .file))
                     } else {
-                        Text("Waiting")   // left from a download that went offline; it carries on at launch
+                        Text("Waiting")
+                    }
+                    if onOpen != nil && item.kind != .song {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
                     }
                 }
                 .font(.callout)
@@ -45,8 +50,18 @@ struct DownloadRow: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            Button("Play", systemImage: "play.fill", action: play)
+            Divider()
             Button("Remove Download", systemImage: "trash", action: remove)
             Button("Show in Finder", systemImage: "folder", action: showInFinder)
+        }
+    }
+
+    private func primaryAction() {
+        if let onOpen, item.kind != .song {
+            onOpen()
+        } else {
+            play()
         }
     }
 

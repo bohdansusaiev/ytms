@@ -21,19 +21,31 @@ final class Downloads {
 
     static let defaultFolder = URL.musicDirectory.appending(path: "ytms", directoryHint: .isDirectory)
     private static let limit = 2
-    nonisolated private static let indexURL = URL.applicationSupportDirectory.appending(path: "ytms/downloads.json")
+    private let indexURL: URL
     /// Index writes, in order, off the main thread.
-    nonisolated private static let saving = DispatchQueue(label: "ytms.downloads", qos: .utility)
+    nonisolated static let saving = DispatchQueue(label: "ytms.downloads", qos: .utility)
 
     @ObservationIgnored private var queue: [String] = []
     @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var refreshed = false
 
+    init(indexURL: URL = URL.applicationSupportDirectory.appending(path: "ytms/downloads.json")) {
+        self.indexURL = indexURL
+    }
+
     // MARK: - What's here
 
     /// Downloaded or on its way.
     func contains(_ videoID: String) -> Bool { index.songs[videoID] != nil }
+
+    /// On disk and ready to play offline.
+    func isDownloaded(_ videoID: String) -> Bool { index.songs[videoID]?.file != nil }
+
+    /// Searches downloaded songs, albums, and playlists on disk (for offline search).
+    func search(_ query: String, filter: SearchFilter? = nil) -> DownloadSearchResults {
+        index.search(query, filter: filter)
+    }
 
     func contains(item id: String) -> Bool { index.items.contains { $0.id == id } }
 
@@ -47,6 +59,23 @@ final class Downloads {
         guard item.videoIDs.contains(where: { progress[$0] != nil }) else { return nil }
         let shares = item.videoIDs.map { progress[$0] ?? (index.songs[$0]?.file == nil ? 0 : 1) }
         return shares.reduce(0, +) / Double(shares.count)
+    }
+
+    /// Items that currently have at least one song queued or downloading.
+    var activeItems: [DownloadItem] {
+        index.items.filter { progress(of: $0) != nil }
+    }
+
+    /// Overall share (0...1) across all currently active downloads; nil when idle.
+    var overallProgress: Double? {
+        let active = activeItems
+        guard !active.isEmpty else { return nil }
+        let ids = Self.unique(active.flatMap(\.videoIDs))
+        guard !ids.isEmpty else { return nil }
+        let sum = ids.reduce(0.0) { total, id in
+            total + (progress[id] ?? (index.songs[id]?.file == nil ? 0 : 1))
+        }
+        return sum / Double(ids.count)
     }
 
     /// The item's songs, in order, to play.
@@ -74,7 +103,7 @@ final class Downloads {
 
     /// A song on its own: a row of its own.
     func download(_ track: Track) {
-        guard !contains(track.videoID) else { return }
+        guard !index.items.contains(where: { $0.id == track.videoID && $0.kind == .song }) else { return }
         index.items.insert(DownloadItem(id: track.videoID, kind: .song, title: track.title,
                                         subtitle: track.artists.map(\.name).joined(separator: ", "),
                                         artworkURL: track.thumbnails.url(atLeast: 120), videoIDs: [track.videoID]),
@@ -167,8 +196,14 @@ final class Downloads {
         discard(item.videoIDs.filter { !held.contains($0) })
     }
 
-    /// A song, from whichever rows hold it (the song menu's Remove Download).
-    func remove(videoID: String) { discard([videoID]) }
+    /// Remove the standalone row first. Without one, remove the song from every collection.
+    func remove(videoID: String) {
+        if index.items.contains(where: { $0.id == videoID && $0.kind == .song }) {
+            index.items.removeAll { $0.id == videoID && $0.kind == .song }
+            if index.items.contains(where: { $0.videoIDs.contains(videoID) }) { return }
+        }
+        discard([videoID])
+    }
 
     func removeAll() {
         for task in running.values { task.cancel() }
@@ -208,14 +243,14 @@ final class Downloads {
     func load() async {
         guard !loaded else { return }
         loaded = true
-        index = await Self.readIndex()
+        index = await Self.readIndex(from: indexURL)
         let pending = Self.unique(index.items.flatMap(\.videoIDs).filter { index.songs[$0]?.file == nil })
         queue += pending
         for id in pending { progress[id] = 0 }
         pump()
     }
 
-    @concurrent nonisolated private static func readIndex() async -> DownloadIndex {
+    @concurrent nonisolated private static func readIndex(from indexURL: URL) async -> DownloadIndex {
         var index = DownloadIndex.read(from: indexURL)
         index.dropMissingFiles()
         return index
@@ -269,7 +304,7 @@ final class Downloads {
     }
 
     private func save() {
-        let index = self.index, url = Self.indexURL
+        let index = self.index, url = indexURL
         Self.saving.async { try? index.write(to: url) }
     }
 

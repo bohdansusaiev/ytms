@@ -5,7 +5,7 @@ import YTMKit
 /// whole (its songs, in order).
 struct DownloadItem: Codable, Hashable, Sendable, Identifiable {
     enum Kind: String, Codable, Sendable {
-        case song, album, playlist
+        case song, album, playlist, topSongs
     }
 
     /// The song's video id, or the album's (`MPREb_…`) or playlist's (`VL…`) browse id.
@@ -24,6 +24,7 @@ struct DownloadItem: Codable, Hashable, Sendable, Identifiable {
         case .song: ["Song", subtitle]
         case .album: ["Album", subtitle, count]
         case .playlist: ["Playlist", subtitle, count]
+        case .topSongs: ["Top songs", subtitle, count]
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -41,6 +42,9 @@ struct DownloadItem: Codable, Hashable, Sendable, Identifiable {
                              artists: [], thumbnails: art, isExplicit: false))
         case .playlist:
             .playlist(PlaylistCard(browseID: id, title: title, subtitle: (["Playlist"] + by).joined(separator: " • "),
+                                   thumbnails: art))
+        case .topSongs:
+            .playlist(PlaylistCard(browseID: id, title: title, subtitle: (["Top songs"] + by).joined(separator: " • "),
                                    thumbnails: art))
         }
     }
