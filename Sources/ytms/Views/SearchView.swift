@@ -1,87 +1,321 @@
 import SwiftUI
 import YTMKit
 
-/// Search results: filter chips, the top result, then the results.
+/// Unified contextual search: scope (where) and category (what) are independent.
+/// Local results (Library, Downloads, Liked) render immediately; catalogue results stream in asynchronously.
 struct SearchView: View {
     let query: String
+    @Binding var context: SearchContext
+    @Environment(Account.self) private var account
+    @Environment(Downloads.self) private var downloads
     @Environment(Player.self) private var player
-    @State private var filter: SearchFilter?
-    @State private var results: SearchResults?
-    @State private var error: String?
+    @Environment(\.page) private var page
+    @State private var startedLiked: Bool
+    @State private var onlineResults: SearchResults?
+    @State private var loadingOnline = false
+    @State private var onlineError: String?
+    @State private var columns = 6
+
+    init(query: String, context: Binding<SearchContext>) {
+        self.query = query
+        _context = context
+        _startedLiked = State(initialValue: context.wrappedValue.scope == .liked)
+    }
+
+    private var availableScopes: [SearchScope] {
+        startedLiked || context.scope == .liked
+            ? [.everywhere, .library, .liked, .downloads]
+            : [.everywhere, .library, .downloads]
+    }
+
+    private var activeQuery: MusicQuery {
+        MusicQuery(query, context: context)
+    }
+
+    private var catalogueItems: [ShelfItem] {
+        guard context.scope == .everywhere, let onlineResults else { return [] }
+        var items: [ShelfItem] = []
+        if let top = onlineResults.topResult { items.append(top) }
+        for section in onlineResults.sections { items.append(contentsOf: section.items) }
+        return items
+    }
+
+    private var hits: [MusicHit] {
+        activeQuery.results(library: account.library.searchable,
+                            downloads: downloads.index.searchable,
+                            liked: account.liked ?? [],
+                            catalogue: catalogueItems)
+    }
+
+    private var personalHits: [MusicHit] {
+        hits.filter { $0.inLibrary || $0.downloaded }
+    }
+
+    private var catalogueHits: [MusicHit] {
+        hits.filter { !$0.inLibrary && !$0.downloaded }
+    }
 
     var body: some View {
         ScrollView {
-            // Not lazy: a few sections, and a lazy stack round the shelves' lazy grids never settled for some
-            // results ("argy"): the page relaid itself out without end, the app spinning at full CPU.
-            VStack(alignment: .leading, spacing: 24) {
-                Picker("Show", selection: $filter) {
-                    Text("All").tag(SearchFilter?.none)
-                    ForEach(SearchFilter.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-
-                if let top = results?.topResult {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Top result").font(.title2.bold())
-                        if let track = top.track {
-                            Button { TrackActions.play([track], from: track, on: player) } label: {
-                                CardView(item: top, size: 180)
-                            }
-                                .buttonStyle(.plain)
-                                .modifier(TrackActions(tracks: [track], start: track))
-                        } else {
-                            PageLink(item: top) { CardView(item: top, size: 180) }
-                        }
-                    }
-                }
-                ForEach(results?.sections ?? []) { section in
-                    VStack(alignment: .leading) {
-                        if section.items.allSatisfy({ $0.track != nil }) {
-                            trackList(section)
-                        } else {
-                            ShelfView(shelf: section)
-                        }
-                    }
+            VStack(alignment: .leading, spacing: 20) {
+                controls
+                if context.scope == .everywhere {
+                    everywhereContent
+                } else if !hits.isEmpty {
+                    hitSections(hits, showMembershipBadges: false)
                 }
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
-        .pageStatus {
-            if let error {
-                ContentUnavailableView("Search failed", systemImage: "magnifyingglass", description: Text(error))
-            } else if results == nil {
+        .shelfColumns($columns)
+        .pageStatus { statusOverlay }
+        .navigationTitle(query)
+        .onChange(of: context.scope) { _, next in
+            if next == .liked { startedLiked = true }
+        }
+        .task(id: [query, context.scope.label, context.filter?.rawValue ?? ""]) { await loadOnline() }
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Scope", selection: $context.scope) {
+                ForEach(availableScopes, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    categoryChip(nil, title: String(localized: "All"))
+                    ForEach(SearchFilter.allCases, id: \.self) { category in
+                        categoryChip(category, title: category.rawValue.capitalized)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+        }
+    }
+
+    private func categoryChip(_ value: SearchFilter?, title: String) -> some View {
+        let selected = context.filter == value
+        return Button {
+            context.filter = value
+        } label: {
+            Text(title)
+                .font(.callout.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(selected ? AnyShapeStyle(.tint.opacity(0.16)) : AnyShapeStyle(.fill.tertiary),
+                            in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var everywhereContent: some View {
+        let personal = personalHits
+        let catalogue = catalogueHits
+
+        if !personal.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("In Your Library").font(.title2.bold())
+                hitList(personal, showMembershipBadges: true)
+            }
+        }
+
+        if let onlineError, !personal.isEmpty {
+            HStack(spacing: 8) {
+                Image(systemName: "wifi.slash")
+                Text("Offline — showing results from your library and downloads")
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .help(onlineError)
+        } else if loadingOnline, !personal.isEmpty {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Searching YouTube Music…").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+
+        if !catalogue.isEmpty {
+            if !personal.isEmpty && context.filter != nil {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("YouTube Music").font(.title2.bold())
+                    hitList(catalogue, showMembershipBadges: false)
+                }
+            } else {
+                hitSections(catalogue, showMembershipBadges: false)
+            }
+        }
+    }
+
+    @ViewBuilder private var statusOverlay: some View {
+        if hits.isEmpty {
+            if let onlineError, context.scope == .everywhere {
+                ContentUnavailableView("Search failed", systemImage: "magnifyingglass",
+                                       description: Text(onlineError))
+            } else if loadingOnline && context.scope == .everywhere {
                 ProgressView()
-            } else if results?.sections.isEmpty == true && results?.topResult == nil {
+            } else {
                 ContentUnavailableView.search(text: query)
             }
         }
-        .navigationTitle(query)
-        .task(id: [query, filter?.rawValue]) { await load() }
     }
 
-    private func trackList(_ section: Shelf) -> some View {
-        let tracks = section.items.compactMap(\.track)
-        return VStack(alignment: .leading, spacing: 4) {
-            if let title = section.title { Text(title).font(.title2.bold()).padding(.bottom, 6) }
-            ForEach(tracks) { track in
-                Button { TrackActions.play(tracks, from: track, on: player) } label: { TrackRow(track: track) }
-                    .buttonStyle(.plain)
-                    .modifier(TrackActions(tracks: tracks, start: track))
-                Divider()
+    @ViewBuilder
+    private func hitSections(_ list: [MusicHit], showMembershipBadges: Bool) -> some View {
+        if context.filter != nil {
+            hitList(list, showMembershipBadges: showMembershipBadges)
+        } else {
+            let groups = SearchHitGroup.grouped(list)
+            ForEach(groups) { group in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(group.title).font(.title2.bold())
+                    hitList(group.hits, showMembershipBadges: showMembershipBadges)
+                }
             }
         }
     }
 
-    private func load() async {
-        error = nil
-        results = nil
+    @ViewBuilder
+    private func hitList(_ list: [MusicHit], showMembershipBadges: Bool) -> some View {
+        let trackHits = list.filter { $0.item.track != nil }
+        let cardHits = list.filter { $0.item.track == nil }
+
+        if !cardHits.isEmpty {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: columns),
+                      alignment: .leading, spacing: 18) {
+                ForEach(cardHits) { hit in
+                    cardTile(hit, showMembershipBadges: showMembershipBadges)
+                }
+            }
+        }
+
+        if !trackHits.isEmpty {
+            let tracks = trackHits.compactMap(\.item.track)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(trackHits) { hit in
+                    if let track = hit.item.track {
+                        Button { TrackActions.play(tracks, from: track, on: player) } label: {
+                            HStack(spacing: 6) {
+                                TrackRow(track: track)
+                                if showMembershipBadges && hit.inLibrary {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
+                                        .help("In Your Library")
+                                        .accessibilityLabel("In Your Library")
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .modifier(TrackActions(tracks: tracks, start: track))
+                        Divider()
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func cardTile(_ hit: MusicHit, showMembershipBadges: Bool) -> some View {
+        let card = CardView(item: hit.item)
+            .overlay(alignment: .topTrailing) {
+                if showMembershipBadges && (hit.inLibrary || hit.downloaded) {
+                    HStack(spacing: 4) {
+                        if hit.inLibrary {
+                            Image(systemName: "checkmark.circle.fill")
+                                .help("In Your Library")
+                                .accessibilityLabel("In Your Library")
+                        }
+                        if hit.downloaded {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .help("Downloaded")
+                                .accessibilityLabel("Downloaded")
+                        }
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.6), in: .capsule)
+                    .padding(6)
+                }
+            }
+
+        if case .artist(let artist) = hit.item, artist.browseID.hasPrefix("local:") {
+            Button { page?.wrappedValue = .downloads } label: { card }
+                .buttonStyle(.plain)
+        } else {
+            PageLink(item: hit.item) { card }
+        }
+    }
+
+    private func loadOnline() async {
+        onlineError = nil
+        onlineResults = nil
+        guard context.scope == .everywhere else {
+            loadingOnline = false
+            return
+        }
+        loadingOnline = true
         do {
-            results = try await ytm.search(query, filter: filter)
+            onlineResults = try await activeQuery.online(using: ytm)
+            loadingOnline = false
+        } catch is CancellationError {
+            return
         } catch {
-            self.error = error.localizedDescription
+            onlineError = error.localizedDescription
+            loadingOnline = false
+        }
+    }
+}
+
+/// Groups mixed search hits into display sections for the "All" category.
+struct SearchHitGroup: Identifiable {
+    enum Kind: String, CaseIterable {
+        case artists, albums, playlists, songs, videos, podcasts
+
+        var title: String {
+            switch self {
+            case .artists: String(localized: "Artists")
+            case .albums: String(localized: "Albums")
+            case .playlists: String(localized: "Playlists")
+            case .songs: String(localized: "Songs")
+            case .videos: String(localized: "Videos")
+            case .podcasts: String(localized: "Podcasts")
+            }
+        }
+
+        static func of(_ item: ShelfItem) -> Kind? {
+            switch item {
+            case .artist: .artists
+            case .album: .albums
+            case .playlist(let p): p.browseID.hasPrefix("MPSP") ? .podcasts : .playlists
+            case .track(let t): t.isVideo ? .videos : .songs
+            case .button: nil
+            }
+        }
+    }
+
+    let kind: Kind
+    let hits: [MusicHit]
+    var id: Kind { kind }
+    var title: String { kind.title }
+
+    static func grouped(_ hits: [MusicHit]) -> [SearchHitGroup] {
+        var buckets: [Kind: [MusicHit]] = [:]
+        for hit in hits {
+            guard let kind = Kind.of(hit.item) else { continue }
+            buckets[kind, default: []].append(hit)
+        }
+        return Kind.allCases.compactMap { kind in
+            guard let list = buckets[kind], !list.isEmpty else { return nil }
+            return SearchHitGroup(kind: kind, hits: list)
         }
     }
 }

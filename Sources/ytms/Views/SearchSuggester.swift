@@ -53,21 +53,35 @@ import YTMKit
         let typed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if let link = YouTubeLink(typed) { return suggest(link, typed: typed, respond: respond) }
         let recent = parent?.recent.matching(typed) ?? []
-        var now = Self.response(typed: typed, recent: recent)
-        guard !typed.isEmpty else { return respond(now) }
+        let context = parent?.searchContext ?? SearchContext()
+        let local = typed.isEmpty ? [] : Array((parent?.localHits(typed) ?? []).prefix(5))
+        var now = Self.response(context: context, recent: recent, local: local)
+        let online = !typed.isEmpty && Self.allowsOnline(context)
+        guard online || !local.isEmpty else { return respond(now) }
         now.phase = .intermediate
         respond(now)
         lookup = Task {
-            try? await Task.sleep(for: .milliseconds(200))   // a pause in the typing
+            var hits: [ShelfItem] = []
+            if online {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled, parent?.searchContext == context else { return }
+                let found = try? await ytm.searchSuggestions(typed)
+                hits = Self.onlineHits(found, excluding: local)
+            }
             guard !Task.isCancelled else { return }
-            let found = try? await ytm.searchSuggestions(typed)
-            let hits = Array(found?.hits.prefix(3) ?? [])
-            let art = await Self.art(for: hits)
-            // A newer keystroke cancelled this one: its answer would be stale.
-            guard !Task.isCancelled else { return }
-            respond(Self.response(typed: typed, recent: recent, queries: found?.queries ?? [],
-                                  hits: Array(zip(hits, art))))
+            let art = await Self.art(for: local.map(\.item) + hits)
+            guard !Task.isCancelled, parent?.searchContext == context else { return }
+            respond(Self.response(context: context, recent: recent, local: local, online: hits, art: art))
         }
+    }
+
+    static func allowsOnline(_ context: SearchContext) -> Bool {
+        context.scope == .everywhere
+    }
+
+    static func onlineHits(_ found: SearchSuggestions?, excluding local: [MusicHit]) -> [ShelfItem] {
+        let ids = Set(local.map(\.id))
+        return Array((found?.hits ?? []).lazy.filter { !ids.contains($0.id) }.prefix(3))
     }
 
     /// A highlighted search puts its text in the field; a hit leaves what was typed.
@@ -124,7 +138,7 @@ import YTMKit
                 lastLink = (typed, target)
                 let actions = target.actions
                 var main = Item(representedValue: .link(target, actions[0]),
-                                attributedTitle: Self.title(target.item.title, weight: .semibold))
+                                attributedTitle: Self.title(target.item.title))
                 main.secondaryTitle = target.kind
                 main.image = art
                 rows = [main] + actions.dropFirst().map { action in
@@ -135,7 +149,7 @@ import YTMKit
             } catch {
                 guard !Task.isCancelled else { return }
                 var row = Item(representedValue: .search(typed), attributedTitle: Self.title(
-                    linkFailure(error), weight: .semibold))
+                    linkFailure(error)))
                 row.secondaryTitle = String(localized: "Return searches for the link instead")
                 row.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
                 rows = [row]
@@ -150,9 +164,8 @@ import YTMKit
 
     // MARK: The menu
 
-    /// Recent searches, then YouTube Music's (the typed part bold), then its top hits.
-    private static func response(typed: String, recent: [String], queries: [String] = [],
-                                 hits: [(ShelfItem, NSImage?)] = []) -> ItemResponse {
+    static func response(context: SearchContext, recent: [String], local: [MusicHit],
+                         online: [ShelfItem] = [], art: [NSImage?] = []) -> ItemResponse {
         var sections: [ItemSection] = []
         if !recent.isEmpty {
             sections.append(ItemSection(title: String(localized: "Recent"), items: recent.map { query in
@@ -161,35 +174,31 @@ import YTMKit
                 return row
             }))
         }
-        let fresh = queries.filter { query in !recent.contains { $0.caseInsensitiveCompare(query) == .orderedSame } }
-        if !fresh.isEmpty {
-            sections.append(ItemSection(items: fresh.map { query in
-                var row = Item(representedValue: .search(query), attributedTitle: title(query, bold: typed))
-                row.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
-                return row
-            }))
-        }
-        let hitRows = hits.map { hit, art in
-            var row = Item(representedValue: .hit(hit), attributedTitle: title(hit.title, weight: .semibold))
-            row.secondaryTitle = kind(of: hit)
-            row.image = art
+        var pictures = art.makeIterator()
+        func hitRow(_ item: ShelfItem, downloaded: Bool) -> Item {
+            var row = Item(representedValue: .hit(item), attributedTitle: title(item.title))
+            row.secondaryTitle = kind(of: item) + (downloaded ? " ↓" : "")
+            row.image = pictures.next() ?? nil
             return row
         }
-        if !hitRows.isEmpty { sections.append(ItemSection(items: hitRows)) }
+        if !local.isEmpty {
+            sections.append(ItemSection(title: context.localSectionTitle, items: local.map {
+                hitRow($0.item, downloaded: $0.downloaded)
+            }))
+        }
+        if !online.isEmpty {
+            sections.append(ItemSection(title: String(localized: "YouTube Music"), items: online.map {
+                hitRow($0, downloaded: false)
+            }))
+        }
         var response = ItemResponse(itemSections: sections)
         response.phase = .final
         return response
     }
 
-    /// In the system font (an attributed title without one falls back to Helvetica), `bold` in bold.
-    /// Built as an `NSAttributedString`: `AttributedString`'s AppKit font attribute isn't `Sendable`.
-    private static func title(_ text: String, weight: NSFont.Weight = .regular, bold: String = "") -> AttributedString {
-        let size = NSFont.systemFontSize
-        let font = NSFont.systemFont(ofSize: size, weight: weight)
-        let title = NSMutableAttributedString(string: text, attributes: [.font: font])
-        let range = (text as NSString).range(of: bold, options: [.caseInsensitive, .diacriticInsensitive])
-        if range.length > 0 { title.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: size), range: range) }
-        return AttributedString(title)
+    private static func title(_ text: String) -> AttributedString {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        return AttributedString(NSAttributedString(string: text, attributes: [.font: font]))
     }
 
     /// "Artist", "Album • Marsh • 2023", "Song • Marshmello".

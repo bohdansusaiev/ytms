@@ -2,8 +2,8 @@ import SwiftUI
 import YTMKit
 
 /// The sidebar's search field: an AppKit text field, for AppKit's own suggestions menu under it
-/// (`NSTextSuggestionsDelegate`). Your recent searches, YouTube Music's completions with the typed
-/// part bold, and its top hits with their pictures; for a pasted YouTube link, what it is and what it
+/// (`NSTextSuggestionsDelegate`). Recent searches, local matches and YouTube Music hits
+/// with their pictures; for a pasted YouTube link, what it is and what it
 /// offers. ↑↓ choose; Return runs the row chosen or, with none, searches for what's typed (plays or
 /// opens a link); Escape closes the menu, then empties the field. SwiftUI's `textInputSuggestions`
 /// only fills in text, so an artist couldn't open its page from it.
@@ -13,6 +13,8 @@ struct SearchField: NSViewRepresentable {
     let focusRequest: Int
     /// Changed to empty the field, the cursor in it (its ⓧ).
     let clearRequest: Int
+    var searchContext = SearchContext()
+    var localHits: (String) -> [MusicHit] = { _ in [] }
     /// Full results for `text`.
     let search: () -> Void
     /// A top hit chosen: a song plays, an artist or album opens.
@@ -29,7 +31,7 @@ struct SearchField: NSViewRepresentable {
         field.isBezeled = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.placeholderString = String(localized: "Songs, albums, artists")
+        field.placeholderString = searchContext.placeholder
         field.setAccessibilityLabel(String(localized: "Search"))
         field.delegate = context.coordinator
         field.suggestionsDelegate = context.coordinator
@@ -45,6 +47,7 @@ struct SearchField: NSViewRepresentable {
 
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
+        if field.placeholderString != searchContext.placeholder { field.placeholderString = searchContext.placeholder }
         // While it's being edited the field has the last word: it shows a highlighted row's text.
         if field.currentEditor() == nil, field.stringValue != text { field.stringValue = text }
         if context.coordinator.focusRequest != focusRequest {
