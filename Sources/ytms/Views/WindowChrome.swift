@@ -7,10 +7,13 @@ struct Sidebar: View {
     @Binding var selection: SidebarItem
     @Binding var query: String
     let searchFocusRequest: Int
+    var searchContext = SearchContext()
     let search: () -> Void
     let cover: Namespace.ID
     @Binding var showsUpNext: Bool
+    var isPeek = false
     @Environment(Account.self) private var account
+    @Environment(Downloads.self) private var downloads
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @Environment(Player.self) private var player
     @State private var signingIn = false
@@ -28,22 +31,29 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Color.clear
-                .frame(height: 40)   // the window's buttons sit here; top-right holds the sidebar toggle
-                .titleBarArea()
-                .padding(.trailing, 42)
+            if !isPeek {
+                Color.clear
+                    .frame(height: 40)   // the window's buttons sit here; top-right holds the sidebar toggle
+                    .titleBarArea()
+                    .padding(.trailing, 42)
+            }
             searchField.padding(.bottom, 10)
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
+                LazyVStack(alignment: .leading, spacing: 2) {
                     row(.home, "Home", "house")
                     row(.explore, "Explore", "safari")
                     if account.isSignedIn {
                         heading("Library")
+                        row(.allSongs, "All Songs", "music.note")
                         row(.liked, "Liked Songs", "hand.thumbsup")
                         row(.albums, "Albums", "opticaldisc")
                         row(.artists, "Artists", "person")
                         row(.history, "History", "clock")
                         row(.downloads, "Downloads", "arrow.down.to.line")
+                            .overlay(alignment: .trailing) {
+                                SidebarDownloadsProgress { selection = .downloads }
+                                    .padding(.trailing, 8)
+                            }
                         PlaylistsHeading(newPlaylist: newPlaylist)
                         if account.playlists.isEmpty && account.isLoadingLibrary { PlaylistRowsLoading() }
                         ForEach(account.playlists, id: \.browseID) { playlist in
@@ -88,6 +98,14 @@ struct Sidebar: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             SearchField(text: $query, focusRequest: searchFocusRequest, clearRequest: searchClearRequest,
+                        searchContext: searchContext,
+                        localHits: { typed in
+                            MusicQuery(typed, context: searchContext).results(
+                                library: account.library.searchable,
+                                downloads: downloads.index.searchable,
+                                liked: account.liked ?? []
+                            )
+                        },
                         search: search, open: open,
                         link: { target, action in target.perform(action, on: player) { selection = $0 } },
                         recent: account.searches)
@@ -211,6 +229,8 @@ enum WindowChrome {
     static let toolbarHeight: CGFloat = 44
     /// The bar's centre is the window's close, minimise and zoom buttons' (y 19–33), as macOS 26 draws a toolbar.
     static let topInset: CGFloat = 26 - toolbarHeight / 2
+    /// Full height of the top bar strip, symmetric around y = 26 so controls sit vertically centered.
+    static let barHeight: CGFloat = toolbarHeight + 2 * topInset
     static let panelGap: CGFloat = 10
     static let sideInset: CGFloat = 16
     static let panelWidth: CGFloat = 304
@@ -298,9 +318,11 @@ struct TopBar: View {
     }
 }
 
-/// The same control sits on the sidebar when open and in its own toolbar slot when closed.
+/// The same control sits on the sidebar when open (as a corner-tucked pill) and in its own toolbar slot when closed.
 struct SidebarToggle: View {
     static let size: CGFloat = 36
+    static let pillWidth: CGFloat = 38
+    static let pillHeight: CGFloat = 26
 
     let showsSidebar: Bool
     let action: () -> Void
@@ -308,7 +330,9 @@ struct SidebarToggle: View {
     var body: some View {
         Button(showsSidebar ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left", action: action)
             .labelStyle(.iconOnly)
-            .buttonStyle(GlyphButtonStyle(size: Self.size, onGlass: !showsSidebar))
+            .buttonStyle(GlyphButtonStyle(size: showsSidebar ? Self.pillHeight : Self.size,
+                                          width: showsSidebar ? Self.pillWidth : nil,
+                                          onGlass: !showsSidebar))
             .foregroundStyle(.primary)
             .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")   // View › Hide Sidebar's
     }
@@ -328,26 +352,28 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
-/// A round icon button: a soft circle under the pointer, a little smaller while pressed; on a
+/// A round icon button: a soft circle or pill under the pointer, a little smaller while pressed; on a
 /// glass circle of its own when it stands alone (Settings, Sign In).
 struct GlyphButtonStyle: ButtonStyle {
     var size: CGFloat = 32
+    var width: CGFloat?
     var onGlass = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Glyph(configuration: configuration, size: size, onGlass: onGlass)
+        Glyph(configuration: configuration, size: size, width: width ?? size, onGlass: onGlass)
     }
 
     private struct Glyph: View {
         let configuration: Configuration
         let size: CGFloat
+        let width: CGFloat
         let onGlass: Bool
         @State private var hovering = false
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             configuration.label
-                .frame(minWidth: size, minHeight: size)
+                .frame(minWidth: width, minHeight: size)
                 .background(hovering && isEnabled ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear),
                             in: .capsule)
                 .background {

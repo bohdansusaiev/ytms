@@ -56,8 +56,8 @@ struct NowPlayingView: View {
     @Environment(Player.self) private var player
     @AppStorage("nowPlayingTab") private var tab = NowPlayingTab.upNext
     @AppStorage("nowPlayingShowsPanel") private var showsPanel = true
-    /// As wide as its edge was dragged; the layout keeps it within what the window allows.
-    @AppStorage("nowPlayingPanelWidth") private var panelWidth = Double(WindowChrome.panelWidth)
+    /// 0 means proportional auto-width; positive values reflect an edge drag or double-click reset.
+    @AppStorage("nowPlayingPanelWidth") private var savedPanelWidth = 0.0
     @Environment(\.isFullScreen) private var isFullScreen
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -79,7 +79,8 @@ struct NowPlayingView: View {
             header
                 .zIndex(1)   // full screen: moved down by the menu bar, over the panel's top
             GeometryReader { geo in
-                let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo, panelWidth: panelWidth)
+                let requested = savedPanelWidth > 0 ? CGFloat(savedPanelWidth) : nil
+                let layout = NowPlayingLayout.fit(in: geo.size, isVideo: isVideo, panelWidth: requested)
                 HStack(spacing: showsPanel ? layout.columnSpacing : 0) {
                     PlayerColumn(art: art, cover: cover, layout: layout, extras: extras,
                                  systemColorScheme: systemColorScheme)
@@ -97,8 +98,14 @@ struct NowPlayingView: View {
                             }
                             .clipShape(.rect(cornerRadius: WindowChrome.panelCornerRadius))
                             .overlay(alignment: .leading) {
-                                PanelResizeEdge(width: $panelWidth,
-                                                range: Double(WindowChrome.panelWidth)...Double(layout.maxPanelWidth))
+                                PanelResizeEdge(
+                                    width: Binding(get: { Double(layout.panelWidth) },
+                                                   set: { savedPanelWidth = $0 }),
+                                    range: Double(WindowChrome.panelWidth)...Double(layout.maxPanelWidth),
+                                    edge: .leading
+                                ) {
+                                    savedPanelWidth = Double(WindowChrome.panelWidth)
+                                }
                             }
                             .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                     }
@@ -122,7 +129,19 @@ struct NowPlayingView: View {
         .focusEffectDisabled()
         .focused($hasFocus)
         .onAppear { hasFocus = true }
+        .task(id: player.current?.id) { await precacheNextArtwork() }
         .modifier(IdleFade(isOn: isFullScreen))
+    }
+
+    /// Pre-decodes the next 3 tracks' covers so consecutive skips update LivingArtwork immediately.
+    private func precacheNextArtwork() async {
+        guard let index = player.index else { return }
+        let upcoming = player.queue.dropFirst(index + 1).prefix(3)
+        let urls = upcoming.compactMap { $0.isVideo ? $0.videoArtwork : $0.artworkURL?.artwork(size: 1200) }
+        for url in urls {
+            guard !Task.isCancelled else { return }
+            _ = await Covers.image(for: url)
+        }
     }
 
     private var panelFill: Color {
@@ -236,32 +255,34 @@ private struct PlayerColumn: View {
     @Environment(\.showsNowPlaying) private var showsNowPlaying
 
     var body: some View {
+        let scale = layout.controlScale
+        let actionSize = (36 * scale).rounded()
         VStack(spacing: layout.stackSpacing) {
             FlippableArtwork(art: art, cover: cover, size: layout.coverSize, extras: extras,
                              systemColorScheme: systemColorScheme)
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(player.current?.title ?? "Nothing playing")
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: (22 * scale).rounded(), weight: .bold))
                     // Their page, as in the design: Now Playing steps aside for it.
                     Button(player.current?.artist ?? "", action: goToArtist)
                         .buttonStyle(RowLinkStyle())
-                        .font(.system(size: 15))
+                        .font(.system(size: (15 * scale).rounded()))
                         .foregroundStyle(.secondary)
                         .accessibilityHint("Shows the artist")
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SaveToPlaylistButton(song: player.current, answersShortcut: true)
-                    .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
+                    .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
                 LikeButton(videoID: player.current?.videoID)
-                    .buttonStyle(GlyphButtonStyle(size: 36, onGlass: true))
-                MoreMenu(item: player.current)
+                    .buttonStyle(GlyphButtonStyle(size: actionSize, onGlass: true))
+                NowPlayingMoreMenu(item: player.current, size: actionSize)
             }
             .padding(.top, layout.titleTopPadding)
             .frame(width: layout.controlsWidth)
             VStack(spacing: 3) {
-                SeekBar(thickness: 6, height: 14)
+                SeekBar(thickness: (6 * scale).rounded(), height: (14 * scale).rounded())
                 HStack {
                     if player.isLive {
                         LiveTag(large: true)
@@ -273,12 +294,12 @@ private struct PlayerColumn: View {
                         Text("−\(timeText(max(0, player.duration - player.position)))")
                     }
                 }
-                .font(.subheadline.monospacedDigit())
+                .font(.system(size: (12 * scale).rounded()).monospacedDigit())
                 .foregroundStyle(.secondary)
             }
             .frame(width: layout.controlsWidth)
             .fadesWhenIdle()
-            Transport(spacing: layout.transportSpacing)
+            NowPlayingTransport(spacing: layout.transportSpacing, scale: scale)
                 .fadesWhenIdle()
             VolumeSlider()
                 .tint(.white)
@@ -291,135 +312,5 @@ private struct PlayerColumn: View {
         guard let id = player.current?.artistID else { return }
         showsNowPlaying?.wrappedValue = false
         page?.wrappedValue = .artist(id)
-    }
-}
-
-/// Now Playing's transport: big Previous, Play/Pause on glass, Next; Shuffle and Repeat at the ends.
-private struct Transport: View {
-    var spacing: CGFloat = 22
-    @Environment(Player.self) private var player
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-
-    var body: some View {
-        @Bindable var player = player
-        HStack(spacing: spacing) {
-            Toggle(isOn: $player.isShuffled) {
-                Label("Shuffle", systemImage: "shuffle")
-                    .font(.system(size: 18))
-                    .frame(width: 38, height: 38)
-                    .overlay(alignment: .bottom) {
-                        if differentiateWithoutColor && player.isShuffled {
-                            Circle().frame(width: 4, height: 4).offset(y: -3)
-                        }
-                    }
-                    .contentShape(.circle)
-            }
-            .foregroundStyle(player.isShuffled ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
-            Button(action: player.previous) {
-                Label("Previous", systemImage: "backward.fill")
-                    .font(.system(size: 26))
-                    .frame(width: 48, height: 48)
-                    .contentShape(.circle)
-            }
-            Button(action: player.togglePlay) {
-                Label(player.isPlaying ? "Pause" : "Play",
-                      systemImage: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 28))
-                    .frame(width: 62, height: 62)
-                    .contentShape(.circle)
-            }
-            .glassCircle()
-            .contentTransition(.symbolEffect(.replace))
-            Button(action: player.next) {
-                Label("Next", systemImage: "forward.fill")
-                    .font(.system(size: 26))
-                    .frame(width: 48, height: 48)
-                    .contentShape(.circle)
-            }
-            Toggle(isOn: $player.repeatAll) {
-                Label("Repeat", systemImage: "repeat")
-                    .font(.system(size: 18))
-                    .frame(width: 38, height: 38)
-                    .overlay(alignment: .bottom) {
-                        if differentiateWithoutColor && player.repeatAll {
-                            Circle().frame(width: 4, height: 4).offset(y: -3)
-                        }
-                    }
-                    .contentShape(.circle)
-            }
-            .foregroundStyle(player.repeatAll ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
-        }
-        .toggleStyle(.button)
-        .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
-    }
-}
-
-/// The song's More menu: copy or share its link.
-private struct MoreMenu: View {
-    let item: QueueItem?
-    @Environment(Player.self) private var player
-    @Environment(Account.self) private var account
-    @Environment(Downloads.self) private var downloads
-    @Environment(\.page) private var page
-    @Environment(\.showsNowPlaying) private var showsNowPlaying
-
-    var body: some View {
-        Menu {
-            if let item, let url = URL(string: "https://music.youtube.com/watch?v=\(item.videoID)") {
-                let track = Track(item)
-                Button("Start Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
-                Divider()
-                if account.isSignedIn {
-                    Button("Dislike", systemImage: "hand.thumbsdown") {
-                        player.next()
-                        Task { await account.rate(item.videoID, .dislike) }
-                    }
-                    AddToPlaylistMenu(tracks: [track])
-                }
-                let downloaded = downloads.contains(item.videoID)
-                Button(downloaded ? "Remove Download" : "Download",
-                       systemImage: downloaded ? "trash" : "arrow.down.circle") {
-                    if downloaded { downloads.remove(videoID: item.videoID) } else { downloads.download(track) }
-                }
-                Divider()
-                if let artistID = item.artistID {
-                    Button("Go to Artist", systemImage: "music.microphone") { open(.artist(artistID)) }
-                }
-                if let albumID = item.albumID {
-                    Button("Go to Album", systemImage: "square.stack") { open(.collection(albumID)) }
-                }
-                Divider()
-                Button("Copy Link", systemImage: "link") { copy(url) }
-                ShareLink(item: url) { Text("Share…") }
-            }
-        } label: {
-            Label("More", systemImage: "ellipsis")
-                .frame(width: 36, height: 36)
-                .contentShape(.circle)
-        }
-        .labelStyle(.iconOnly)
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .glassCircle()
-        .opacity(item == nil ? 0.4 : 1)
-        .disabled(item == nil)
-    }
-
-    private func startRadio() {
-        guard let item else { return }
-        Task { await player.playRadio(from: item) }
-    }
-
-    /// A page, with Now Playing stepping aside for it.
-    private func open(_ target: SidebarItem) {
-        showsNowPlaying?.wrappedValue = false
-        page?.wrappedValue = target
-    }
-
-    private func copy(_ url: URL) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
     }
 }

@@ -49,5 +49,22 @@ struct NowPlayingTests {
         #expect(layout.columnSpacing == 48)
         #expect(layout.stackSpacing == 16)
         #expect(layout.transportSpacing == 22)
+        #expect(layout.controlScale == 1)
+    }
+
+    @Test func largeWindowScalesArtworkControlsAndPanelProportionally() {
+        let base = NowPlayingLayout.fit(in: CGSize(width: 1280, height: 748), isVideo: false)
+        let large = NowPlayingLayout.fit(in: CGSize(width: 1920, height: 1080), isVideo: false)
+
+        #expect(large.coverSize.width > base.coverSize.width)
+        #expect(large.coverSize.width == large.coverSize.height)
+        #expect(large.controlsWidth > base.controlsWidth)
+        #expect(large.controlScale > 1)
+        #expect(large.panelWidth > base.panelWidth)
+        #expect(large.topPadding + large.estimatedColumnHeight + large.bottomPadding <= 1080)
+
+        let pinnedMin = NowPlayingLayout.fit(in: CGSize(width: 1920, height: 1080), isVideo: false,
+                                             panelWidth: WindowChrome.panelWidth)
+        #expect(pinnedMin.panelWidth == WindowChrome.panelWidth)
     }
 }

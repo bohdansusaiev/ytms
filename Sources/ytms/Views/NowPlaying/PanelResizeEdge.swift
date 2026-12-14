@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Now Playing panel's leading edge: drag it to make the panel wider or narrower (the width is remembered), or
-/// double-click it for the design width again. The pointer becomes the column-resize one over it.
+/// A sidebar or panel's resizable edge: drag to widen or narrow, or double-click to reset to minimum width.
 struct PanelResizeEdge: View {
     @Binding var width: Double
     let range: ClosedRange<Double>
+    var edge: HorizontalEdge = .leading
+    var onReset: (() -> Void)?
     /// The width when the drag began.
     @State private var start: Double?
 
@@ -14,8 +15,10 @@ struct PanelResizeEdge: View {
             .contentShape(.rect)
             .pointerStyle(.columnResize(directions: .all))
             .gesture(drag)
-            .onTapGesture(count: 2) { width = range.lowerBound }   // a split view's divider does the same
-            .offset(x: -4)   // straddles the edge
+            .onTapGesture(count: 2) {
+                if let onReset { onReset() } else { width = range.lowerBound }
+            }
+            .offset(x: edge == .leading ? -4 : 4)   // straddles the edge
             .accessibilityHidden(true)
     }
 
@@ -24,7 +27,8 @@ struct PanelResizeEdge: View {
             .onChanged { drag in
                 let from = start ?? width
                 start = from
-                width = min(max(from - drag.translation.width, range.lowerBound), range.upperBound)
+                let delta = edge == .leading ? -drag.translation.width : drag.translation.width
+                width = min(max(from + delta, range.lowerBound), range.upperBound)
             }
             .onEnded { _ in start = nil }
     }

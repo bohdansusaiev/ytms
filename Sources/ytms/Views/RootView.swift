@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SidebarItem: Hashable, Codable {
-    case home, explore, liked, albums, artists, history, downloads, search
+    case home, explore, allSongs, liked, albums, artists, history, downloads, search
     /// An album (`MPREb_…`) or a playlist (`VL…`).
     case collection(String)
     /// An artist (`UC…`).
@@ -57,22 +57,35 @@ private struct ShelfColumns: ViewModifier {
 /// Up Next as a glass panel beside the page.
 struct RootView: View {
     private static let panelAnimation = Animation.snappy(duration: 0.3)
-    private static let sidebarWidth: CGFloat = 244
+    private static let minSidebarWidth: CGFloat = 244
+    private static let maxSidebarWidth: CGFloat = 420
     private static let sidebarInset: CGFloat = 8
     private static let collapsedLeadingInset = WindowChrome.sideInset
 
-    /// From the content's leading edge (the bar's, the page's) to the window's: the sidebar's column and the
-    /// insets around it.
-    private var contentLeading: CGFloat {
-        showsSidebar ? Self.sidebarWidth + 3 * Self.sidebarInset : Self.collapsedLeadingInset
+    private var effectiveSidebarWidth: CGFloat {
+        let cap = min(Self.maxSidebarWidth, max(Self.minSidebarWidth, windowWidth * 0.35))
+        return min(max(CGFloat(savedSidebarWidth), Self.minSidebarWidth), cap)
     }
 
-    /// From the page's leading edge to the window's.
+    private var maxUpNextWidth: CGFloat {
+        max(WindowChrome.panelWidth, min(640, windowWidth - contentLeading - WindowChrome.sideInset - 360))
+    }
+
+    private var effectiveUpNextWidth: CGFloat {
+        if savedUpNextWidth > 0 {
+            return min(max(CGFloat(savedUpNextWidth), WindowChrome.panelWidth), maxUpNextWidth)
+        }
+        return NowPlayingLayout.proportionalPanelWidth(for: windowWidth, maxPanelWidth: maxUpNextWidth)
+    }
+
+    private var contentLeading: CGFloat {
+        showsSidebar ? effectiveSidebarWidth + 3 * Self.sidebarInset : Self.collapsedLeadingInset
+    }
+
     private var pageReach: CGFloat { 4 + contentLeading }
 
-    /// From the page's trailing edge to the window's: Up Next's column while it shows, and the inset.
     private var pageTrailingReach: CGFloat {
-        4 + WindowChrome.sideInset + (showsUpNext ? WindowChrome.panelWidth + 16 : 0)
+        4 + WindowChrome.sideInset + (showsUpNext ? effectiveUpNextWidth + 16 : 0)
     }
 
     @State private var selection = SidebarItem.atLaunch
@@ -97,8 +110,13 @@ struct RootView: View {
     @Environment(\.undoManager) private var undoManager
     @State private var query = ""
     @State private var submittedQuery = ""
+    @State private var searchContext = SearchContext()
     @State private var searchFocusRequest = 0
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
+    @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
+    @AppStorage("sidebarWidth") private var savedSidebarWidth = Double(RootView.minSidebarWidth)
+    @AppStorage("upNextPanelWidth") private var savedUpNextWidth = 0.0
+    @State private var windowWidth: CGFloat = 1280
     @FocusState private var pageHasFocus: Bool
     @Namespace private var cover
 
@@ -119,8 +137,8 @@ struct RootView: View {
                     .padding(.horizontal, 4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .scrollBounceBehavior(.basedOnSize)
-                    // Up Next or Sidebar coming or going: the page takes its new width at once and
-                    // only the panel moves. Animated, a grid reflowed mid-way and its cards wobbled.
+                    // Up Next or Sidebar coming or going: the page takes its new width at once without
+                    // wobbling/reflowing mid-way, while the outer container shifts smoothly with the panel.
                     .transaction(value: showsUpNext) { $0.animation = nil }
                     .transaction(value: showsSidebar) { $0.animation = nil }
                     // The window's first focus, and again on each new page (its old one going
@@ -138,12 +156,18 @@ struct RootView: View {
                     }
                     .linkDrop(.play, cornerRadius: 16)
                 if showsUpNext {
-                    // Built only while it shows: hidden, it still rebuilt on every queue change.
                     UpNextView { showsUpNext = false }
                         .linkDrop(.addToQueue, cornerRadius: WindowChrome.panelCornerRadius)
-                        .frame(width: WindowChrome.panelWidth)
+                        .frame(width: effectiveUpNextWidth)
+                        .overlay(alignment: .leading) {
+                            PanelResizeEdge(
+                                width: Binding(get: { Double(effectiveUpNextWidth) }, set: { savedUpNextWidth = $0 }),
+                                range: Double(WindowChrome.panelWidth)...Double(maxUpNextWidth), edge: .leading
+                            ) { savedUpNextWidth = Double(WindowChrome.panelWidth) }
+                        }
                         .padding(.bottom, WindowChrome.sideInset)
-                        .transition(.slide(reduceMotion: reduceMotion))
+                        .transition(.slide(reduceMotion: reduceMotion)
+                            .animation(reduceMotion ? nil : Self.panelAnimation))
                 }
             }
             .animation(.spring(duration: 0.4, bounce: 0.2), value: selection)
@@ -160,40 +184,54 @@ struct RootView: View {
             // starting below it. Stacked above the page, it stopped at the bar's edge (on macOS 26 a hard cut).
             // On the whole window, the sidebar laid over it: macOS draws the blur only as wide as the view
             // the bar is on.
-            .topBar(spacing: WindowChrome.panelGap) {
+            .topBar(spacing: WindowChrome.panelGap - WindowChrome.topInset) {
                 TopBar(canGoBack: !back.isEmpty, canGoForward: !forward.isEmpty,
                        goBack: { travel(from: &back, to: &forward) },
                        goForward: { travel(from: &forward, to: &back) },
                        showsSidebar: showsSidebar, showSidebar: { showsSidebar = true },
                        showsUpNext: $showsUpNext, cover: cover)
-                    .padding(.top, WindowChrome.topInset)
-                    // Full screen: below the menu bar, on a sheet of blur over the page.
-                    .background(alignment: .bottom) {
-                        MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.topInset + WindowChrome.toolbarHeight)
-                            .padding(.horizontal, -16)
-                    }
-                    .followsMenuBar(reveal)
+                    .padding(.vertical, WindowChrome.topInset)
                     .padding(.leading, contentLeading)
                     .padding(.trailing, WindowChrome.sideInset)
+                    .background(alignment: .top) { TopBarBackdrop(reveal: reveal) }
+                    // Full screen: below the menu bar, on a sheet of blur over the page.
+                    .background(alignment: .bottom) {
+                        MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.barHeight)
+                    }
+                    .followsMenuBar(reveal)
             }
             if showsSidebar {
                 Sidebar(selection: $selection, query: $query, searchFocusRequest: searchFocusRequest,
-                        search: search, cover: cover, showsUpNext: $showsUpNext)
-                    .frame(width: Self.sidebarWidth)
+                        searchContext: activeSearchContext, search: search, cover: cover, showsUpNext: $showsUpNext)
+                    .frame(width: effectiveSidebarWidth)
+                    .overlay(alignment: .trailing) {
+                        PanelResizeEdge(width: $savedSidebarWidth,
+                                        range: Double(Self.minSidebarWidth)...Double(Self.maxSidebarWidth),
+                                        edge: .trailing)
+                    }
                     .padding(Self.sidebarInset)
                     .followsMenuBar(reveal)   // full screen: the window buttons land in its top row
                     .zIndex(1)   // over the page while the cover flies back into its player card
-                    .transition(.slide(from: .leading, reduceMotion: reduceMotion).animation(Self.panelAnimation))
+                    .transition(.slide(from: .leading, reduceMotion: reduceMotion)
+                        .animation(reduceMotion ? nil : Self.panelAnimation))
             }
         }
-        .animation(Self.panelAnimation, value: showsUpNext)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+        .animation(reduceMotion ? nil : Self.panelAnimation, value: showsUpNext)
+        .animation(reduceMotion ? nil : Self.panelAnimation, value: showsSidebar)
         .overlay(alignment: .topLeading) {
             if showsSidebar && !showsNowPlaying {
                 SidebarToggle(showsSidebar: true) { showsSidebar = false }
-                    .padding(.top, WindowChrome.topInset + (WindowChrome.toolbarHeight - SidebarToggle.size) / 2)
-                    .padding(.leading, 206)
+                    .padding(.top, WindowChrome.topInset + (WindowChrome.toolbarHeight - SidebarToggle.pillHeight) / 2)
+                    .padding(.leading, Self.sidebarInset + effectiveSidebarWidth - SidebarToggle.pillWidth - 6)
                     .followsMenuBar(reveal)
             }
+        }
+        .overlay(alignment: .topLeading) {
+            SidebarHoverPeek(enabled: sidebarHoverReveal, sidebarHidden: !showsSidebar && !showsNowPlaying,
+                             width: effectiveSidebarWidth, inset: Self.sidebarInset, selection: $selection,
+                             query: $query, searchFocusRequest: searchFocusRequest, searchContext: activeSearchContext,
+                             search: search, cover: cover, showsUpNext: $showsUpNext, reveal: reveal)
         }
         .background { WindowWash() }
         .background {
@@ -240,7 +278,8 @@ struct RootView: View {
         .onChange(of: showsNowPlaying) { _, shows in
             if !shows { pageHasFocus = true }   // back to the page, not the toolbar's first button
         }
-        .onChange(of: selection) { old, _ in
+        .onChange(of: selection) { old, new in
+            if old == .search && new != .search { query = "" }
             if traveling {
                 traveling = false
             } else {
@@ -290,15 +329,19 @@ struct RootView: View {
                                  query: $query, submittedQuery: submittedQuery, search: search))
         #endif
     }
+}
 
+private extension RootView {
     /// Which page shows, and what builds it anew in place (`page`'s ids).
-    private var pageIdentity: [AnyHashable] { [selection, account.identity, account.restrictedMode] }
+    var pageIdentity: [AnyHashable] { [selection, account.identity, account.restrictedMode] }
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder var page: some View {
         switch selection {
         case .home:
             // Signing in or out, or another account, reloads Home, as does Restricted Mode.
             HomeView().id([account.identity as AnyHashable, account.restrictedMode])
+        case .allSongs:
+            AllSongsView()
         case .liked:
             LikedSongsView()
         case .albums:
@@ -310,7 +353,7 @@ struct RootView: View {
         case .downloads:
             DownloadsView()
         case .search:
-            SearchView(query: submittedQuery)
+            SearchView(query: submittedQuery, context: $searchContext)
         case .collection(let id):
             CollectionView(browseID: id)
         case .artist(let id):
@@ -322,14 +365,19 @@ struct RootView: View {
         }
     }
 
-    private func search() {
+    var activeSearchContext: SearchContext {
+        selection == .search ? searchContext : SearchContext(for: selection)
+    }
+
+    func search() {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if selection != .search { searchContext = SearchContext(for: selection) }
         submittedQuery = query
         selection = .search
     }
 
     /// Back or Forward: the page we leave goes on the other list.
-    private func travel(from: inout [SidebarItem], to: inout [SidebarItem]) {
+    func travel(from: inout [SidebarItem], to: inout [SidebarItem]) {
         guard let page = from.popLast() else { return }
         to.append(selection)
         traveling = true

@@ -1,12 +1,12 @@
 import CoreGraphics
 
-/// Sizes and spacing for Now Playing's body below its header, scaling down smoothly so the cover,
-/// controls, volume slider and side panel all fit down to the window's 980×600 minimum size —
-/// for both square album art and 16:9 videos — while keeping the full design dimensions when
-/// there is room.
+/// Sizes and spacing for Now Playing's body below its header: scales down smoothly to fit the
+/// 980×600 minimum window, preserves design dimensions at 1280×748, and grows artwork, controls,
+/// and the right panel proportionally on larger windows.
 struct NowPlayingLayout: Equatable, Sendable {
     let coverSize: CGSize
     let controlsWidth: CGFloat
+    let controlScale: CGFloat
     let panelWidth: CGFloat
     /// The widest the panel can be dragged here: the player column keeps room for its controls.
     let maxPanelWidth: CGFloat
@@ -20,26 +20,36 @@ struct NowPlayingLayout: Equatable, Sendable {
     let transportSpacing: CGFloat
     let volumeWidth: CGFloat
 
-    /// Non-cover fixed heights inside `PlayerColumn`: title + artist (~47), seek bar + times (31),
-    /// transport play button (62), volume slider + thumb clearance (24), plus small safety margin.
+    /// Non-cover fixed heights inside `PlayerColumn` at `controlScale == 1`: title + artist (~47),
+    /// seek bar + times (31), transport play button (62), volume slider + clearance (24), plus margin.
     static let fixedChromeHeight: CGFloat = 166
 
     /// Total estimated height of `PlayerColumn` for this layout.
     var estimatedColumnHeight: CGFloat {
-        coverSize.height + Self.fixedChromeHeight + titleTopPadding + stackSpacing * 4
+        coverSize.height + (Self.fixedChromeHeight * controlScale).rounded() + titleTopPadding + stackSpacing * 4
     }
 
-    /// Computes layout metrics for the region below Now Playing's header (`availableSize`), with the panel as wide as
-    /// it was dragged (`PanelResizeEdge`), between its design width and `maxPanelWidth`.
-    static func fit(in availableSize: CGSize, isVideo: Bool, panelWidth requested: CGFloat = WindowChrome.panelWidth)
-        -> Self {
+    /// Proportional panel width for a window of `width` when the user hasn't pinned a custom width.
+    static func proportionalPanelWidth(for windowWidth: CGFloat, maxPanelWidth: CGFloat) -> CGFloat {
+        let extra = max(0, windowWidth - 1280) * 0.22
+        return clamp((WindowChrome.panelWidth + extra).rounded(),
+                     min: WindowChrome.panelWidth, max: maxPanelWidth)
+    }
+
+    /// Computes layout metrics for the region below Now Playing's header (`availableSize`).
+    /// Pass `panelWidth: nil` (or `<= 0`) to scale the right panel proportionally with window width.
+    static func fit(in availableSize: CGSize, isVideo: Bool, panelWidth requested: CGFloat? = nil) -> Self {
         let width = max(availableSize.width, 0)
         let height = max(availableSize.height, 0)
 
-        // 0 at the minimum window's body height, 1 at spacious sizes.
+        // 0 at the minimum window's body height, 1 at spacious sizes (1280×748).
         let minimumBodyHeight = 600 - WindowChrome.topInset - WindowChrome.toolbarHeight
         let hScale = clamp((height - minimumBodyHeight) / (680 - minimumBodyHeight), min: 0, max: 1)
         let wScale = clamp((width - 980) / (1140 - 980), min: 0, max: 1)
+
+        // 1.0 up to 1280×748, growing proportionally above it.
+        let growScale = clamp(min(width / 1280, height / 748), min: 1, max: 1.75)
+        let controlScale = (1 + (growScale - 1) * 0.4).rounded(to: 0.02)
 
         let topPadding = WindowChrome.panelGap
         let bottomPadding = WindowChrome.sideInset
@@ -48,37 +58,46 @@ struct NowPlayingLayout: Equatable, Sendable {
         let columnSpacing = lerp(32, 48, wScale).rounded()
         let maxPanelWidth = max(WindowChrome.panelWidth,
                                 min(640, width - leadingPadding - trailingPadding - columnSpacing - 340))
-        let panelWidth = clamp(requested, min: WindowChrome.panelWidth, max: maxPanelWidth)
 
-        let stackSpacing = lerp(12, 16, hScale).rounded()
-        let titleTopPadding = lerp(2, 6, hScale).rounded()
+        let panelWidth: CGFloat
+        if let requested, requested > 0 {
+            panelWidth = clamp(requested, min: WindowChrome.panelWidth, max: maxPanelWidth)
+        } else {
+            panelWidth = proportionalPanelWidth(for: width, maxPanelWidth: maxPanelWidth)
+        }
+
+        let stackSpacing = (lerp(12, 16, hScale) * controlScale).rounded()
+        let titleTopPadding = (lerp(2, 6, hScale) * controlScale).rounded()
 
         let availableColumnWidth = max(240, width - leadingPadding - trailingPadding - columnSpacing - panelWidth)
         let availableBodyHeight = max(0, height - topPadding - bottomPadding)
-        let chromeHeight = fixedChromeHeight + titleTopPadding + stackSpacing * 4
+        let chromeHeight = (fixedChromeHeight * controlScale).rounded() + titleTopPadding + stackSpacing * 4
         let maxCoverHeight = max(140, availableBodyHeight - chromeHeight)
 
         let coverSize: CGSize
         if isVideo {
-            let maxWidth = min(600, availableColumnWidth)
+            let targetWidth = (600 * growScale).rounded()
+            let maxWidth = min(targetWidth, availableColumnWidth)
             let widthFromHeight = maxCoverHeight * 16 / 9
             let fittedWidth = min(maxWidth, widthFromHeight).rounded(.down)
-            let fittedHeight = min(338, (fittedWidth * 9 / 16).rounded())
+            let fittedHeight = min((338 * growScale).rounded(), (fittedWidth * 9 / 16).rounded())
             coverSize = CGSize(width: max(200, fittedWidth), height: max(112, fittedHeight))
         } else {
-            let side = min(380, availableColumnWidth, maxCoverHeight).rounded(.down)
+            let targetSide = (380 * growScale).rounded()
+            let side = min(targetSide, availableColumnWidth, maxCoverHeight).rounded(.down)
             let clamped = max(140, side)
             coverSize = CGSize(width: clamped, height: clamped)
         }
 
-        // Transport buttons total 234 pt (38+48+62+48+38); 4 gaps of 18 = 306 pt, 4 gaps of 22 = 322 pt.
-        let controlsWidth = min(availableColumnWidth, max(coverSize.width, 306)).rounded(.down)
-        let transportSpacing: CGFloat = controlsWidth < 322 ? 18 : 22
-        let volumeWidth = min(controlsWidth, isVideo ? 300 : 240)
+        let minControls = (306 * controlScale).rounded()
+        let controlsWidth = min(availableColumnWidth, max(coverSize.width, minControls)).rounded(.down)
+        let transportSpacing: CGFloat = controlsWidth < (322 * controlScale) ? 18 : (22 * controlScale).rounded()
+        let volumeWidth = min(controlsWidth, ((isVideo ? 300 : 240) * controlScale).rounded())
 
         return Self(
             coverSize: coverSize,
             controlsWidth: controlsWidth,
+            controlScale: controlScale,
             panelWidth: panelWidth,
             maxPanelWidth: maxPanelWidth,
             columnSpacing: columnSpacing,
@@ -99,5 +118,11 @@ struct NowPlayingLayout: Equatable, Sendable {
 
     private static func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat {
         a + (b - a) * t
+    }
+}
+
+private extension CGFloat {
+    func rounded(to step: CGFloat) -> CGFloat {
+        (self / step).rounded() * step
     }
 }
