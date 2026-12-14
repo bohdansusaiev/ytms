@@ -33,6 +33,7 @@ struct HistoryRow: View {
                 if track.isExplicit {
                     Image(systemName: "e.square.fill").foregroundStyle(.secondary).accessibilityLabel("Explicit")
                 }
+                DownloadedBadge(videoID: track.videoID)
                 if let duration = track.duration {
                     Text(timeText(duration)).monospacedDigit().foregroundStyle(.secondary)
                 }

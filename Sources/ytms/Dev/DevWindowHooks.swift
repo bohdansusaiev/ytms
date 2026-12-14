@@ -21,19 +21,21 @@ struct DevWindowHooks: ViewModifier {
             .onChange(of: showsUpNext) { DevTrace.note("Up Next \(showsUpNext ? "opened" : "closed")") }
     }
 
+    private static let pages: [String: SidebarItem] = [
+        "home": .home, "explore": .explore, "allSongs": .allSongs, "songs": .allSongs,
+        "liked": .liked, "search": .search, "history": .history, "downloads": .downloads,
+        "albums": .albums, "artists": .artists,
+    ]
+
     private func handle(_ ask: [AnyHashable: Any]) {
-        switch ask["page"] as? String {
-        case "home": selection = .home
-        case "explore": selection = .explore
-        case "liked": selection = .liked
-        case "search": selection = .search
-        case "history": selection = .history
-        case "downloads": selection = .downloads
-        case "albums": selection = .albums
-        case "artists": selection = .artists
-        case let id? where ["VL", "MPRE", "MPSP"].contains(where: id.hasPrefix): selection = .collection(id)
-        case let id? where id.hasPrefix("UC"): selection = .artist(id)
-        default: break
+        if let name = ask["page"] as? String {
+            if let page = Self.pages[name] {
+                selection = page
+            } else if ["VL", "MPRE", "MPSP"].contains(where: name.hasPrefix) {
+                selection = .collection(name)
+            } else if name.hasPrefix("UC") {
+                selection = .artist(name)
+            }
         }
         if let open = ask["upNext"] as? Bool { showsUpNext = open }
         if let open = ask["nowPlaying"] as? Bool { showsNowPlaying = open }

@@ -1,8 +1,8 @@
 import SwiftUI
 import YTMKit
 
-/// Library › Albums or Artists, as in the design: a heading, Sort by, and a grid of cards (round,
-/// centred ones for artists). The first page shows while the rest loads in behind it.
+/// Library › Albums or Artists: heading, Sort by, contextual filters, and a grid of cards
+/// (round, centred ones for artists). The first page shows while the rest loads in behind it.
 struct LibraryView: View {
     let section: LibrarySection
     let title: LocalizedStringResource
@@ -15,6 +15,9 @@ struct LibraryView: View {
     /// The order to load; nil for YouTube Music's.
     @State private var requested: LibrarySort?
     @State private var error: String?
+    @State private var filterSubscribed = false
+    @State private var filterSaved = false
+    @State private var groupByDate = false
     /// The order last picked here, by its title; empty for YouTube Music's own. The page opens in
     /// it: YouTube Music doesn't reliably keep a pick (it can keep a stray one instead).
     @AppStorage private var picked: String
@@ -25,41 +28,113 @@ struct LibraryView: View {
         _picked = AppStorage(wrappedValue: "", "librarySort." + section.rawValue)
     }
 
+    private var activeSortTitle: String? {
+        sort?.title ?? page?.sort?.title
+    }
+
+    private var hidesArtistSubtitle: Bool {
+        section == .artists && !LibraryFilter.showsArtistSongCount(for: activeSortTitle)
+    }
+
+    private var allowsDateGrouping: Bool {
+        section == .albums && LibraryFilter.allowsDateGrouping(for: activeSortTitle)
+    }
+
+    private var displayedItems: [ShelfItem] {
+        let base = items.isEmpty ? (account.library.sections[section] ?? []) : items
+        switch section {
+        case .artists:
+            return LibraryFilter.artists(saved: base,
+                                         subscribed: account.library.sections[.subscriptions] ?? [],
+                                         onlySubscribed: filterSubscribed,
+                                         onlySaved: filterSaved)
+        case .albums:
+            return LibraryFilter.albums(saved: base,
+                                        songs: account.library.sections[.songs] ?? [],
+                                        onlySaved: filterSaved)
+        default:
+            return base
+        }
+    }
+
     var body: some View {
+        let visible = displayedItems
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(title)
                     .font(.system(size: 28, weight: .heavy))
                     .accessibilityAddTraits(.isHeader)
-                if let sorts = page?.sorts, !sorts.isEmpty {
-                    LibrarySortPicker(sorts: sorts, selection: $sort)
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 18)], alignment: .leading,
-                          spacing: 22) {
-                    ForEach(items) { item in
-                        PageLink(item: item) { CardView(item: item, alignment: item.isArtist ? .center : .leading) }
+                controls
+                if allowsDateGrouping && groupByDate {
+                    let groups = LibraryDateGroup.grouped(visible, dates: account.library.savedDates)
+                    ForEach(groups) { group in
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(group.title)
+                                .font(.title3.bold())
+                                .foregroundStyle(.secondary)
+                            cardGrid(group.items)
+                        }
                     }
+                } else {
+                    cardGrid(visible)
                 }
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
-        .pageStatus {
-            if !account.isSignedIn {
-                ContentUnavailableView("Sign in to see your library", systemImage: "person.crop.circle",
-                                       description: Text("Use the account button in the toolbar."))
-            } else if let error {
-                ContentUnavailableView("Couldn't load this page", systemImage: "wifi.exclamationmark",
-                                       description: Text(error))
-            } else if page == nil {
-                ProgressView()
-            } else if items.isEmpty {
-                ContentUnavailableView("Nothing here yet", systemImage: "music.note")
-            }
-        }
+        .pageStatus { statusOverlay(visible: visible) }
         .navigationTitle(title)
         .task(id: requested) { await load() }
+        .task(id: account.identity) { await loadSupportingSections() }
         .onChange(of: sort, resort)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 16) {
+            if let sorts = page?.sorts, !sorts.isEmpty {
+                LibrarySortPicker(sorts: sorts, selection: $sort)
+            }
+            if section == .artists {
+                Toggle("Subscribed", isOn: $filterSubscribed)
+                    .toggleStyle(.checkbox)
+                Toggle("Saved to library", isOn: $filterSaved)
+                    .toggleStyle(.checkbox)
+            } else if section == .albums {
+                Toggle("Saved to library", isOn: $filterSaved)
+                    .toggleStyle(.checkbox)
+                if allowsDateGrouping {
+                    Toggle("Group by date", isOn: $groupByDate)
+                        .toggleStyle(.checkbox)
+                }
+            }
+        }
+    }
+
+    private func cardGrid(_ list: [ShelfItem]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 18)], alignment: .leading, spacing: 22) {
+            ForEach(list) { item in
+                PageLink(item: item) {
+                    CardView(item: item,
+                             alignment: item.isArtist ? .center : .leading,
+                             hidesSubtitle: hidesArtistSubtitle)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func statusOverlay(visible: [ShelfItem]) -> some View {
+        if !account.isSignedIn {
+            ContentUnavailableView("Sign in to see your library", systemImage: "person.crop.circle",
+                                   description: Text("Use the account button in the toolbar."))
+        } else if let error, visible.isEmpty {
+            ContentUnavailableView("Couldn't load this page", systemImage: "wifi.exclamationmark",
+                                   description: Text(error))
+        } else if page == nil && visible.isEmpty {
+            ProgressView()
+        } else if visible.isEmpty {
+            ContentUnavailableView("Nothing here yet", systemImage: "music.note")
+        }
     }
 
     /// A sort picked in the menu loads the page in it; the page naming its own order, or the one
@@ -86,6 +161,7 @@ struct LibraryView: View {
             requested = wanted   // reloads in the order picked last time
             return
         }
+        error = nil
         page = first
         sort = first.sort
         items = first.items
@@ -98,5 +174,21 @@ struct LibraryView: View {
             items += more.items
             token = more.continuation
         }
+        if !Task.isCancelled {
+            account.library.replace(section, with: items)
+        }
+    }
+
+    /// Ensures the companion section needed for union/intersection filters is populated.
+    private func loadSupportingSections() async {
+        guard account.isSignedIn else { return }
+        let companion: LibrarySection? = switch section {
+        case .artists: .subscriptions
+        case .albums: .songs
+        default: nil
+        }
+        guard let companion, account.library.sections[companion] == nil else { return }
+        guard let loaded = try? await ytm.libraryItems(companion), !Task.isCancelled else { return }
+        account.library.replace(companion, with: loaded)
     }
 }
