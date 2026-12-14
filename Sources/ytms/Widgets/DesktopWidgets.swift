@@ -43,10 +43,14 @@ enum DesktopWidgets {
         guard Bundle.main.bundleIdentifier != nil else { return }
         Task {
             // This fires on each of the player's 0.1 s ticks; `needsReload` lets only real changes through.
-            await observeChanges { state(player, account) } _: { snapshot, songs in
+            await observeChanges { state(player, account) } _: { snapshot, _ in
                 guard snapshot.needsReload(from: shown) else { return }
-                shown = snapshot
-                await publish(snapshot, songs)
+                // Brief coalesce so rapid crossfade/metadata updates publish once instead of twice ~1s apart.
+                try? await Task.sleep(for: .milliseconds(250))
+                let (latest, latestSongs) = state(player, account)
+                guard latest.needsReload(from: shown) else { return }
+                shown = latest
+                await publish(latest, latestSongs)
                 try? await Task.sleep(for: .seconds(1))   // what changes meanwhile arrives as one
             }
         }
