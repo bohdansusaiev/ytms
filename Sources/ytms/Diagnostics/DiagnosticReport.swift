@@ -52,7 +52,9 @@ enum DiagnosticReport {
             ("system", [
                 "appearance": .string(defaults.bool(forKey: "AppleInterfaceStyleSwitchesAutomatically") ? "automatic"
                     : defaults.string(forKey: "AppleInterfaceStyle") == "Dark" ? "dark" : "light"),
-                "accent": .string(accentName(defaults.object(forKey: "AppleAccentColor") as? Int)),
+                "accent": .string(accentName(
+                    defaults.persistentDomain(forName: UserDefaults.globalDomain)?["AppleAccentColor"] as? Int
+                )),
                 // Liquid Glass's Clear or Tinted as macOS 26.1 stores it, raw: what each value means isn't documented.
                 "glassTintAmount": defaults.object(forKey: "NSGlassTintAmount").map(JSONValue.init) ?? "not set",
                 "wallpaperTinting": .bool(!defaults.bool(forKey: "AppleReduceDesktopTinting")),
