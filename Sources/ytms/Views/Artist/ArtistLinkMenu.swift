@@ -8,7 +8,7 @@ struct ArtistLinkMenu: View {
     var body: some View {
         if let link {
             Menu {
-                ShareLink(item: link)
+                ShareMenuItem(item: link)
                 Button("Copy Link", systemImage: "link", action: copyLink)
             } label: {
                 Label("More", systemImage: "ellipsis")

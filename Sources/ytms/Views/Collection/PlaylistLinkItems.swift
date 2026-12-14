@@ -10,7 +10,7 @@ struct PlaylistLinkItems: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(link.absoluteString, forType: .string)
         }
-        ShareLink(item: link)
+        ShareMenuItem(item: link)
     }
 }
 

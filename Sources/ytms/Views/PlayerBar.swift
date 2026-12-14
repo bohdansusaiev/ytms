@@ -8,6 +8,12 @@ struct PlayerBar: View {
     let cover: Namespace.ID
     @Environment(Player.self) private var player
     @Environment(\.showsNowPlaying) private var showsNowPlaying
+    @State private var barWidth: CGFloat = 0
+
+    /// Scales the center progress strip proportionally with the bar's width, from 280 pt up to 800 pt.
+    nonisolated static func timelineMaxWidth(for barWidth: CGFloat) -> CGFloat {
+        min(800, max(280, (barWidth * 0.42).rounded()))
+    }
 
     var body: some View {
         HStack(spacing: 16) {
@@ -35,7 +41,7 @@ struct PlayerBar: View {
                 HStack(spacing: 8) { TransportButtons(prominentPlay: true) }
                 PlaybackTimeline(thickness: 4)
             }
-            .frame(minWidth: 280, maxWidth: 400)
+            .frame(minWidth: 280, maxWidth: Self.timelineMaxWidth(for: barWidth))
 
             // The slider while there's room for it; in a narrow window, the speaker and its popover.
             ViewThatFits(in: .horizontal) {
@@ -61,6 +67,7 @@ struct PlayerBar: View {
         .labelStyle(.iconOnly)
         .padding(.horizontal, 14)
         .frame(height: 76)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .modifier(PlayerSurface(cornerRadius: 28))
         .padding(12)
     }

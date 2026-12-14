@@ -33,8 +33,8 @@ struct SongTable: View {
 
     /// Without `albums` (no row has one: a podcast's episodes, a playlist of videos) there's no Album column.
     static func columns(numbered: Bool, handles: Bool = false, albums: Bool = true) -> [Columns.Width] {
-        let cells: [Columns.Width] = numbered ? [.fixed(28), .share(1), .fixed(56)]
-            : albums ? [.share(1.5), .share(1), .share(1), .fixed(56)] : [.share(1.5), .share(1), .fixed(56)]
+        let cells: [Columns.Width] = numbered ? [.fixed(28), .share(1), .fixed(76)]
+            : albums ? [.share(1.5), .share(1), .share(1), .fixed(76)] : [.share(1.5), .share(1), .fixed(76)]
         return handles ? [.fixed(14)] + cells : cells
     }
 

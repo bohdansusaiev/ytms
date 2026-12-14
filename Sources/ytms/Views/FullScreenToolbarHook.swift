@@ -142,6 +142,31 @@ struct FullScreenToolbarHook: NSViewRepresentable {
     }
 }
 
+/// Smooth top-to-bottom gradient behind the top bar controls, centered vertically on y = 26 so
+/// controls sit in the middle of the strip without moving, and fading seamlessly into the page below.
+struct TopBarBackdrop: View {
+    let reveal: FullScreenReveal
+    @AppStorage("liquidGlass") private var liquidGlass = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Rectangle()
+            .fill(liquidGlass && !reduceTransparency ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.canvas))
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0),
+                                       .init(color: .black.opacity(0.65), location: 0.45),
+                                       .init(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .frame(height: WindowChrome.barHeight)
+            .opacity(1 - min(1, reveal.offset / 12))
+            .animation(reduceMotion ? nil : FullScreenReveal.slide, value: reveal.offset)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 /// Behind the bar of controls while full screen's menu bar is down: a sheet of blur from the top of the
 /// window to just below the bar, its lower edge soft, so the bar, moved down, doesn't sit straight on
 /// the page. It comes in as the menu bar slides.

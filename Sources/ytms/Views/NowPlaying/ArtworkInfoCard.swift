@@ -26,6 +26,7 @@ struct ArtworkInfoSheet: View {
     @Environment(Player.self) private var player
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @AppStorage("liquidGlass") private var liquidGlass = true
     @State private var tab = ArtworkInfoTab.track
     @State private var queuedNextIDs: [String] = []
 
@@ -42,7 +43,7 @@ struct ArtworkInfoSheet: View {
                 .labelsHidden()
                 .controlSize(compact ? .small : .large)
                 .fixedSize()
-                .tint(systemColorScheme == .dark ? .white.opacity(0.22) : nil)
+                .tint(.white.opacity(0.22))
                 Spacer(minLength: 0)
             }
             .frame(minHeight: closeSize)
@@ -59,13 +60,8 @@ struct ArtworkInfoSheet: View {
         .padding(.bottom, compact ? 10 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
-            if reduceTransparency {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(Color(nsColor: .windowBackgroundColor))
-            } else {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(.regularMaterial)
-            }
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .fill(panelFill)
         }
         .overlay(alignment: .topTrailing) {
             Button("Show Artwork", systemImage: "xmark", action: onClose)
@@ -78,19 +74,22 @@ struct ArtworkInfoSheet: View {
         .overlay {
             if cornerRadius > 0 {
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(
-                        contrast == .increased ? Color.primary.opacity(0.35) : Color(.separatorColor).opacity(0.6)
-                    )
+                    .strokeBorder(contrast == .increased ? .white.opacity(0.3) : .white.opacity(0.14))
             }
         }
         .clipShape(.rect(cornerRadius: cornerRadius))
-        .environment(\.colorScheme, systemColorScheme)
-        .foregroundStyle(Color.primary)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .task(id: "\(isPresented)-\(tab.rawValue)-\(player.current?.videoID ?? "")") {
             guard isPresented else { return }
             await loadActiveTab()
         }
         .onChange(of: player.current?.videoID) { _, _ in queuedNextIDs = [] }
+    }
+
+    private var panelFill: Color {
+        if reduceTransparency || !liquidGlass { return Color(white: 0.12) }
+        return contrast == .increased ? .black.opacity(0.55) : .black.opacity(0.24)
     }
 }
 

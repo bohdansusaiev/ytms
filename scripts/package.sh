@@ -117,6 +117,11 @@ else
     echo "▸ No App Intents metadata (that needs Xcode): the widgets' buttons won't work." >&2
 fi
 
+# Strip only the packaged release copies, after metadata extraction and before signing.
+if [ "$CONFIG" = release ]; then
+    xcrun strip -S -x "$APP/Contents/MacOS/$APP_NAME" "$WIDGETS/Contents/MacOS/ytmsWidgets"
+fi
+
 # The release workflow passes the tag; local builds default to the latest tag so a dev build
 # doesn't look outdated to the update checker. No reachable tag (a shallow CI checkout) → unstamped.
 if [ -z "${VERSION:-}" ]; then

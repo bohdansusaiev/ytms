@@ -17,6 +17,14 @@ final class SongExtras {
     private(set) var albumDetails: Result<CollectionPage?, any Error>?
     /// Nil while loading; `.success(nil)` when the artist has no details page.
     private(set) var artistDetails: Result<ArtistPage?, any Error>?
+    private struct LyricsKey: Hashable {
+        let videoID: String
+        let preference: LyricsPreference
+    }
+
+    private let tabs = SongRequest<String, WatchNext>()
+    private let descriptions = SongRequest<String, String?>()
+    private let lyricsRequests = SongRequest<LyricsKey, Lyrics?>()
     @ObservationIgnored private var ids: WatchNext?
     /// The source order `lyrics` was asked for: Settings › Lyrics › Source changing loads them again.
     @ObservationIgnored private var lyricsPreference: LyricsPreference?
@@ -44,7 +52,7 @@ final class SongExtras {
 
     /// The song's lyrics from the sources in the order `preference` gives (see `YTMClient.lyrics`).
     func loadLyrics(for song: QueueItem?, preferring preference: LyricsPreference) async {
-        guard let song else { return }
+        guard !Task.isCancelled, let song else { return }
         let videoID = song.videoID
         begin(videoID)
         // Kept until another source is chosen; a failure is tried again the next time the tab shows.
@@ -53,16 +61,22 @@ final class SongExtras {
         lyrics = nil
         do {
             let id = try await tabIDs(videoID).lyricsID
-            let value = try await ytm.lyrics(id, title: song.title, artist: song.artist, album: song.album,
-                                             duration: song.duration, preferring: preference)
+            let key = LyricsKey(videoID: videoID, preference: preference)
+            let value = try await lyricsRequests.value(for: key) {
+                try await ytm.lyrics(id, title: song.title, artist: song.artist, album: song.album,
+                                     duration: song.duration, preferring: preference)
+            }
             if videoID == self.videoID, preference == lyricsPreference { lyrics = .success(value) }
         } catch where !Task.isCancelled && videoID == self.videoID && preference == lyricsPreference {
+            devLog("lyrics: failed (\(error.localizedDescription))")
             lyrics = .failure(error)
-        } catch {}
+        } catch {
+            devLog("lyrics: cancelled or superseded")
+        }
     }
 
     func loadRelated(for song: QueueItem?) async {
-        guard let song else { return }
+        guard !Task.isCancelled, let song else { return }
         let videoID = song.videoID
         begin(videoID)
         if case .success = related { return }   // a failure is tried again the next time the tab shows
@@ -90,12 +104,14 @@ final class SongExtras {
     }
 
     func loadTrackDescription(for videoID: String?) async {
-        guard let videoID else { return }
+        guard !Task.isCancelled, let videoID else { return }
         begin(videoID)
         if case .success = trackDescription { return }
         trackDescription = nil
         do {
-            let value = try await ytm.trackDescription(videoID: videoID)
+            let value = try await descriptions.value(for: videoID) {
+                try await ytm.trackDescription(videoID: videoID)
+            }
             if videoID == self.videoID { trackDescription = .success(value) }
         } catch where !Task.isCancelled && videoID == self.videoID {
             trackDescription = .failure(error)
@@ -103,7 +119,7 @@ final class SongExtras {
     }
 
     func loadAlbumDetails(for song: QueueItem?) async {
-        guard let song else { return }
+        guard !Task.isCancelled, let song else { return }
         let videoID = song.videoID
         begin(videoID)
         if case .success = albumDetails { return }
@@ -121,7 +137,7 @@ final class SongExtras {
     }
 
     func loadArtistDetails(for song: QueueItem?) async {
-        guard let song else { return }
+        guard !Task.isCancelled, let song else { return }
         let videoID = song.videoID
         begin(videoID)
         if case .success = artistDetails { return }
@@ -161,8 +177,11 @@ final class SongExtras {
 
     /// The song's watch-next tabs, asked once a song.
     func tabIDs(_ videoID: String) async throws -> WatchNext {
+        begin(videoID)
         if let ids, videoID == self.videoID { return ids }
-        let fetched = try await ytm.watchNext(videoID: videoID)
+        let fetched = try await tabs.value(for: videoID) {
+            try await ytm.watchNext(videoID: videoID)
+        }
         if videoID == self.videoID { ids = fetched }
         return fetched
     }

@@ -26,4 +26,16 @@ struct ToolbarLayoutTests {
         #expect(16 + TopBar.hiddenSidebarLeadingInset == 150)
         #expect(barWidth >= TopBar.compactThreshold)
     }
+
+    @Test func topBarBackdropCentersOnTrafficLights() {
+        #expect(WindowChrome.barHeight == 52)
+        #expect(WindowChrome.topInset + WindowChrome.toolbarHeight / 2 == WindowChrome.barHeight / 2)
+    }
+
+    @Test func floatingBarProgressScalesProportionallyUpToDoubleMax() {
+        #expect(PlayerBar.timelineMaxWidth(for: 600) == 280)
+        #expect(PlayerBar.timelineMaxWidth(for: 1000) == 420)
+        #expect(PlayerBar.timelineMaxWidth(for: 1500) == 630)
+        #expect(PlayerBar.timelineMaxWidth(for: 2200) == 800)
+    }
 }

@@ -7,6 +7,8 @@ struct LivingArtwork: View {
     /// Settings › Appearance › Living artwork; off, like Reduce Motion, the blur stands still.
     @AppStorage("livingArtwork") private var living = true
 
+    @State private var visible = false
+
     var body: some View {
         let still = reduceMotion || !living
         GeometryReader { geo in
@@ -14,7 +16,7 @@ struct LivingArtwork: View {
             // blurring a window-sized picture every frame, for a sliver of the work.
             let base: CGFloat = 120
             let fill = max(geo.size.width, geo.size.height) / base * 1.6
-            TimelineView(.animation(paused: still)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still || !visible)) { context in
                 let t = still ? 0 : context.date.timeIntervalSinceReferenceDate
                 ArtworkView(url: url)
                     .frame(width: base, height: base)
@@ -32,6 +34,42 @@ struct LivingArtwork: View {
         .background(Color(red: 20 / 255, green: 20 / 255, blue: 22 / 255))
         .clipped()
         .ignoresSafeArea()
+        .background { WindowVisibility(visible: $visible) }
         .accessibilityHidden(true)
+    }
+}
+
+/// Track the actual host window, including minimization and full occlusion.
+private struct WindowVisibility: NSViewRepresentable {
+    @Binding var visible: Bool
+
+    func makeNSView(context: Context) -> Observer {
+        let observer = Observer()
+        observer.publish = { visible = $0 }
+        return observer
+    }
+
+    func updateNSView(_ view: Observer, context: Context) {}
+
+    final class Observer: NSView {
+        var publish: ((Bool) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+            if let window {
+                center.addObserver(self, selector: #selector(refresh),
+                                   name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            }
+            refresh()
+        }
+
+        @objc private func refresh() {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                publish?(window?.occlusionState.contains(.visible) == true)
+            }
+        }
     }
 }
