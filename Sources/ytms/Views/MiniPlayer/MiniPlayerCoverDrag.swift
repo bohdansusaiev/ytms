@@ -4,18 +4,21 @@ import SwiftUI
 /// The artwork between the header and transport takes mouse swipes. The rest of the background can move
 /// the window as before, and the buttons and scrubber handle their own drags.
 struct MiniPlayerCoverDrag: NSViewRepresentable {
-    let onSwipe: (MiniPlayerSwipe.Direction) -> Void
+    let onDragChanged: (CGFloat) -> Void
+    let onDragEnded: (CGFloat) -> Void
 
     func makeNSView(context: Context) -> DragArea { DragArea() }
 
     func updateNSView(_ view: DragArea, context: Context) {
-        view.onSwipe = onSwipe
+        view.onDragChanged = onDragChanged
+        view.onDragEnded = onDragEnded
     }
 
     final class DragArea: NSView {
-        var onSwipe: (MiniPlayerSwipe.Direction) -> Void = { _ in }
+        var onDragChanged: (CGFloat) -> Void = { _ in }
+        var onDragEnded: (CGFloat) -> Void = { _ in }
         private var movedByBackground: Bool?
-        private var start: (point: NSPoint, onSwipe: (MiniPlayerSwipe.Direction) -> Void)?
+        private var startPoint: NSPoint?
 
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -27,31 +30,41 @@ struct MiniPlayerCoverDrag: NSViewRepresentable {
             addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self))
             if let window {
                 let pointer = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-                holdWindow(bounds.contains(pointer) || start != nil)
+                holdWindow(bounds.contains(pointer) || startPoint != nil)
             }
         }
 
         override func mouseEntered(with event: NSEvent) { holdWindow(true) }
-        override func mouseExited(with event: NSEvent) { holdWindow(start != nil) }
+        override func mouseExited(with event: NSEvent) { holdWindow(startPoint != nil) }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
-            start = nil
+            if startPoint != nil { onDragEnded(0) }
+            startPoint = nil
             holdWindow(false)
             super.viewWillMove(toWindow: newWindow)
         }
 
         override func mouseDown(with event: NSEvent) {
-            start = (event.locationInWindow, onSwipe)
+            startPoint = event.locationInWindow
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let startPoint else { return }
+            let dx = event.locationInWindow.x - startPoint.x
+            let dy = event.locationInWindow.y - startPoint.y
+            if abs(dx) > abs(dy) {
+                onDragChanged(dx)
+            }
         }
 
         override func mouseUp(with event: NSEvent) {
-            guard let start else { return }
-            self.start = nil
+            guard let startPoint else { return }
+            self.startPoint = nil
             let point = event.locationInWindow
             holdWindow(bounds.contains(convert(point, from: nil)))
-            if let direction = MiniPlayerSwipe.direction(dx: point.x - start.point.x, dy: point.y - start.point.y) {
-                start.onSwipe(direction)
-            }
+            let dx = point.x - startPoint.x
+            let dy = point.y - startPoint.y
+            onDragEnded(abs(dx) >= abs(dy) * 1.4 ? dx : 0)
         }
 
         // Leave isMovable to ScrubberMouse, which can be tracking at the same time.

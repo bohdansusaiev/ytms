@@ -4,7 +4,10 @@ import SwiftUI
 /// progress bar tinted from the cover artwork along the bottom. Hovering keeps Play and Next in
 /// place and hints that swiping left reveals Save to Playlist, Like, Previous and ⋯.
 struct MiniPlayerStrip: View {
+    var coverNamespace: Namespace.ID?
+    var onVerticalSwipe: ((MiniPlayerSwipe.VerticalDirection) -> Void)?
     @Environment(Player.self) private var player
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,6 +20,7 @@ struct MiniPlayerStrip: View {
     @State private var saving = false
     /// Dominant color extracted from the current track's cover artwork.
     @State private var artworkRGB: ArtworkRGB?
+    @State private var scrubPreview: Double?
 
     private static let swipeThreshold: CGFloat = 28
 
@@ -29,11 +33,26 @@ struct MiniPlayerStrip: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
                 .gesture(revealSwipeGesture)
-            ProgressLine(thickness: 3, fillColor: fill)
-                .clipShape(.capsule)
+            SeekBar(thickness: 3, height: 12, previewPosition: scrubPreview,
+                    fillColor: fill, trackColor: trackColor)
                 .padding(.horizontal, 12)
-                .padding(.top, 4)
-                .padding(.bottom, 5)
+                .padding(.bottom, 3)
+        }
+        .background {
+            MiniPlayerCoverScroll(
+                player: player,
+                enabled: true,
+                scrubberFrame: .zero,
+                restingBandHeight: 18,
+                onSwipeOffset: { _ in },
+                onSwipeEnd: { dx in
+                    if dx <= -Self.swipeThreshold { setRevealed(true) } else if dx >= Self.swipeThreshold && !saving {
+                        setRevealed(false)
+                    }
+                },
+                onVerticalSwipe: onVerticalSwipe,
+                onScrubPreview: { scrubPreview = $0 }
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onHover { isHovering in
@@ -52,6 +71,11 @@ struct MiniPlayerStrip: View {
             ArtworkView(url: player.current?.artworkURL)
                 .frame(width: 44, height: 44)
                 .clipShape(.rect(cornerRadius: 8))
+                .modifier(OptionalMatchedGeometry(id: "miniCover", namespace: coverNamespace,
+                                                  enabled: !reduceMotion))
+                .contentShape(.rect(cornerRadius: 8))
+                .onTapGesture(count: 2) { MainWindow.show(openWindow) }
+                .help("Double-click to open ytms")
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.current?.title ?? "Nothing playing")
                     .font(.system(size: 13, weight: .semibold))
@@ -113,7 +137,11 @@ struct MiniPlayerStrip: View {
         DragGesture(minimumDistance: 14)
             .onEnded { value in
                 let dx = value.translation.width
-                guard abs(dx) > abs(value.translation.height) else { return }
+                let dy = value.translation.height
+                if abs(dy) > abs(dx) {
+                    if dy >= Self.swipeThreshold { onVerticalSwipe?(.down) }
+                    return
+                }
                 if dx <= -Self.swipeThreshold {
                     setRevealed(true)
                 } else if dx >= Self.swipeThreshold && !saving {
@@ -130,6 +158,13 @@ struct MiniPlayerStrip: View {
                 revealed = value
             }
         }
+    }
+
+    private var trackColor: Color {
+        let increased = contrast == .increased
+        return colorScheme == .light
+            ? .black.opacity(increased ? 0.22 : 0.12)
+            : .black.opacity(increased ? 0.55 : 0.35)
     }
 
     private func loadArtworkColor() async {

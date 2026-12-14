@@ -39,6 +39,8 @@ final class Player {
         didSet { if isLive != oldValue { publishNowPlaying() } }   // known once the stream resolves
     }
     private(set) var fade: Fade?
+    /// A backward skip may still be resolving its stream before the fade starts.
+    private(set) var resolvingPrevious: QueueItem?
     private(set) var lastError: String?
     /// What the queue was played from ("Liked Songs", a shelf's title), for "Playing from …".
     private(set) var source: String?
@@ -197,6 +199,16 @@ extension Player {
         skipBack(to: index! - 1)
     }
 
+    /// Jumps straight to the previous track in the queue (used by Cover swipe-right),
+    /// only restarting the current song if already at index 0.
+    func skipToPreviousTrack() {
+        if let index, index > 0 {
+            skipBack(to: index - 1)
+        } else {
+            seek(to: 0)
+        }
+    }
+
     /// Not in a live stream: it has nothing to seek to.
     func seek(to seconds: Double) {
         guard !isLive else { return }
@@ -227,6 +239,7 @@ extension Player {
         let gen = generation, deck = active, videoID = queue[i].videoID
         cancelFade()
         preparing?.cancel()
+        resolvingPrevious = nil
         ready = nil
         for n in decks.indices { clear(deck: n) }
         index = i
@@ -312,6 +325,7 @@ extension Player {
     private func prepareNext() {
         topUp()
         preparing?.cancel()
+        resolvingPrevious = nil
         ready = nil
         guard let n = nextIndex() else { return }
         let deck = 1 - active, gen = generation, videoID = queue[n].videoID
@@ -526,9 +540,11 @@ extension Player {
         preparing?.cancel()
         ready = nil
         clear(deck: deck)
+        resolvingPrevious = queue[i]
         preparing = Task { [weak self] in
             let stream = try? await self?.resolve(videoID)
             guard let self, gen == self.generation, !Task.isCancelled else { return }
+            self.resolvingPrevious = nil
             guard let stream else { return self.start(i) }   // start says why it won't play
             self.load(stream, on: deck)
             self.setGains(deck: deck, to: 0)

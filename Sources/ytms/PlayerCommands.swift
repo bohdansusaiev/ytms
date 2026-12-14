@@ -13,6 +13,7 @@ struct PlayerCommands: Commands {
     @FocusedValue(\.nowPlaying) private var nowPlaying
     @FocusedValue(\.showsSidebar) private var showsSidebar
     @FocusedValue(\.newPlaylist) private var newPlaylist
+    @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
@@ -42,6 +43,7 @@ struct PlayerCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .control])
             .disabled(showsSidebar == nil)
+            Toggle("Show Sidebar on Hover", isOn: $sidebarHoverReveal)
         }
         CommandGroup(before: .windowList) {
             Button(MainWindow.title) { MainWindow.show(openWindow) }

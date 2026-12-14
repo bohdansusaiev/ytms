@@ -23,4 +23,22 @@ enum MiniPlayerForm: String, CaseIterable, Identifiable {
         case .strip: CGSize(width: 360, height: 60)
         }
     }
+
+    /// Next larger form on swipe down: strip → cover → coverWithPanel.
+    var expanded: MiniPlayerForm? {
+        switch self {
+        case .strip: .cover
+        case .cover: .coverWithPanel
+        case .coverWithPanel: nil
+        }
+    }
+
+    /// Next smaller form on swipe up: coverWithPanel → cover → strip.
+    var collapsed: MiniPlayerForm? {
+        switch self {
+        case .coverWithPanel: .cover
+        case .cover: .strip
+        case .strip: nil
+        }
+    }
 }
