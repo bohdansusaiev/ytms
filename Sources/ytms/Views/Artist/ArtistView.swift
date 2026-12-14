@@ -26,7 +26,9 @@ struct ArtistView: View {
                     }
                     if let top = artist.topSongs {
                         HStack(alignment: .top, spacing: 28) {
-                            ArtistTopSongs(tracks: top, allSongs: artist.songsPlaylist, source: artist.name)
+                            let art = (artist.portrait.isEmpty ? artist.banner : artist.portrait).url(atLeast: 120)
+                            ArtistTopSongs(artistID: browseID, tracks: top, allSongs: artist.songsPlaylist,
+                                           source: artist.name, artworkURL: art)
                             if let shelf = artist.videos {
                                 LatestVideo(videos: shelf.items.compactMap(\.track), source: artist.name,
                                             startsRadio: shelf.playsAlone)

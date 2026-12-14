@@ -32,9 +32,15 @@ struct SongMenu: View {
         if account.isSignedIn {
             if showsRating {
                 let liked = account.likedIDs.contains(track.videoID)
-                Button(liked ? "Remove from Liked Songs" : "Like",
-                       systemImage: liked ? "hand.thumbsup.slash" : "hand.thumbsup", action: toggleLike)
-                Button("Dislike", systemImage: "hand.thumbsdown", action: dislike)
+                let disliked = account.dislikedIDs.contains(track.videoID)
+                if liked {
+                    Button("Remove from Liked Songs", systemImage: "hand.thumbsup.slash", action: toggleLike)
+                } else if disliked {
+                    Button("Remove Dislike", systemImage: "hand.thumbsdown.slash", action: removeDislike)
+                } else {
+                    Button("Like", systemImage: "hand.thumbsup", action: toggleLike)
+                    Button("Dislike", systemImage: "hand.thumbsdown", action: dislike)
+                }
             }
             AddToPlaylistMenu(tracks: [track])
         }
@@ -51,7 +57,7 @@ struct SongMenu: View {
         }
         Divider()
         Button("Copy Link", systemImage: "link", action: copyLink)
-        ShareLink(item: link) { Text("Share…") }
+        ShareMenuItem(item: link)
         if let shaping {
             Divider()
             PlaylistRemoveItem(shaping: shaping)
@@ -74,6 +80,10 @@ struct SongMenu: View {
     private func dislike() {
         if player.current?.videoID == track.videoID { player.next() }
         Task { await account.rate(track.videoID, .dislike) }
+    }
+
+    private func removeDislike() {
+        Task { await account.rate(track.videoID, .indifferent) }
     }
 
     private func toggleDownload() {
