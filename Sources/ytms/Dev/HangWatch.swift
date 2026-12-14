@@ -47,10 +47,14 @@ final class HangWatch: @unchecked Sendable {
     private func watch() {
         let buffer = UnsafeMutableBufferPointer<UInt>.allocate(capacity: Self.maxFrames)
         let stack = mainStackRange
+        let mainLoop = CFRunLoopGetMain()
         while true {
             let sent = Date.now
             let answered = DispatchSemaphore(value: 0)
-            DispatchQueue.main.async { answered.signal() }
+            // Ping in common modes so an idle main runloop inside a menu/alert/save-panel answers instead of
+            // producing false-positive CFRunLoopServiceMachPort hangs.
+            CFRunLoopPerformBlock(mainLoop, CFRunLoopMode.commonModes.rawValue) { answered.signal() }
+            CFRunLoopWakeUp(mainLoop)
             guard answered.wait(timeout: .now() + Self.threshold) == .timedOut else {
                 Thread.sleep(forTimeInterval: 0.05)
                 continue
