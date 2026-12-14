@@ -2,6 +2,10 @@ import Foundation
 
 /// The signed-in account's library pages, by the `browse` id each is read from.
 public enum LibrarySection: String, Sendable, Hashable {
+    /// Library songs, distinct from the Liked Music playlist.
+    case songs = "FEmusic_liked_videos"
+    /// Channels the account explicitly follows.
+    case subscriptions = "FEmusic_library_corpus_artists"
     /// Saved albums.
     case albums = "FEmusic_liked_albums"
     /// Artists the library has songs by.

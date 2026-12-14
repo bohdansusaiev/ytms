@@ -21,15 +21,24 @@ extension YTMClient {
 
     /// The account's playlists, every page of them, Liked Music (`VLLM`) among them.
     public func playlists() async throws -> [PlaylistCard] {
-        var page = try await library(.playlists)
-        var items = page.items
-        // ponytail: up to 50 pages, as likedSongs(); page on demand if libraries get bigger.
-        for _ in 1..<50 {
-            guard let token = page.continuation else { break }
-            page = try await library(continuation: token)
-            items += page.items
-        }
+        let items = try await libraryItems(.playlists)
         return items.compactMap { if case .playlist(let p) = $0 { p } else { nil } }
+    }
+
+    /// Only publish complete sections. A failed continuation must not truncate the offline index.
+    public func libraryItems(_ section: LibrarySection) async throws -> [ShelfItem] {
+        guard auth != nil else { throw YTMError.signedOut }
+        var body: [String: JSON] = ["browseId": .string(section.rawValue)]
+        var seen = Set<String>()
+        var items: [ShelfItem] = []
+        while true {
+            try Task.checkCancellation()
+            let page = try Pages.checkedLibrary(try await call("browse", body), section: section)
+            items += page.items
+            guard let token = page.continuation else { return items }
+            guard seen.insert(token).inserted else { throw YTMError.badResponse("Repeated library page") }
+            body = ["continuation": .string(token)]
+        }
     }
 }
 
@@ -39,19 +48,72 @@ extension Pages {
     /// list's continuation). Albums and playlists come as a grid of cards, artists as a list of rows.
     /// Playlists' New playlist card opens no page, so it's skipped.
     static func library(_ v: JSON) -> LibraryPage {
+        let envelope = libraryRows(v)
+        return libraryPage(envelope)
+    }
+
+    static func checkedLibrary(_ v: JSON, section: LibrarySection) throws -> LibraryPage {
+        let hasEnvelope = !v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"].array.isEmpty
+            || !v["continuationContents"].isNull
+            || !v["onResponseReceivedActions"].array.isEmpty
+        guard hasEnvelope else {
+            throw YTMError.badResponse("Missing library rows")
+        }
+        let page = libraryPage(libraryRows(v))
+        let matched = page.items.filter { item in
+            switch (section, item) {
+            case (.songs, .track), (.subscriptions, .artist), (.artists, .artist),
+                 (.albums, .album), (.playlists, .playlist): true
+            default: false
+            }
+        }
+        if !page.items.isEmpty && matched.isEmpty {
+            throw YTMError.badResponse("Unexpected library items")
+        }
+        return LibraryPage(items: matched, sorts: page.sorts, sort: page.sort, continuation: page.continuation)
+    }
+
+    private struct LibraryEnvelope {
+        let list: JSON
+        let shelf: JSON
+        let appended: [JSON]
+    }
+
+    private static func libraryRows(_ v: JSON) -> LibraryEnvelope {
         let more = v["continuationContents"]
-        let tab = v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
-        let sorted = more["sectionListContinuation"]
-        let list = sorted.isNull ? tab["content"]["sectionListRenderer"] : sorted
-        let section = list["contents"][0]
-        let shelf = [section["gridRenderer"], section["musicShelfRenderer"],
-                     more["gridContinuation"], more["musicShelfContinuation"]].first { !$0.isNull } ?? .null
-        let items = (shelf["items"].array + shelf["contents"].array).compactMap(libraryItem)
-        let button = list["header"]["musicSideAlignedItemRenderer"]["endItems"][0]["musicSortFilterButtonRenderer"]
+        let tabs = v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"].array
+        let lists = [more["sectionListContinuation"]] + tabs.map {
+            $0["tabRenderer"]["content"]["sectionListRenderer"]
+        }
+        for list in lists {
+            for section in list["contents"].array {
+                for block in [section] + section["itemSectionRenderer"]["contents"].array {
+                    if !block["gridRenderer"].isNull {
+                        return LibraryEnvelope(list: list, shelf: block["gridRenderer"], appended: [])
+                    }
+                    if !block["musicShelfRenderer"].isNull {
+                        return LibraryEnvelope(list: list, shelf: block["musicShelfRenderer"], appended: [])
+                    }
+                }
+            }
+        }
+        let appended = v["onResponseReceivedActions"].array.flatMap {
+            $0["appendContinuationItemsAction"]["continuationItems"].array
+        }
+        let continuation = more["gridContinuation"].isNull ? more["musicShelfContinuation"] : more["gridContinuation"]
+        return LibraryEnvelope(list: lists.first { !$0.isNull } ?? .null, shelf: continuation, appended: appended)
+    }
+
+    private static func libraryPage(_ envelope: LibraryEnvelope) -> LibraryPage {
+        let entries = envelope.shelf["items"].array + envelope.shelf["contents"].array + envelope.appended
+        let items = entries.compactMap(libraryItem)
+        let button = envelope.list["header"]["musicSideAlignedItemRenderer"]["endItems"][0][
+            "musicSortFilterButtonRenderer"
+        ]
         let sorts = button["menu"]["musicMultiSelectMenuRenderer"]["options"].array.compactMap(sortOption)
         let current = text(button["title"])
         return LibraryPage(items: items, sorts: sorts, sort: sorts.first { $0.title == current },
-                           continuation: nextToken(shelf))
+                           continuation: nextToken(envelope.shelf) ?? itemToken(entries))
     }
 
     /// A library card: an album as the Library shows it; a playlist editable when its menu offers

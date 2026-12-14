@@ -64,3 +64,43 @@ import Testing
 private extension ShelfItem {
     var albumTitle: String? { if case .album(let a) = self { a.title } else { nil } }
 }
+
+extension LibraryParsing {
+    @Test func checkedSections() throws {
+        let artists = try fixture("library_artists")
+        #expect(try Pages.checkedLibrary(artists, section: .subscriptions).items.count == 3)
+        #expect(try Pages.checkedLibrary(fixture("library_playlists"), section: .playlists).items.count == 3)
+        #expect(throws: YTMError.self) { try Pages.checkedLibrary(artists, section: .songs) }
+        #expect(throws: YTMError.self) { try Pages.checkedLibrary(.null, section: .songs) }
+    }
+
+    @Test func wrappedSongs() throws {
+        // Exercise a recorded song shelf in the library's item-section envelope.
+        let shelf = try #require(try fixture("search_songs").first("musicShelfRenderer"))
+        let block = JSON.object(["musicShelfRenderer": shelf])
+        let wrapper = JSON.object(["itemSectionRenderer": .object(["contents": .array([block])])])
+        let page = JSON.object(["continuationContents": .object(["sectionListContinuation": .object([
+            "contents": .array([wrapper])
+        ])])])
+        let songs = try Pages.checkedLibrary(page, section: .songs)
+        #expect(!songs.items.isEmpty)
+        #expect(songs.continuation != nil)
+    }
+
+    @Test func appendContinuationAndEmptyLibrary() throws {
+        let playlistCard = try #require(try fixture("library_playlists").first("gridRenderer")?["items"].array.last)
+        let appended = JSON.object(["onResponseReceivedActions": .array([
+            .object(["appendContinuationItemsAction": .object(["continuationItems": .array([playlistCard])])])
+        ])])
+        let more = try Pages.checkedLibrary(appended, section: .playlists)
+        #expect(more.items.count == 1)
+
+        let empty = JSON.object(["contents": .object(["singleColumnBrowseResultsRenderer": .object([
+            "tabs": .array([.object(["tabRenderer": .object(["content": .object([
+                "sectionListRenderer": .object(["contents": .array([])])
+            ])])])])
+        ])])])
+        let emptyPage = try Pages.checkedLibrary(empty, section: .playlists)
+        #expect(emptyPage.items.isEmpty)
+    }
+}

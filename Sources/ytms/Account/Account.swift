@@ -29,8 +29,13 @@ final class Account {
     private(set) var liked: [Track]?
     /// Which songs are liked, for every like button; changes at once, before YouTube answers.
     private(set) var likedIDs: Set<String> = []
+    /// Songs explicitly disliked in this session, so menus offer Remove Dislike instead of Dislike.
+    private(set) var dislikedIDs: Set<String> = []
     /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
-    private(set) var playlists: [PlaylistCard] = []
+    private(set) var playlists: [PlaylistCard] = [] {
+        didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist)) }
+    }
+    let library = LibraryIndex()
     /// Signing in, the library still on its way: the sidebar shimmers where the playlists go.
     private(set) var isLoadingLibrary = false
     /// Restricted Mode as requests carry it (Settings › Account): Home reloads on it, as on signing in.
@@ -112,12 +117,15 @@ final class Account {
         await session.startRotating()
         guard !Task.isCancelled else { return }   // a newer switch is under way: it sets whose identity this is
         self.identity = identity
+        await library.restore(identity, restricted: restrictedMode)
+        guard !Task.isCancelled else { return }
         isLoadingLibrary = true
         defer { if self.session === session { isLoadingLibrary = false } }
         do {
             let info = try await ytm.account()
             guard !Task.isCancelled else { return }
             self.info = info
+            library.refresh()
             if identity.pageID == nil { remember(info, as: saved.id) }
             async let list = try? ytm.accountList()
             async let loadingPlaylists: Void = retrying("load playlists") { try await self.loadPlaylists() }
@@ -153,7 +161,10 @@ final class Account {
             other.id != saved.id && (saved.googleID != nil && other.googleID == saved.googleID
                 || saved.handle != nil && other.handle == saved.handle)
         }
-        for twin in twins { Self.save(nil, as: twin.key) }
+        for twin in twins {
+            library.forget(account: twin.id)
+            Self.save(nil, as: twin.key)
+        }
         accounts.removeAll { twins.contains($0) }
     }
 
@@ -183,7 +194,13 @@ final class Account {
     /// Restricted Mode on or off for every request from now on; Home reloads once the client has it.
     func setRestrictedMode(_ on: Bool) async {
         await ytm.setRestrictedMode(on)
-        if restrictedMode != on { restrictedMode = on }
+        guard restrictedMode != on else { return }
+        restrictedMode = on
+        guard let identity else { return }
+        await library.restore(identity, restricted: on)
+        guard self.identity == identity, restrictedMode == on else { return }
+        library.refresh()
+        try? await loadPlaylists()
     }
 
     /// Reads Liked Music again: on sign-in and whenever Liked Songs opens.
@@ -196,8 +213,11 @@ final class Account {
 
     /// Reads the account's playlists, every page: on sign-in.
     func loadPlaylists() async throws {
+        let owner = session
+        let mode = restrictedMode
         let lists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
         try Task.checkCancellation()   // another account since
+        guard session === owner, restrictedMode == mode else { throw CancellationError() }
         playlists = lists
     }
 
@@ -205,6 +225,7 @@ final class Account {
     /// again if YouTube Music says no.
     @discardableResult
     func renamePlaylist(_ browseID: String, to title: String) async -> Bool {
+        let owner = session
         let before = playlists
         playlists = playlists.map { card in
             card.browseID != browseID ? card : PlaylistCard(browseID: card.browseID, title: title,
@@ -216,6 +237,7 @@ final class Account {
             devLog("renamed \(browseID)")
             return true
         } catch {
+            guard session === owner else { return false }
             playlists = before
             fail("rename \(browseID)", error)
             return false
@@ -231,7 +253,9 @@ final class Account {
     /// it's gone.
     func deletePlaylist(_ browseID: String) async -> Bool {
         do {
+            let owner = session
             try await ytm.deletePlaylist(browseID)
+            guard session === owner else { return true }
             playlists.removeAll { $0.browseID == browseID }
             devLog("deleted \(browseID)")
             return true
@@ -246,15 +270,27 @@ final class Account {
         await rate(videoID, isLiked ? .like : .indifferent)
     }
 
-    /// Likes, unlikes or dislikes a song. Like buttons change at once, and change back if YouTube says no.
+    /// Likes, unlikes or dislikes a song. Rating controls change at once, and revert if YouTube says no.
     func rate(_ videoID: String, _ rating: Rating) async {
-        let before = likedIDs
-        if rating == .like { likedIDs.insert(videoID) } else { likedIDs.remove(videoID) }
+        let beforeLiked = likedIDs
+        let beforeDisliked = dislikedIDs
+        switch rating {
+        case .like:
+            likedIDs.insert(videoID)
+            dislikedIDs.remove(videoID)
+        case .dislike:
+            dislikedIDs.insert(videoID)
+            likedIDs.remove(videoID)
+        case .indifferent:
+            likedIDs.remove(videoID)
+            dislikedIDs.remove(videoID)
+        }
         do {
             try await ytm.rate(videoID, rating)
             if rating != .like { liked?.removeAll { $0.videoID == videoID } }
         } catch {
-            likedIDs = before
+            likedIDs = beforeLiked
+            dislikedIDs = beforeDisliked
             fail("\(rating.rawValue) \(videoID)", error)
         }
     }
@@ -264,10 +300,13 @@ final class Account {
     func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy,
                         videoIDs: [String] = []) async -> PlaylistCard? {
         do {
+            let owner = session
             let id = try await ytm.createPlaylist(title: title, description: description, privacy: privacy,
                                                   videoIDs: videoIDs)
             devLog("created playlist \(id) with \(videoIDs.count) songs")
+            guard session === owner else { return nil }
             try? await loadPlaylists()
+            guard session === owner else { return nil }
             if let listed = playlists.first(where: { $0.browseID == "VL" + id }) { return listed }
             let made = PlaylistCard(browseID: "VL" + id, title: title, subtitle: "", thumbnails: [], isEditable: true)
             playlists.insert(made, at: 0)
@@ -277,7 +316,9 @@ final class Account {
             return nil
         }
     }
+}
 
+extension Account {
     /// A change YouTube didn't make: in the log, and in the account's alert.
     func fail(_ what: String, _ error: any Error) {
         devLog("\(what) failed: \(error.localizedDescription)")
@@ -302,6 +343,7 @@ final class Account {
     /// out.
     func signOut(_ id: String) async {
         guard let gone = accounts.first(where: { $0.id == id }) else { return }
+        library.forget(account: id)
         Self.save(nil, as: gone.key)
         accounts.removeAll { $0.id == id }
         guard identity?.account == id else { return }
@@ -315,9 +357,11 @@ final class Account {
 
     /// The account and library shown, before another's load.
     private func forgetLibrary() {
+        library.reset()
         info = nil
         liked = nil
         likedIDs = []
+        dislikedIDs = []
         playlists = []
         saver.forget()
     }
@@ -329,10 +373,7 @@ final class Account {
     nonisolated private static func store(_ value: some Encodable, _ key: String) {
         UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
     }
-}
 
-// Out of the class body, which is at SwiftLint's 250 lines.
-extension Account {
     /// For `.alert(isPresented:)`: dismissing the alert clears the problem.
     var showsProblem: Bool {
         get { problem != nil }
