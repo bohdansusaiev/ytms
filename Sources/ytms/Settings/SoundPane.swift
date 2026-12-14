@@ -24,6 +24,7 @@ struct SoundPane: View {
                     Text("Playback speed")
                     Text("Pitch stays the same.")
                 }
+                .tint(.primary)
             }
         }
         .formStyle(.grouped)

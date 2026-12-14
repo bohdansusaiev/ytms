@@ -20,6 +20,7 @@ struct GeneralPane: View {
                     Text("Home").tag(LaunchPage.home)
                     Text("Where I left off").tag(LaunchPage.lastPage)
                 }
+                .tint(.primary)
             }
             Section("Menu bar and notifications") {
                 Toggle(isOn: $showsMenuBarExtra) {

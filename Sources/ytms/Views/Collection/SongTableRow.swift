@@ -2,8 +2,7 @@ import AppKit
 import SwiftUI
 import YTMKit
 
-/// One of `SongTable`'s rows. Chosen, it takes the Mac's selection colour as AppKit draws it: the accent-blue
-/// with white text while the table has the keyboard, grey otherwise.
+/// One of `SongTable`'s rows. Chosen, it takes a light tint of the app's accent color.
 struct SongTableRow: View {
     let track: Track
     /// The album's track number; nil in a playlist's table.
@@ -30,6 +29,8 @@ struct SongTableRow: View {
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("accent") private var accent = AccentChoice.red
     @State private var hovering = false
 
     var body: some View {
@@ -62,10 +63,13 @@ struct SongTableRow: View {
                     artistLinks.foregroundStyle(.secondary)
                     if albums { albumLink.foregroundStyle(.secondary) }
                 }
-                Text(track.duration.map(timeText) ?? "")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack(spacing: 6) {
+                    DownloadedBadge(videoID: track.videoID)
+                    Text(track.duration.map(timeText) ?? "")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .lineLimit(1)
             Menu {
@@ -83,7 +87,7 @@ struct SongTableRow: View {
         }
         .padding(.horizontal, 10)
         .frame(height: number == nil ? 46 : 38)
-        .foregroundStyle(isSelected && isEmphasized ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .foregroundStyle(.primary)
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
         .onTapGesture(perform: click)
@@ -101,8 +105,7 @@ struct SongTableRow: View {
 
     private func background(_ isCurrent: Bool) -> AnyShapeStyle {
         if isSelected {
-            return AnyShapeStyle(Color(nsColor: isEmphasized ? .selectedContentBackgroundColor
-                                                             : .unemphasizedSelectedContentBackgroundColor))
+            return AnyShapeStyle(TintShapeStyle().opacity(isEmphasized ? 0.18 : 0.10))
         }
         return isCurrent ? AnyShapeStyle(.fill.tertiary) : hovering ? AnyShapeStyle(.fill.quaternary)
             : AnyShapeStyle(.clear)
@@ -155,11 +158,11 @@ struct SongTableRow: View {
             }
     }
 
-    /// The playing song's title is in the accent, except on the selection's blue, where all is white.
+    /// The playing song's title is in an accessible-contrast shade of the app accent.
     private func title(_ isCurrent: Bool) -> some View {
         Text(track.title)
             .fontWeight(.medium)
-            .foregroundStyle(isCurrent && !(isSelected && isEmphasized) ? AnyShapeStyle(.tint)
-                                                                        : AnyShapeStyle(.primary))
+            .foregroundStyle(isCurrent ? AnyShapeStyle(accent.accessibleText(for: colorScheme))
+                                       : AnyShapeStyle(.primary))
     }
 }

@@ -163,6 +163,8 @@ struct CardView: View {
     var aspectRatio: CGFloat = 1
     /// The title and subtitle's: centred under the Library's round artists.
     var alignment: HorizontalAlignment = .leading
+    /// Hides the subtitle line (used for Library Artists when not sorted by Most songs).
+    var hidesSubtitle = false
 
     var body: some View {
         VStack(alignment: alignment, spacing: 5) {
@@ -172,7 +174,9 @@ struct CardView: View {
                 .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
             // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
             Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
-            Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+            if !hidesSubtitle {
+                Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+            }
         }
         .frame(width: size)
         .modifier(CardHover())
@@ -237,6 +241,8 @@ struct CardHover: ViewModifier {
 struct TrackRow: View {
     let track: Track
     @Environment(Player.self) private var player
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("accent") private var accent = AccentChoice.red
 
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
@@ -248,7 +254,8 @@ struct TrackRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(track.title)
                     .fontWeight(.medium)
-                    .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .foregroundStyle(isCurrent ? AnyShapeStyle(accent.accessibleText(for: colorScheme))
+                                               : AnyShapeStyle(.primary))
                 Text(([track.artists.map(\.name).joined(separator: ", ")] + [track.album?.name].compactMap { $0 })
                         .joined(separator: " · "))
                     .font(.callout)
@@ -259,6 +266,7 @@ struct TrackRow: View {
             if track.isExplicit {
                 Image(systemName: "e.square.fill").foregroundStyle(.secondary).accessibilityLabel("Explicit")
             }
+            DownloadedBadge(videoID: track.videoID)
             if let duration = track.duration {
                 Text(timeText(duration)).monospacedDigit().foregroundStyle(.secondary)
             }

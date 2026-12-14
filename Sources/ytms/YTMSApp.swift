@@ -59,6 +59,8 @@ struct YTMSApp: App {
     }
 
     init() {
+        let initialAccent = UserDefaults.standard.string(forKey: "accent").flatMap(AccentChoice.init) ?? .red
+        initialAccent.applyToAppKit()
         #if DEBUG
         HangWatch.shared.start()   // from the first moment, so a slow launch shows too
         #endif
@@ -129,7 +131,7 @@ struct YTMSApp: App {
                 .task { await load() }
         }
         .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
         .windowBackgroundDragBehavior(.enabled)
         .defaultPosition(.topTrailing)
         .defaultLaunchBehavior(Self.opensMiniPlayer ? .presented : .suppressed)

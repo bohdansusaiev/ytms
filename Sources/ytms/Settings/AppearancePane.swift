@@ -6,6 +6,7 @@ struct AppearancePane: View {
     @AppStorage("accent") private var accent = AccentChoice.red
     @AppStorage("liquidGlass") private var liquidGlass = true
     @AppStorage("livingArtwork") private var livingArtwork = true
+    @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
 
     var body: some View {
         Form {
@@ -28,10 +29,12 @@ struct AppearancePane: View {
                     Text("Light").tag(AppearanceMode.light)
                     Text("Dark").tag(AppearanceMode.dark)
                 }
+                .tint(.primary)
                 // Here too, not only in the main window: with it closed, Settings and the mini player still follow.
                 .onChange(of: appearance) { NSApp.appearance = appearance.nsAppearance }
                 LabeledContent {
                     AccentSwatches(selection: $accent)
+                        .onChange(of: accent) { accent.applyToAppKit() }
                 } label: {
                     Text("Accent color")
                     Text("System follows your Mac. With Multicolor, ytms uses its own red.")
@@ -53,6 +56,12 @@ struct AppearancePane: View {
                 Text("ytms also follows Reduce Transparency and Reduce Motion in "
                      + "System Settings › Accessibility › Display.")
                     .foregroundStyle(.secondary)
+            }
+            Section("Sidebar") {
+                Toggle(isOn: $sidebarHoverReveal) {
+                    Text("Show sidebar on hover")
+                    Text("When the sidebar is hidden, move the pointer to the left edge of the window to peek at it.")
+                }
             }
         }
         .formStyle(.grouped)

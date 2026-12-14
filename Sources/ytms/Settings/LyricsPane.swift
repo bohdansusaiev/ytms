@@ -17,6 +17,7 @@ struct LyricsPane: View {
                     Text("Source")
                     Text("Tries each source in turn and uses the first with synced lyrics.")
                 }
+                .tint(.primary)
                 Picker("Text size", selection: $textSize) {
                     Text("Small").tag(LyricsTextSize.small)
                     Text("Medium").tag(LyricsTextSize.medium)

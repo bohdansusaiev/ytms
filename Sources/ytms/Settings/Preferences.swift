@@ -51,9 +51,112 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     }
 
     /// Multicolor is no `AppleAccentColor` in the global domain (AppKit then reports no user accent,
-    /// -2); a color stores its number, -1 for Graphite to 6 for Pink. Read through `standard`,
-    /// whose search list ends in the global domain.
-    static var macIsMulticolor: Bool { UserDefaults.standard.object(forKey: "AppleAccentColor") == nil }
+    /// -2); a color stores its number, -1 for Graphite to 6 for Pink. Read from the global domain so
+    /// our own per-app `AppleAccentColor` override doesn't mask the system setting.
+    static var macIsMulticolor: Bool {
+        UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleAccentColor"] == nil
+    }
+
+    /// macOS `AppleAccentColor` integer code for AppKit menus and native controls; nil follows macOS.
+    var appleAccentNumber: Int? {
+        switch self {
+        case .system: Self.macIsMulticolor ? 0 : nil
+        case .red: 0
+        case .orange: 1
+        case .green: 3
+        case .blue: 4
+        case .purple: 5
+        case .graphite: -1
+        }
+    }
+
+    /// Writes the app-domain `AppleAccentColor` so AppKit menus and toolbars follow the chosen accent.
+    @MainActor func applyToAppKit() {
+        if let code = appleAccentNumber {
+            UserDefaults.standard.set(code, forKey: "AppleAccentColor")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "AppleAccentColor")
+        }
+        CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+        guard NSApp != nil else { return }
+        // AppKit reloads `AppleAccentColor` into `NSColor.controlAccentColor`, `NSMenu`, and `NSToolbar`
+        // when `AppleAquaColorVariantChanged` arrives on the distributed notification center.
+        DistributedNotificationCenter.default().postNotificationName(
+            NSNotification.Name("AppleAquaColorVariantChanged"),
+            object: nil, userInfo: nil, deliverImmediately: true
+        )
+        for window in NSApp?.windows ?? [] {
+            window.toolbar?.validateVisibleItems()
+            window.viewsNeedDisplay = true
+        }
+    }
+
+    struct RGB: Sendable {
+        let r: Double
+        let g: Double
+        let b: Double
+    }
+
+    /// Accent color adjusted in sRGB to meet WCAG AA (>= 4.5:1) contrast on active track rows.
+    func accessibleText(for scheme: ColorScheme) -> Color {
+        let rgb = accessibleRGB(for: scheme)
+        return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+    }
+
+    func accessibleRGB(for scheme: ColorScheme) -> RGB {
+        let surface = scheme == .dark ? RGB(r: 0.133, g: 0.133, b: 0.157) : RGB(r: 0.922, g: 0.922, b: 0.937)
+        let base = resolvedRGB(for: scheme)
+        if Self.contrastRatio(base, surface) >= 4.6 { return base }
+        let target = scheme == .dark ? RGB(r: 1.0, g: 1.0, b: 1.0) : RGB(r: 0.0, g: 0.0, b: 0.0)
+        var lo = 0.0
+        var hi = 1.0
+        for _ in 0..<18 {
+            let mid = (lo + hi) / 2
+            let candidate = RGB(
+                r: base.r + (target.r - base.r) * mid,
+                g: base.g + (target.g - base.g) * mid,
+                b: base.b + (target.b - base.b) * mid
+            )
+            if Self.contrastRatio(candidate, surface) >= 4.6 { hi = mid } else { lo = mid }
+        }
+        return RGB(
+            r: base.r + (target.r - base.r) * hi,
+            g: base.g + (target.g - base.g) * hi,
+            b: base.b + (target.b - base.b) * hi
+        )
+    }
+
+    private func resolvedRGB(for scheme: ColorScheme) -> RGB {
+        let nsColor: NSColor = switch self {
+        case .system: Self.macIsMulticolor ? .systemRed : .controlAccentColor
+        case .red: .systemRed
+        case .orange: .systemOrange
+        case .green: .systemGreen
+        case .blue: .systemBlue
+        case .purple: .systemPurple
+        case .graphite: .systemGray
+        }
+        let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        var resolved = nsColor
+        appearance?.performAsCurrentDrawingAppearance {
+            resolved = nsColor.usingColorSpace(.sRGB) ?? nsColor
+        }
+        let srgb = resolved.usingColorSpace(.sRGB) ?? NSColor(srgbRed: 0.9, green: 0.2, blue: 0.2, alpha: 1)
+        return RGB(r: Double(srgb.redComponent), g: Double(srgb.greenComponent), b: Double(srgb.blueComponent))
+    }
+
+    static func contrastRatio(_ a: RGB, _ b: RGB) -> Double {
+        let la = relativeLuminance(a)
+        let lb = relativeLuminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    private static func relativeLuminance(_ c: RGB) -> Double {
+        func linear(_ v: Double) -> Double {
+            v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
 }
 
 extension CrossfadeSettings {

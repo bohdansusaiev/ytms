@@ -27,6 +27,7 @@ struct PlaybackPane: View {
                     Text("Start the fade")
                     Text("Smart times it to the end of the music, so silent outros never leave dead air.")
                 }
+                .tint(.primary)
                 .disabled(!player.settings.enabled)
                 CrossfadePreview(settings: player.settings, outgoing: player.current, incoming: player.upNext)
                 // By hand, not LabeledContent: its label with this caption is too wide, and the tiles drop below it.

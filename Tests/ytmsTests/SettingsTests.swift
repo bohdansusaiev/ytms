@@ -36,4 +36,13 @@ struct SettingsTests {
         song.album = nil
         #expect(SongNotifications.subtitle(song) == "Artist")
     }
+
+    @Test func accessibleAccentTextMeetsWCAGAA() {
+        let lightSurface = AccentChoice.RGB(r: 0.922, g: 0.922, b: 0.937)
+        let darkSurface = AccentChoice.RGB(r: 0.133, g: 0.133, b: 0.157)
+        for choice in AccentChoice.allCases {
+            #expect(AccentChoice.contrastRatio(choice.accessibleRGB(for: .light), lightSurface) >= 4.5)
+            #expect(AccentChoice.contrastRatio(choice.accessibleRGB(for: .dark), darkSurface) >= 4.5)
+        }
+    }
 }
