@@ -20,10 +20,17 @@ struct FullScreenReader: NSViewRepresentable {
     final class Hook: NSView {
         var report: ((Bool) -> Void)?
         private var observers: [NSObjectProtocol] = []
+        #if DEBUG
+        private var resizeLogTask: Task<Void, Never>?
+        #endif
 
         override func viewDidMoveToWindow() {
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
+            #if DEBUG
+            resizeLogTask?.cancel()
+            resizeLogTask = nil
+            #endif
             guard let window else { return }
             let now = window.styleMask.contains(.fullScreen)
             Task { @MainActor [weak self] in self?.report?(now) }   // not during the view update
@@ -37,14 +44,20 @@ struct FullScreenReader: NSViewRepresentable {
                 observers.append(observer)
             }
             #if DEBUG
-            // For the layout-loop crash: each size the window is given, as it's given.
-            observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification,
-                                                                    object: window, queue: nil) { [weak window] _ in
+            // Debounced so a resize drag logs its settled size once instead of flooding the diagnostic log.
+            observers.append(NotificationCenter.default.addObserver(
+                forName: NSWindow.didResizeNotification, object: window, queue: nil
+            ) { [weak self, weak window] _ in
                 MainActor.assumeIsolated {
-                    guard let window else { return }
-                    let size = window.frame.size, insets = window.contentView?.safeAreaInsets
-                    devLog("window: \(Int(size.width))×\(Int(size.height)), safe area top \(insets?.top ?? -1)"
-                           + (window.styleMask.contains(.fullScreen) ? ", full screen" : ""))
+                    guard let self, let window else { return }
+                    self.resizeLogTask?.cancel()
+                    self.resizeLogTask = Task { @MainActor [weak window] in
+                        try? await Task.sleep(for: .milliseconds(250))
+                        guard !Task.isCancelled, let window else { return }
+                        let size = window.frame.size, insets = window.contentView?.safeAreaInsets
+                        devLog("window: \(Int(size.width))×\(Int(size.height)), safe area top \(insets?.top ?? -1)"
+                               + (window.styleMask.contains(.fullScreen) ? ", full screen" : ""))
+                    }
                 }
             })
             for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
