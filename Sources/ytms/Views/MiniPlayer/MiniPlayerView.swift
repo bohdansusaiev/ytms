@@ -16,6 +16,8 @@ struct MiniPlayerView: View {
     @State private var extras = SongExtras()
     @State private var comments = SongComments()
     @Namespace private var miniCover
+    /// Taken on opening, as in the main window: left to macOS, it went to the first control, ring and all.
+    @FocusState private var hasFocus: Bool
 
     /// A hidden title bar still adds its height above the content (32 pt on macOS 26). Leaving it out
     /// of the content's height makes the window the form's size, the form running up under the bar.
@@ -82,6 +84,12 @@ struct MiniPlayerView: View {
             )
         }
         .contextMenu { MiniPlayerMenu() }
+        // Behind it all and out of the mouse's way: the window is dragged by its background.
+        .background { Color.clear.holdsFocus($hasFocus, in: MiniPlayer.id).allowsHitTesting(false) }
+        .task {
+            await Task.yield()   // asked for at once, it's ignored
+            hasFocus = true
+        }
         .containerBackground(glass ? AnyShapeStyle(.thinMaterial) : AnyShapeStyle(.windowBackground), for: .window)
     }
 
