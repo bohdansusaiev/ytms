@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 import YTMKit
 
-/// One of `SongTable`'s rows. Chosen, it takes a light tint of the app's accent color.
+/// One of `SongTable`'s rows. Chosen, it takes the Mac's selection colour as AppKit draws it: the accent
+/// with white text while the table has the keyboard, grey otherwise.
 struct SongTableRow: View {
     let track: Track
     /// The album's track number; nil in a playlist's table.
@@ -87,7 +88,7 @@ struct SongTableRow: View {
         }
         .padding(.horizontal, 10)
         .frame(height: number == nil ? 46 : 38)
-        .foregroundStyle(.primary)
+        .foregroundStyle(isSelected && isEmphasized ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
         .onTapGesture(perform: click)
@@ -105,7 +106,8 @@ struct SongTableRow: View {
 
     private func background(_ isCurrent: Bool) -> AnyShapeStyle {
         if isSelected {
-            return AnyShapeStyle(TintShapeStyle().opacity(isEmphasized ? 0.18 : 0.10))
+            return AnyShapeStyle(Color(nsColor: isEmphasized ? .selectedContentBackgroundColor
+                                                             : .unemphasizedSelectedContentBackgroundColor))
         }
         return isCurrent ? AnyShapeStyle(.fill.tertiary) : hovering ? AnyShapeStyle(.fill.quaternary)
             : AnyShapeStyle(.clear)
@@ -158,11 +160,12 @@ struct SongTableRow: View {
             }
     }
 
-    /// The playing song's title is in an accessible-contrast shade of the app accent.
+    /// The playing song's title is in an accessible-contrast shade of the app accent, except on the selection's
+    /// own accent, where all is white.
     private func title(_ isCurrent: Bool) -> some View {
         Text(track.title)
             .fontWeight(.medium)
-            .foregroundStyle(isCurrent ? AnyShapeStyle(accent.accessibleText(for: colorScheme))
-                                       : AnyShapeStyle(.primary))
+            .foregroundStyle(isCurrent && !(isSelected && isEmphasized)
+                ? AnyShapeStyle(accent.accessibleText(for: colorScheme)) : AnyShapeStyle(.primary))
     }
 }

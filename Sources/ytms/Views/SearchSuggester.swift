@@ -56,24 +56,27 @@ import YTMKit
         let context = parent?.searchContext ?? SearchContext()
         guard !typed.isEmpty else { return respond(Self.response(context: context, recent: recent, local: [])) }
         lookup = Task {
-            let local = Array((await parent?.localHits(typed) ?? []).prefix(5))
+            let online = Self.allowsOnline(context)
+            // Three each of these, of searches and of YouTube Music's: more, and the menu scrolls.
+            let local = Array((await parent?.localHits(typed) ?? []).prefix(online ? 3 : 5))
             guard !Task.isCancelled, parent?.searchContext == context else { return }
             var now = Self.response(context: context, recent: recent, local: local)
-            let online = Self.allowsOnline(context)
             guard online || !local.isEmpty else { return respond(now) }
             now.phase = .intermediate
             respond(now)
-            var hits: [ShelfItem] = []
+            var queries: [String] = [], hits: [ShelfItem] = []
             if online {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard !Task.isCancelled, parent?.searchContext == context else { return }
                 let found = try? await ytm.searchSuggestions(typed)
+                queries = found?.queries ?? []
                 hits = Self.onlineHits(found, excluding: local)
             }
             guard !Task.isCancelled else { return }
             let art = await Self.art(for: local.map(\.item) + hits)
             guard !Task.isCancelled, parent?.searchContext == context else { return }
-            respond(Self.response(context: context, recent: recent, local: local, online: hits, art: art))
+            respond(Self.response(context: context, recent: recent, local: local, typed: typed, queries: queries,
+                                  online: hits, art: art))
         }
     }
 
@@ -166,8 +169,9 @@ import YTMKit
 
     // MARK: The menu
 
-    static func response(context: SearchContext, recent: [String], local: [MusicHit],
-                         online: [ShelfItem] = [], art: [NSImage?] = []) -> ItemResponse {
+    /// Recent searches, the library's hits, a few of YouTube Music's searches (the typed part bold), then its hits.
+    static func response(context: SearchContext, recent: [String], local: [MusicHit], typed: String = "",
+                         queries: [String] = [], online: [ShelfItem] = [], art: [NSImage?] = []) -> ItemResponse {
         var sections: [ItemSection] = []
         if !recent.isEmpty {
             sections.append(ItemSection(title: String(localized: "Recent"), items: recent.map { query in
@@ -188,6 +192,14 @@ import YTMKit
                 hitRow($0.item, downloaded: $0.downloaded)
             }))
         }
+        let fresh = queries.filter { query in !recent.contains { $0.caseInsensitiveCompare(query) == .orderedSame } }
+        if !fresh.isEmpty {
+            sections.append(ItemSection(items: fresh.prefix(3).map { query in
+                var row = Item(representedValue: .search(query), attributedTitle: title(query, .regular, bold: typed))
+                row.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
+                return row
+            }))
+        }
         if !online.isEmpty {
             sections.append(ItemSection(title: String(localized: "YouTube Music"), items: online.map {
                 hitRow($0, downloaded: false)
@@ -198,9 +210,16 @@ import YTMKit
         return response
     }
 
-    private static func title(_ text: String) -> AttributedString {
-        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        return AttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+    /// In the system font (an attributed title without one falls back to Helvetica), `bold` in bold.
+    /// Built as an `NSAttributedString`: `AttributedString`'s AppKit font attribute isn't `Sendable`.
+    private static func title(_ text: String, _ weight: NSFont.Weight = .semibold,
+                              bold: String = "") -> AttributedString {
+        let size = NSFont.systemFontSize
+        let title = NSMutableAttributedString(string: text,
+                                              attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)])
+        let range = (text as NSString).range(of: bold, options: [.caseInsensitive, .diacriticInsensitive])
+        if range.length > 0 { title.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: size), range: range) }
+        return AttributedString(title)
     }
 
     /// "Artist", "Album • Marsh • 2023", "Song • Marshmello".

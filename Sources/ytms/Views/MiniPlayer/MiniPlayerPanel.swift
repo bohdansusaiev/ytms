@@ -17,6 +17,7 @@ struct MiniPlayerPanel: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .tint(.white.opacity(0.22))   // the chosen tab a soft chip, not the accent, as in Now Playing
             .frame(maxWidth: .infinity)
             switch tab {
             case .upNext: upNext

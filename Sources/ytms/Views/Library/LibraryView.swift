@@ -16,7 +16,8 @@ struct LibraryView: View {
     @State private var requested: LibrarySort?
     @State private var error: String?
     @State private var filterSubscribed = false
-    @State private var filterSaved = false
+    /// On for Albums: without it, every album one of the library's songs is from shows too.
+    @State private var filterSaved: Bool
     @State private var groupByDate = false
     /// The order last picked here, by its title; empty for YouTube Music's own. The page opens in
     /// it: YouTube Music doesn't reliably keep a pick (it can keep a stray one instead).
@@ -25,6 +26,7 @@ struct LibraryView: View {
     init(section: LibrarySection, title: LocalizedStringResource) {
         self.section = section
         self.title = title
+        _filterSaved = State(initialValue: section == .albums)
         _picked = AppStorage(wrappedValue: "", "librarySort." + section.rawValue)
     }
 

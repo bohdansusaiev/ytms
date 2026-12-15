@@ -182,21 +182,24 @@ struct RootView: View {
             // starting below it. Stacked above the page, it stopped at the bar's edge (on macOS 26 a hard cut).
             // On the whole window, the sidebar laid over it: macOS draws the blur only as wide as the view
             // the bar is on.
-            .topBar(spacing: WindowChrome.panelGap - WindowChrome.topInset) {
+            .topBar(spacing: WindowChrome.panelGap) {
                 TopBar(canGoBack: !back.isEmpty, canGoForward: !forward.isEmpty,
                        goBack: { travel(from: &back, to: &forward) },
                        goForward: { travel(from: &forward, to: &back) },
                        showsSidebar: showsSidebar, showSidebar: { showsSidebar = true },
                        showsUpNext: $showsUpNext, cover: cover)
-                    .padding(.vertical, WindowChrome.topInset)
-                    .padding(.leading, contentLeading)
-                    .padding(.trailing, WindowChrome.sideInset)
-                    .background(alignment: .top) { TopBarBackdrop(reveal: reveal) }
+                    .padding(.top, WindowChrome.topInset)
                     // Full screen: below the menu bar, on a sheet of blur over the page.
                     .background(alignment: .bottom) {
-                        MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.barHeight)
+                        MenuBarBackdrop(reveal: reveal, barHeight: WindowChrome.topInset + WindowChrome.toolbarHeight)
+                            .padding(.horizontal, -16)
                     }
                     .followsMenuBar(reveal)
+                    .padding(.leading, contentLeading)
+                    .padding(.trailing, WindowChrome.sideInset)
+                    .background(alignment: .top) {
+                        if #unavailable(macOS 26) { TopBarBackdrop(reveal: reveal) }
+                    }
             }
             if showsSidebar {
                 Sidebar(selection: $selection, query: $query, searchFocusRequest: searchFocusRequest,

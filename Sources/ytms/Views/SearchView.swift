@@ -36,10 +36,7 @@ struct SearchView: View {
 
     private var catalogueItems: [ShelfItem] {
         guard context.scope == .everywhere, let onlineResults else { return [] }
-        var items: [ShelfItem] = []
-        if let top = onlineResults.topResult { items.append(top) }
-        for section in onlineResults.sections { items.append(contentsOf: section.items) }
-        return items
+        return onlineResults.sections.flatMap(\.items).filter { $0.id != onlineResults.topResult?.id }
     }
 
     private var input: MusicQuery.Input {
@@ -117,6 +114,9 @@ struct SearchView: View {
     @ViewBuilder private var everywhereContent: some View {
         let personal = hits.filter { $0.inLibrary || $0.downloaded }
         let catalogue = hits.filter { !$0.inLibrary && !$0.downloaded }
+        let awaitsTop = loadingOnline && context.filter == nil && !personal.isEmpty
+
+        if onlineResults?.topResult != nil || awaitsTop { SearchTopResult(top: onlineResults?.topResult) }
 
         if !personal.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
@@ -133,7 +133,7 @@ struct SearchView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .help(onlineError)
-        } else if loadingOnline, !personal.isEmpty {
+        } else if loadingOnline, !awaitsTop, !personal.isEmpty {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("Searching YouTube Music…").font(.callout).foregroundStyle(.secondary)
@@ -153,7 +153,7 @@ struct SearchView: View {
     }
 
     @ViewBuilder private var statusOverlay: some View {
-        if hits.isEmpty {
+        if hits.isEmpty, onlineResults?.topResult == nil {
             if let onlineError, context.scope == .everywhere {
                 ContentUnavailableView("Search failed", systemImage: "magnifyingglass",
                                        description: Text(onlineError))

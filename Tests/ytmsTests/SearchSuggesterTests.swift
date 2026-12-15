@@ -8,16 +8,17 @@ import Testing
         .playlist(PlaylistCard(browseID: id, title: id, subtitle: "Playlist", thumbnails: []))
     }
 
-    @Test func sectionsExcludePredictionsAndLocalDuplicates() {
+    @Test func sectionsHaveAFewPredictionsAndNoDuplicates() {
         let local = [MusicHit(item: playlist("a"), inLibrary: true, downloaded: true),
                      MusicHit(item: playlist("b"), inLibrary: true, downloaded: false)]
-        let found = SearchSuggestions(queries: ["prediction"], hits: ["a", "c", "b", "d", "e", "f"].map(playlist))
+        let found = SearchSuggestions(queries: ["Past", "p1", "p2", "p3", "p4", "p5"], hits: ["a", "c", "b", "d", "e", "f"].map(playlist))
         let hits = SearchSuggester.onlineHits(found, excluding: local)
         let sections = SearchSuggester.response(context: SearchContext(), recent: ["past"], local: local,
-                                                online: hits).itemSections
-        #expect(sections.map(\.title) == ["Recent", "In Your Library", "YouTube Music"])
+                                                typed: "p", queries: found.queries, online: hits).itemSections
+        #expect(sections.map(\.title) == ["Recent", "In Your Library", nil, "YouTube Music"])
         #expect(sections.flatMap(\.items).map(\.representedValue) == [
             .search("past"), .hit(playlist("a")), .hit(playlist("b")),
+            .search("p1"), .search("p2"), .search("p3"),
             .hit(playlist("c")), .hit(playlist("d")), .hit(playlist("e")),
         ])
         let subtitles = sections.dropFirst().first?.items.map(\.secondaryTitle)

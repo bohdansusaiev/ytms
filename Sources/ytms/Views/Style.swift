@@ -109,13 +109,13 @@ extension AnyTransition {
 // MARK: macOS 26 only
 
 extension View {
-    /// A bar over the top of this view that its scroll view runs on under, the content starting below it.
-    /// Uses `safeAreaInset` (with macOS 26's built-in scroll-edge blur disabled) so `TopBarBackdrop` draws
-    /// a smooth top-to-bottom gradient centered on the controls instead of a hard-edged blur band.
+    /// A bar over the top of this view that its scroll view runs on under, the content starting below it:
+    /// a safe-area bar, so macOS draws its scroll edge blur under the bar, soft (on its own, a window's is
+    /// hard: a line under the bar). macOS 15 has no such bar: an inset, with `TopBarBackdrop` for the blur.
     @ViewBuilder func topBar(spacing: CGFloat, @ViewBuilder _ bar: () -> some View) -> some View {
         if #available(macOS 26, *) {
-            safeAreaInset(edge: .top, spacing: spacing, content: bar)
-                .scrollEdgeEffectHidden(true, for: .top)
+            safeAreaBar(edge: .top, spacing: spacing, content: bar)
+                .scrollEdgeEffectStyle(.soft, for: .top)
         } else {
             safeAreaInset(edge: .top, spacing: spacing, content: bar)
         }

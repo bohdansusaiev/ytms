@@ -142,8 +142,8 @@ struct FullScreenToolbarHook: NSViewRepresentable {
     }
 }
 
-/// Smooth top-to-bottom gradient behind the top bar controls, centered vertically on y = 26 so
-/// controls sit in the middle of the strip without moving, and fading seamlessly into the page below.
+/// For macOS 15, which draws no blur under the bar: a smooth top-to-bottom gradient behind its controls, centered
+/// vertically on y = 26 so they sit in the middle of the strip, and fading seamlessly into the page below.
 struct TopBarBackdrop: View {
     let reveal: FullScreenReveal
     @AppStorage("liquidGlass") private var liquidGlass = true
