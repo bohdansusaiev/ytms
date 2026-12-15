@@ -3,7 +3,7 @@ import YTMKit
 
 /// Pure snapshot selection helper for an artist's Top 10 download.
 enum TopSongsSnapshot {
-    static func itemID(for artistID: String) -> String { "top10:\(artistID)" }
+    static func itemID(for artistID: String) -> String { DownloadID.topSongs + artistID }
 
     /// Preserves ranking order, deduplicates by video ID, and takes up to `limit` tracks.
     /// Uses `expanded` only when the displayed shelf has fewer than `limit` tracks and `expanded` is non-empty.

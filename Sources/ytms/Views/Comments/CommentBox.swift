@@ -3,7 +3,7 @@ import SwiftUI
 import YTMKit
 
 /// The box to comment in. Reply on a comment makes it a reply to that one ("Replying to @…", ✕ to stop);
-/// Return always inserts a newline, and posting is via the Comment button only.
+/// Return starts a new line; ⌘↩ or Comment posts.
 struct CommentBox: View {
     let comments: SongComments
     /// The first page is in, so there's something to post to.
@@ -14,14 +14,14 @@ struct CommentBox: View {
 
     private static let buttonsHeight: CGFloat = 34
     private static let baseEditorHeight: CGFloat = 32
+    @State private var editorHeight = baseEditorHeight
 
     var body: some View {
         @Bindable var comments = comments
         let isEmpty = comments.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let isReply = comments.replyTarget != nil
         let showsActions = isFocused || !comments.draft.isEmpty || isReply
-        let lineCount = max(1, min(5, comments.draft.split(separator: "\n", omittingEmptySubsequences: false).count))
-        let editorHeight = CGFloat(lineCount) * 18 + 16
+        let placeholder = isReply ? String(localized: "Add a reply…") : String(localized: "Add a comment…")
         let desiredExtraHeight = (showsActions ? Self.buttonsHeight : 0) + max(0, editorHeight - Self.baseEditorHeight)
 
         VStack(alignment: .leading, spacing: 8) {
@@ -46,42 +46,54 @@ struct CommentBox: View {
                     .clipShape(.circle)
                     .padding(.top, 2)
                     .accessibilityHidden(true)
-                ZStack(alignment: .topLeading) {
-                    if comments.draft.isEmpty {
-                        Text(isReply ? "Add a reply…" : "Add a comment…")
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 14)
+                // The placeholder, then, unseen, the text again: it gives the box its height, 1 to 5 lines, wrapped
+                // ones too. A TextEditor on its own takes all the room there is.
+                Text(verbatim: comments.draft.isEmpty ? placeholder : comments.draft + "\u{200B}")
+                    .font(.body)
+                    .lineLimit(1...5)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(.secondary)
+                    .opacity(comments.draft.isEmpty ? 1 : 0)
+                    .accessibilityHidden(true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .overlay {
+                        TextEditor(text: $comments.draft)
+                            .font(.body)
+                            .scrollContentBackground(.hidden)
+                            .focused($isFocused)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 8)
-                            .allowsHitTesting(false)
+                            .disabled(!isReady || comments.isPosting)
+                            .accessibilityLabel(placeholder)
                     }
-                    TextEditor(text: $comments.draft)
-                        .font(.body)
-                        .scrollContentBackground(.hidden)
-                        .focused($isFocused)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 8)
-                        .frame(height: editorHeight)
-                        .disabled(!isReady || comments.isPosting)
-                }
-                .background(.white.opacity(0.1), in: .rect(cornerRadius: 17))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 17)
-                        .strokeBorder(.tint, lineWidth: 2)
-                        .opacity(isFocused ? 0.7 : 0)
-                }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { editorHeight = $0 }
+                    .background(.white.opacity(0.1), in: .rect(cornerRadius: 17))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 17)
+                            .strokeBorder(.tint, lineWidth: 2)
+                            .opacity(isFocused ? 0.7 : 0)
+                    }
             }
             if showsActions {
                 HStack(spacing: 8) {
-                    Button(action: cancel) {
-                        Text("Cancel").frame(maxWidth: .infinity)
+                    ViewThatFits(in: .horizontal) {   // no room for it in a narrow mini player
+                        Text("⌘↩ to post").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Color.clear.frame(width: 0, height: 0)
                     }
-                    .buttonStyle(.bordered)
-                    Button(action: post) {
-                        Text(comments.isPosting ? "Posting…" : isReply ? "Reply" : "Comment")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isEmpty || comments.isPosting)
+                    .layoutPriority(1)
+                    Spacer(minLength: 4)
+                    Button("Cancel", action: cancel)
+                        .buttonStyle(.bordered)
+                        .fixedSize()
+                        .layoutPriority(1)
+                    Button(comments.isPosting ? "Posting…" : isReply ? "Reply" : "Comment", action: post)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(isEmpty || comments.isPosting)
+                        .fixedSize()
+                        .layoutPriority(1)
                 }
                 .controlSize(.small)
                 .buttonBorderShape(.capsule)

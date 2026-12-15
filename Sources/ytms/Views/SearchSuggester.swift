@@ -54,13 +54,15 @@ import YTMKit
         if let link = YouTubeLink(typed) { return suggest(link, typed: typed, respond: respond) }
         let recent = parent?.recent.matching(typed) ?? []
         let context = parent?.searchContext ?? SearchContext()
-        let local = typed.isEmpty ? [] : Array((parent?.localHits(typed) ?? []).prefix(5))
-        var now = Self.response(context: context, recent: recent, local: local)
-        let online = !typed.isEmpty && Self.allowsOnline(context)
-        guard online || !local.isEmpty else { return respond(now) }
-        now.phase = .intermediate
-        respond(now)
+        guard !typed.isEmpty else { return respond(Self.response(context: context, recent: recent, local: [])) }
         lookup = Task {
+            let local = Array((await parent?.localHits(typed) ?? []).prefix(5))
+            guard !Task.isCancelled, parent?.searchContext == context else { return }
+            var now = Self.response(context: context, recent: recent, local: local)
+            let online = Self.allowsOnline(context)
+            guard online || !local.isEmpty else { return respond(now) }
+            now.phase = .intermediate
+            respond(now)
             var hits: [ShelfItem] = []
             if online {
                 try? await Task.sleep(for: .milliseconds(200))

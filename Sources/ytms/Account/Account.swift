@@ -36,6 +36,8 @@ final class Account {
         didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist)) }
     }
     let library = LibraryIndex()
+    /// How old the library index may be at launch before it's read again.
+    private static let libraryAge: TimeInterval = 6 * 60 * 60
     /// Signing in, the library still on its way: the sidebar shimmers where the playlists go.
     private(set) var isLoadingLibrary = false
     /// Restricted Mode as requests carry it (Settings › Account): Home reloads on it, as on signing in.
@@ -125,7 +127,7 @@ final class Account {
             let info = try await ytm.account()
             guard !Task.isCancelled else { return }
             self.info = info
-            library.refresh()
+            library.refresh(olderThan: Self.libraryAge)
             if identity.pageID == nil { remember(info, as: saved.id) }
             async let list = try? ytm.accountList()
             async let loadingPlaylists: Void = retrying("load playlists") { try await self.loadPlaylists() }
@@ -199,7 +201,7 @@ final class Account {
         guard let identity else { return }
         await library.restore(identity, restricted: on)
         guard self.identity == identity, restrictedMode == on else { return }
-        library.refresh()
+        library.refresh(olderThan: Self.libraryAge)
         try? await loadPlaylists()
     }
 

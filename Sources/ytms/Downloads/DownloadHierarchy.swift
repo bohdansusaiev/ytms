@@ -135,7 +135,7 @@ enum DownloadHierarchy {
         for song in pool {
             for link in artistLinks(of: song) {
                 let id = link.browseID ?? canonicalIDByName[link.name.lowercased()]
-                    ?? ("local:" + link.name.lowercased())
+                    ?? (DownloadID.artist + link.name.lowercased())
                 if names[id] == nil {
                     order.append(id)
                     names[id] = link.name

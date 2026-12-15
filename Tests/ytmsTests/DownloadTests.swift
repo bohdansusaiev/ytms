@@ -98,28 +98,33 @@ struct DownloadTests {
         #expect(long.utf8.count <= 200 && long.allSatisfy { $0 == "音" })
     }
 
-    @Test func offlineSearchMatchesDownloadedSongsAlbumsAndPlaylists() {
-        let file = URL(filePath: "/tmp/rise.m4a")
+    @Test func olderVersionsCanReadATop10() throws {
+        let item = TopSongsSnapshot.makeItem(artistID: "UC1", artistName: "Tycho", artworkURL: nil, tracks: [])
+        let saved = try JSONEncoder().encode(item)
+        let fields = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        #expect(fields["kind"] as? String == "playlist", "0.0.19 takes a list with an unknown kind for empty")
+        #expect(try JSONDecoder().decode(DownloadItem.self, from: saved) == item)
+    }
+
+    @Test func anIndexThatCantBeReadIsKept() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: "downloads.json")
+        let newer = Data(#"{"songs":{},"items":[{"id":"x","kind":"hologram"}]}"#.utf8)
+        try newer.write(to: url)
+        #expect(DownloadIndex.read(from: url) == DownloadIndex())
+        try DownloadIndex().write(to: url)
+        #expect(try Data(contentsOf: folder.appending(path: "downloads.unreadable.json")) == newer)
+    }
+
+    @Test func cardsMadeUpForDownloadsOpenDownloads() {
+        let top = TopSongsSnapshot.makeItem(artistID: "UC1", artistName: "Tycho", artworkURL: nil, tracks: [])
+        #expect(top.card.page == .downloads)
         var index = DownloadIndex()
-        index.songs["s1"] = DownloadedSong(videoID: "s1", title: "Rise", artist: "Frequency",
-                                           album: "Nightfall", file: file, size: 100)
-        index.songs["s2"] = DownloadedSong(videoID: "s2", title: "Queued Rise", artist: "Frequency")
-        index.items = [
-            DownloadItem(id: "s1", kind: .song, title: "Rise", subtitle: "Frequency", videoIDs: ["s1"]),
-            DownloadItem(id: "MPREb_1", kind: .album, title: "Nightfall", subtitle: "Frequency", videoIDs: ["s1"]),
-            DownloadItem(id: "VLPL1", kind: .playlist, title: "Morning Rise", subtitle: "", videoIDs: ["s1"]),
-        ]
-
-        let all = index.search("rise")
-        #expect(all.songs.map(\.videoID) == ["s1"], "queued songs without a file are excluded")
-        #expect(all.items.map(\.id) == ["VLPL1"])
-
-        let albums = index.search("frequency", filter: .albums)
-        #expect(albums.songs.isEmpty)
-        #expect(albums.items.map(\.id) == ["MPREb_1"])
-
-        let artists = index.search("frequency", filter: .artists)
-        #expect(artists.songs.map(\.videoID) == ["s1"])
-        #expect(artists.items.map(\.id) == ["MPREb_1"])
+        index.songs["1"] = DownloadedSong(videoID: "1", title: "Old", artist: "No ID", file: URL(filePath: "/tmp/1.m4a"))
+        #expect(index.searchable.filter(\.isArtist).map(\.page) == [.downloads])
+        #expect(ShelfItem.artist(ArtistCard(browseID: "UC1", name: "Tycho", subtitle: "", thumbnails: [])).page
+                == .artist("UC1"))
     }
 }

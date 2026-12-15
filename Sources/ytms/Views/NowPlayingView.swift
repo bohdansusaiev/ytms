@@ -125,9 +125,7 @@ struct NowPlayingView: View {
         // A background, not a ZStack sibling: the filled artwork is taller than the window, and as a
         // sibling it made the whole view taller, pushing the header off the top.
         .background { LivingArtwork(url: art) }
-        .focusable()
-        .focusEffectDisabled()
-        .focused($hasFocus)
+        .holdsFocus($hasFocus)
         .onAppear { hasFocus = true }
         .task(id: player.current?.id) { await precacheNextArtwork() }
         .modifier(IdleFade(isOn: isFullScreen))

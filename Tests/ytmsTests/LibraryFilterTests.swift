@@ -46,6 +46,22 @@ struct LibraryFilterTests {
         #expect(SearchContext(for: .allSongs) == SearchContext(scope: .library, filter: .songs))
     }
 
+    @Test func sortingTakesInWhatIsntSaved() {
+        func artist(_ name: String) -> ShelfItem {
+            .artist(ArtistCard(browseID: name, name: name, subtitle: "", thumbnails: []))
+        }
+        func titles(_ order: String, saved: String, subscribed: Bool = false) -> String {
+            LibraryFilter.artists(saved: saved.map { artist(String($0)) }, subscribed: "ZBD".map { artist(String($0)) },
+                                  onlySubscribed: subscribed, sortTitle: order).map(\.title).joined()
+        }
+        #expect(titles("A to Z", saved: "ACEZ") == "ABCDEZ")
+        #expect(titles("Z to A", saved: "ZECA") == "ZEDCBA")
+        #expect(titles("Most songs", saved: "EZAC") == "EZACBD", "only YouTube Music knows the counts")
+        #expect(titles("A to Z", saved: "ACEZ", subscribed: true) == "BDZ")
+        #expect(LibraryFilter.albums(saved: [savedAlbum], songs: [songFromOtherAlbum], sortTitle: "A to Z")
+            .map(\.title) == ["Derived Album", "Saved Album"])
+    }
+
     @MainActor @Test func prospectiveSaveDatesAndGrouping() async {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

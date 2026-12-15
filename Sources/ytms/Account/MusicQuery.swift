@@ -63,7 +63,7 @@ struct MusicHit: Identifiable, Sendable {
 }
 
 /// Scope limits the source. A category also limits the field searched to the displayed title or name.
-struct MusicQuery: Sendable {
+struct MusicQuery: Equatable, Sendable {
     let text: String
     let filter: SearchFilter?
     let scope: SearchScope
@@ -89,20 +89,36 @@ struct MusicQuery: Sendable {
         return try await client.search(text, filter: filter)
     }
 
-    /// Call with local data immediately and again as catalogue pages arrive.
+    /// What to search, and in what.
+    struct Input: Equatable, Sendable {
+        let query: MusicQuery
+        let library: [ShelfItem]
+        let downloads: DownloadIndex
+        let liked: [Track]
+        var catalogue: [ShelfItem] = []
+
+        /// Off the main thread: going through thousands of songs takes tens of milliseconds.
+        @concurrent func hits() async -> [MusicHit] {
+            query.results(library: library, downloads: downloads.searchable, liked: liked, catalogue: catalogue)
+        }
+    }
+
+    /// Call with local data immediately and again as catalogue pages arrive. The catalogue is what YouTube Music found
+    /// for these words, so all of it counts: it sees past a typo, and finds "artist title" among songs.
     func results(library: [ShelfItem], downloads: [ShelfItem], liked: [Track] = [],
                  catalogue: [ShelfItem] = []) -> [MusicHit] {
         guard !words.isEmpty else { return [] }
         let saved = Set(library.map(\.id))
         let ready = Set(downloads.map(\.id))
         let sources = switch scope {
-        case .everywhere: [library, downloads, catalogue]
+        case .everywhere: [library, downloads]
         case .library: [library]
         case .liked: [liked.map(ShelfItem.track)]
         case .downloads: [downloads]
         }
+        let found = scope == .everywhere ? catalogue : []
         var seen = Set<String>()
-        return sources.flatMap { items in
+        return (sources.map { ($0, false) } + [(found, true)]).flatMap { items, isCatalogue in
             var exact: [MusicHit] = [], title: [MusicHit] = [], metadata: [MusicHit] = []
             for item in items where !seen.contains(item.id) && accepts(item) {
                 let hit = MusicHit(item: item, inLibrary: saved.contains(item.id), downloaded: ready.contains(item.id))
@@ -111,7 +127,7 @@ struct MusicQuery: Sendable {
                     exact.append(hit)
                 } else if words.allSatisfy({ item.title.localizedStandardContains($0) }) {
                     title.append(hit)
-                } else if filter == nil && matchesMetadata(item) {
+                } else if isCatalogue || filter == nil && matchesMetadata(item) {
                     metadata.append(hit)
                 } else {
                     continue

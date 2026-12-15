@@ -100,11 +100,9 @@ struct Sidebar: View {
             SearchField(text: $query, focusRequest: searchFocusRequest, clearRequest: searchClearRequest,
                         searchContext: searchContext,
                         localHits: { typed in
-                            MusicQuery(typed, context: searchContext).results(
-                                library: account.library.searchable,
-                                downloads: downloads.index.searchable,
-                                liked: account.liked ?? []
-                            )
+                            await MusicQuery.Input(query: MusicQuery(typed, context: searchContext),
+                                                   library: account.library.searchable, downloads: downloads.index,
+                                                   liked: account.liked ?? []).hits()
                         },
                         search: search, open: open,
                         link: { target, action in target.perform(action, on: player) { selection = $0 } },

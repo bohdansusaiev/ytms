@@ -90,6 +90,8 @@ extension ShelfItem: Identifiable {
     /// The page a card opens; nil for songs, which play.
     var page: SidebarItem? {
         switch self {
+        case .playlist(let p) where DownloadID.isLocal(p.browseID): .downloads
+        case .artist(let a) where DownloadID.isLocal(a.browseID): .downloads
         case .album(let a): .collection(a.browseID)
         case .playlist(let p): p.browseID == "VLLM" ? .liked : .collection(p.browseID)
         case .artist(let a): .artist(a.browseID)

@@ -47,11 +47,13 @@ struct LibraryView: View {
             return LibraryFilter.artists(saved: base,
                                          subscribed: account.library.sections[.subscriptions] ?? [],
                                          onlySubscribed: filterSubscribed,
-                                         onlySaved: filterSaved)
+                                         onlySaved: filterSaved,
+                                         sortTitle: activeSortTitle)
         case .albums:
             return LibraryFilter.albums(saved: base,
                                         songs: account.library.sections[.songs] ?? [],
-                                        onlySaved: filterSaved)
+                                        onlySaved: filterSaved,
+                                        sortTitle: activeSortTitle)
         default:
             return base
         }
@@ -174,7 +176,8 @@ struct LibraryView: View {
             items += more.items
             token = more.continuation
         }
-        if !Task.isCancelled {
+        // Only a whole library goes in the index: what a short one lacks would count as newly saved the next time.
+        if token == nil, !Task.isCancelled {
             account.library.replace(section, with: items)
         }
     }

@@ -30,9 +30,13 @@ struct MiniPlayerWindowStyle: NSViewRepresentable {
         private var lastLiveWidth: CGFloat = 280
         private var isApplyingFrame = false
 
-        override func viewDidMoveToWindow() {
-            delegateProxy?.detach()
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            super.viewWillMove(toWindow: newWindow)
+            delegateProxy?.detach(from: window)
             delegateProxy = nil
+        }
+
+        override func viewDidMoveToWindow() {
             lastForm = nil
             guard let window else { return }
             let proxy = ResizeDelegateProxy(hook: self, forwardingTo: window.delegate)
@@ -235,8 +239,10 @@ private final class ResizeDelegateProxy: NSObject, NSWindowDelegate {
         self.originalDelegate = delegate
     }
 
-    func detach() {
+    /// The window outlives this (SwiftUI shows it again when the mini player reopens), so its own delegate goes back.
+    func detach(from window: NSWindow?) {
         hook = nil
+        if window?.delegate === self { window?.delegate = originalDelegate }
     }
 
     override func responds(to aSelector: Selector!) -> Bool {

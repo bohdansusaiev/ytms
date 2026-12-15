@@ -42,11 +42,6 @@ final class Downloads {
     /// On disk and ready to play offline.
     func isDownloaded(_ videoID: String) -> Bool { index.songs[videoID]?.file != nil }
 
-    /// Searches downloaded songs, albums, and playlists on disk (for offline search).
-    func search(_ query: String, filter: SearchFilter? = nil) -> DownloadSearchResults {
-        index.search(query, filter: filter)
-    }
-
     func contains(item id: String) -> Bool { index.items.contains { $0.id == id } }
 
     /// Bytes on disk.

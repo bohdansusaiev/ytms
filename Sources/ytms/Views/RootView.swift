@@ -144,9 +144,7 @@ struct RootView: View {
                     // The window's first focus, and again on each new page (its old one going
                     // took focus with it): not the search field (Space would type into it) nor,
                     // with keyboard navigation on, Shuffle. defaultFocus alone loses.
-                    .focusable()
-                    .focusEffectDisabled()
-                    .focused($pageHasFocus)
+                    .holdsFocus($pageHasFocus)
                     // Again when it's built anew (Home, signing in at launch: its old one going took focus
                     // with it, to the sidebar's first row). A moment after: asked for at once, it's ignored
                     // when the deployment target is macOS 15, and focus stays where macOS put it.

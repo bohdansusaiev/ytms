@@ -9,12 +9,14 @@ struct SearchView: View {
     @Environment(Account.self) private var account
     @Environment(Downloads.self) private var downloads
     @Environment(Player.self) private var player
-    @Environment(\.page) private var page
     @State private var startedLiked: Bool
     @State private var onlineResults: SearchResults?
     @State private var loadingOnline = false
     @State private var onlineError: String?
     @State private var columns = 6
+    @State private var hits: [MusicHit] = []
+    /// What `hits` are for.
+    @State private var searched: MusicQuery.Input?
 
     init(query: String, context: Binding<SearchContext>) {
         self.query = query
@@ -40,19 +42,9 @@ struct SearchView: View {
         return items
     }
 
-    private var hits: [MusicHit] {
-        activeQuery.results(library: account.library.searchable,
-                            downloads: downloads.index.searchable,
-                            liked: account.liked ?? [],
-                            catalogue: catalogueItems)
-    }
-
-    private var personalHits: [MusicHit] {
-        hits.filter { $0.inLibrary || $0.downloaded }
-    }
-
-    private var catalogueHits: [MusicHit] {
-        hits.filter { !$0.inLibrary && !$0.downloaded }
+    private var input: MusicQuery.Input {
+        MusicQuery.Input(query: activeQuery, library: account.library.searchable, downloads: downloads.index,
+                         liked: account.liked ?? [], catalogue: catalogueItems)
     }
 
     var body: some View {
@@ -75,6 +67,13 @@ struct SearchView: View {
             if next == .liked { startedLiked = true }
         }
         .task(id: [query, context.scope.label, context.filter?.rawValue ?? ""]) { await loadOnline() }
+        .task(id: input) {
+            let input = input
+            let found = await input.hits()
+            guard !Task.isCancelled else { return }
+            hits = found
+            searched = input
+        }
     }
 
     private var controls: some View {
@@ -116,8 +115,8 @@ struct SearchView: View {
     }
 
     @ViewBuilder private var everywhereContent: some View {
-        let personal = personalHits
-        let catalogue = catalogueHits
+        let personal = hits.filter { $0.inLibrary || $0.downloaded }
+        let catalogue = hits.filter { !$0.inLibrary && !$0.downloaded }
 
         if !personal.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
@@ -158,7 +157,7 @@ struct SearchView: View {
             if let onlineError, context.scope == .everywhere {
                 ContentUnavailableView("Search failed", systemImage: "magnifyingglass",
                                        description: Text(onlineError))
-            } else if loadingOnline && context.scope == .everywhere {
+            } else if loadingOnline && context.scope == .everywhere || searched != input {
                 ProgressView()
             } else {
                 ContentUnavailableView.search(text: query)
@@ -247,12 +246,7 @@ struct SearchView: View {
                 }
             }
 
-        if case .artist(let artist) = hit.item, artist.browseID.hasPrefix("local:") {
-            Button { page?.wrappedValue = .downloads } label: { card }
-                .buttonStyle(.plain)
-        } else {
-            PageLink(item: hit.item) { card }
-        }
+        PageLink(item: hit.item) { card }
     }
 
     private func loadOnline() async {

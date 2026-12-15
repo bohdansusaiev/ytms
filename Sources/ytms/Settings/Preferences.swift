@@ -26,6 +26,34 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Whether the Mac's accent is Multicolor, kept up to date: System Settings can change it while ytms runs.
+@MainActor @Observable final class MacAccent {
+    static let shared = MacAccent()
+    private(set) var isMulticolor = MacAccent.read()
+
+    private init() {
+        // AppKit posts this for applyToAppKit's own change too; only the Mac's is news.
+        NotificationCenter.default.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil,
+                                               queue: .main) { _ in
+            MainActor.assumeIsolated { MacAccent.shared.update() }
+        }
+    }
+
+    private func update() {
+        let now = Self.read()
+        guard now != isMulticolor else { return }
+        isMulticolor = now
+        (UserDefaults.standard.string(forKey: "accent").flatMap(AccentChoice.init) ?? .red).applyToAppKit()
+    }
+
+    /// Multicolor is no `AppleAccentColor` in the global domain (AppKit then reports no user accent,
+    /// -2); a color stores its number, -1 for Graphite to 6 for Pink. Read from the global domain so
+    /// our own per-app `AppleAccentColor` override doesn't mask the system setting.
+    private static func read() -> Bool {
+        UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleAccentColor"] == nil
+    }
+}
+
 /// Accent: red by default, as in the design; the Mac's own, or another system color.
 enum AccentChoice: String, CaseIterable, Identifiable {
     case system, red, orange, green, blue, purple, graphite
@@ -44,23 +72,16 @@ enum AccentChoice: String, CaseIterable, Identifiable {
 
     /// What ytms tints with: the choice's color, or nil to follow the Mac's accent. With Multicolor
     /// the Mac leaves the accent to each app, and ytms's own is red.
-    var tint: Color? { tint(macIsMulticolor: Self.macIsMulticolor) }
+    @MainActor var tint: Color? { tint(macIsMulticolor: MacAccent.shared.isMulticolor) }
 
     func tint(macIsMulticolor: Bool) -> Color? {
         self == .system && macIsMulticolor ? .red : color
     }
 
-    /// Multicolor is no `AppleAccentColor` in the global domain (AppKit then reports no user accent,
-    /// -2); a color stores its number, -1 for Graphite to 6 for Pink. Read from the global domain so
-    /// our own per-app `AppleAccentColor` override doesn't mask the system setting.
-    static var macIsMulticolor: Bool {
-        UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleAccentColor"] == nil
-    }
-
     /// macOS `AppleAccentColor` integer code for AppKit menus and native controls; nil follows macOS.
-    var appleAccentNumber: Int? {
+    @MainActor var appleAccentNumber: Int? {
         switch self {
-        case .system: Self.macIsMulticolor ? 0 : nil
+        case .system: MacAccent.shared.isMulticolor ? 0 : nil
         case .red: 0
         case .orange: 1
         case .green: 3
@@ -98,12 +119,12 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     }
 
     /// Accent color adjusted in sRGB to meet WCAG AA (>= 4.5:1) contrast on active track rows.
-    func accessibleText(for scheme: ColorScheme) -> Color {
+    @MainActor func accessibleText(for scheme: ColorScheme) -> Color {
         let rgb = accessibleRGB(for: scheme)
         return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
     }
 
-    func accessibleRGB(for scheme: ColorScheme) -> RGB {
+    @MainActor func accessibleRGB(for scheme: ColorScheme) -> RGB {
         let surface = scheme == .dark ? RGB(r: 0.133, g: 0.133, b: 0.157) : RGB(r: 0.922, g: 0.922, b: 0.937)
         let base = resolvedRGB(for: scheme)
         if Self.contrastRatio(base, surface) >= 4.6 { return base }
@@ -126,9 +147,9 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         )
     }
 
-    private func resolvedRGB(for scheme: ColorScheme) -> RGB {
+    @MainActor private func resolvedRGB(for scheme: ColorScheme) -> RGB {
         let nsColor: NSColor = switch self {
-        case .system: Self.macIsMulticolor ? .systemRed : .controlAccentColor
+        case .system: MacAccent.shared.isMulticolor ? .systemRed : .controlAccentColor
         case .red: .systemRed
         case .orange: .systemOrange
         case .green: .systemGreen

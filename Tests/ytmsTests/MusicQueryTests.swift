@@ -22,6 +22,16 @@ struct MusicQueryTests {
         #expect(try await local.online(using: ytm) == nil)
     }
 
+    @Test func whatYouTubeMusicFoundAllCounts() {
+        let other = Track(videoID: "2", title: "Halo", artists: [BrowseLink(name: "Beyoncé", browseID: "UC2")],
+                          album: nil, duration: 200, thumbnails: [], isExplicit: false)
+        for filter in [nil, SearchFilter.songs] {
+            let query = MusicQuery("beyonse halo", filter: filter)
+            #expect(query.results(library: [], downloads: [], catalogue: [.track(other)]).map(\.id) == ["t2"])
+            #expect(query.results(library: [.track(other)], downloads: []).isEmpty, "the library goes by the words")
+        }
+    }
+
     @Test func playlistPrecedence() {
         let mine = ShelfItem.playlist(PlaylistCard(browseID: "VL1", title: "Dope", subtitle: "", thumbnails: []))
         let other = ShelfItem.playlist(PlaylistCard(browseID: "VL2", title: "Dope", subtitle: "", thumbnails: []))
@@ -55,8 +65,7 @@ struct MusicQueryTests {
         let owner = Identity(account: "a")
         await index.restore(owner, restricted: false)
         index.replace(.songs, with: [.track(song), .track(song)])
-        #expect(index.albums().count == 1)
-        #expect(index.albums(saved: true).isEmpty)
+        #expect(index.searchable.map(\.id) == ["aMPRE1", "t1"], "a saved song's album can be found too")
         let a = ShelfItem.artist(ArtistCard(browseID: "A", name: "A", subtitle: "", thumbnails: []))
         let b = ShelfItem.artist(ArtistCard(browseID: "B", name: "B", subtitle: "", thumbnails: []))
         await index.refresh { section in
@@ -68,8 +77,7 @@ struct MusicQueryTests {
             }
         }.value
         #expect(index.failed == [.songs])
-        #expect(index.artists() == [a, b])
-        #expect(index.artists(subscribed: true, saved: true) == [a])
+        #expect(index.searchable.filter(\.isArtist) == [a, b])
         await index.restore(Identity(account: "a", pageID: "channel"), restricted: false)
         #expect(index.sections.isEmpty)
         await index.restore(owner, restricted: true)
@@ -80,6 +88,34 @@ struct MusicQueryTests {
         #expect(index.sections.isEmpty)
         await index.restore(owner, restricted: false)
         #expect(index.sections.isEmpty)
+    }
+
+    @MainActor @Test func aFreshLibraryIsntLoadedAgain() async {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let owner = Identity(account: "a")
+        let first = LibraryIndex(root: folder)
+        await first.restore(owner, restricted: false)
+        first.replace(.songs, with: [.track(song)])
+        await first.restore(owner, restricted: false)   // waits for the write
+
+        let relaunched = LibraryIndex(root: folder)
+        await relaunched.restore(owner, restricted: false)
+        await relaunched.refresh(olderThan: 3600) { _ in [] }.value
+        #expect(relaunched.sections[.songs] == [.track(song)], "loaded a moment ago")
+        #expect(relaunched.sections[.albums] == [], "never loaded")
+        await relaunched.refresh { _ in [] }.value
+        #expect(relaunched.sections[.songs] == [])
+    }
+
+    @Test func hitsOffTheMainThreadAreTheSame() async {
+        var downloads = DownloadIndex()
+        downloads.songs["1"] = DownloadedSong(song)
+        downloads.songs["1"]?.file = URL(filePath: "/tmp/405.m4a")
+        let query = MusicQuery("south")
+        let hits = await MusicQuery.Input(query: query, library: [.track(song)], downloads: downloads, liked: []).hits()
+        #expect(hits.map(\.id) == ["t1"])
+        #expect(hits.first?.downloaded == true)
     }
 
     @Test func searchContextAndGrouping() {

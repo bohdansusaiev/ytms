@@ -6,12 +6,23 @@ import YTMKit
 /// A complete page sequence per section. Missing and successfully empty are distinct.
 @MainActor @Observable
 final class LibraryIndex {
-    private(set) var sections: [LibrarySection: [ShelfItem]] = [:]
+    private(set) var sections: [LibrarySection: [ShelfItem]] = [:] {
+        didSet {
+            searchable = (sections[.playlists] ?? [])
+                + LibraryFilter.artists(saved: sections[.artists] ?? [], subscribed: sections[.subscriptions] ?? [])
+                + LibraryFilter.albums(saved: sections[.albums] ?? [], songs: sections[.songs] ?? [])
+                + (sections[.songs] ?? [])
+        }
+    }
+    /// All of it, for search. Kept, as search asks on every key typed.
+    private(set) var searchable: [ShelfItem] = []
     private(set) var failed: Set<LibrarySection> = []
     /// Prospective save timestamps for items observed arriving after an initial baseline snapshot.
     private(set) var savedDates: [String: Date] = [:]
     private let root: URL
     private var directory: URL?
+    /// When each section last came from YouTube Music whole.
+    private var loadedDates: [LibrarySection: Date] = [:]
     private var refreshTask: Task<Void, Never>?
     private let disk = DispatchQueue(label: "ytms.library", qos: .utility)
 
@@ -31,6 +42,7 @@ final class LibraryIndex {
         sections = [:]
         failed = []
         savedDates = [:]
+        loadedDates = [:]
     }
 
     func forget(account: String) {
@@ -41,29 +53,39 @@ final class LibraryIndex {
 
     private static let indexed: [LibrarySection] = [.songs, .artists, .subscriptions, .albums]
 
+    private struct Cached: Sendable {
+        var items: [LibrarySection: [ShelfItem]] = [:]
+        var saved: [String: Date] = [:]
+        var loaded: [LibrarySection: Date] = [:]
+    }
+
     func restore(_ identity: Identity, restricted: Bool) async {
         reset()
         let folder = root.appending(path: key(identity.account))
             .appending(path: key(identity.pageID ?? "") + (restricted ? "-restricted" : ""))
         directory = folder
         let keys = Self.indexed + [.playlists]
-        let (cached, dates): ([LibrarySection: [ShelfItem]], [String: Date]) = await withCheckedContinuation { cont in
+        let cached: Cached = await withCheckedContinuation { cont in
             disk.async {
-                var result: [LibrarySection: [ShelfItem]] = [:]
+                var result = Cached()
                 for section in keys {
                     let url = folder.appending(path: section.rawValue)
-                    guard let data = try? Data(contentsOf: url) else { continue }
-                    result[section] = try? JSONDecoder().decode([ShelfItem].self, from: data)
+                    guard let data = try? Data(contentsOf: url),
+                          let items = try? JSONDecoder().decode([ShelfItem].self, from: data) else { continue }
+                    result.items[section] = items
+                    result.loaded[section] = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                        .contentModificationDate
                 }
                 let datesURL = folder.appending(path: "saved-dates.json")
-                let storedDates = (try? Data(contentsOf: datesURL))
+                result.saved = (try? Data(contentsOf: datesURL))
                     .flatMap { try? JSONDecoder().decode([String: Date].self, from: $0) } ?? [:]
-                cont.resume(returning: (result, storedDates))
+                cont.resume(returning: result)
             }
         }
         guard !Task.isCancelled, directory == folder else { return }
-        sections.merge(cached) { current, _ in current }
-        savedDates.merge(dates) { current, _ in current }
+        sections.merge(cached.items) { current, _ in current }
+        savedDates.merge(cached.saved) { current, _ in current }
+        loadedDates.merge(cached.loaded) { current, _ in current }
     }
 
     func replace(_ section: LibrarySection, with items: [ShelfItem], at now: Date = .now) {
@@ -79,6 +101,7 @@ final class LibraryIndex {
             }
         }
         sections[section] = unique
+        loadedDates[section] = now
         let datesSnapshot = datesChanged ? savedDates : nil
         disk.async {
             let url = directory.appending(path: section.rawValue)
@@ -92,14 +115,18 @@ final class LibraryIndex {
     }
 
     /// Playlists are already loaded by the sidebar. Keep the remaining requests off its critical path.
+    /// A section loaded within `age` seconds is left as it is: a big library is many pages, and its own page loads it
+    /// again whenever it opens.
     @discardableResult
-    func refresh(load: @escaping @Sendable (LibrarySection) async throws -> [ShelfItem] = {
+    func refresh(olderThan age: TimeInterval = 0,
+                 load: @escaping @Sendable (LibrarySection) async throws -> [ShelfItem] = {
         try await ytm.libraryItems($0)
     }) -> Task<Void, Never> {
         refreshTask?.cancel()
         let task = Task {
             for section in Self.indexed {
                 guard !Task.isCancelled, directory != nil else { return }
+                if let loaded = loadedDates[section], abs(loaded.timeIntervalSinceNow) < age { continue }
                 do {
                     let items = try await load(section)
                     guard !Task.isCancelled else { return }
@@ -115,52 +142,21 @@ final class LibraryIndex {
     }
 }
 
-extension LibraryIndex {
-    func artists(subscribed: Bool = false, saved: Bool = false) -> [ShelfItem] {
-        let library = sections[.artists] ?? []
-        let following = sections[.subscriptions] ?? []
-        if subscribed && saved {
-            let ids = Set(following.map(\.id))
-            return library.filter { ids.contains($0.id) }
-        }
-        if subscribed { return following }
-        if saved { return library }
-        return (library + following).uniqued(by: \.id)
-    }
-
-    func albums(saved: Bool = false) -> [ShelfItem] {
-        var albums = sections[.albums] ?? []
-        guard !saved else { return albums }
-        var seen = Set(albums.map(\.id))
-        for item in sections[.songs] ?? [] {
-            guard let song = item.track, let album = song.album, let id = album.browseID,
-                  seen.insert("a" + id).inserted else { continue }
-            albums.append(.album(AlbumCard(browseID: id, title: album.name, subtitle: item.subtitle,
-                                           artists: song.artists, thumbnails: song.thumbnails,
-                                           isExplicit: song.isExplicit)))
-        }
-        return albums
-    }
-
-    var searchable: [ShelfItem] {
-        (sections[.playlists] ?? []) + artists() + albums() + (sections[.songs] ?? [])
-    }
-}
-
 /// Pure filtering and sort-visibility helpers for Library › Artists and Albums.
 enum LibraryFilter {
-    static func artists(saved: [ShelfItem], subscribed: [ShelfItem],
-                        onlySubscribed: Bool, onlySaved: Bool) -> [ShelfItem] {
-        if onlySubscribed && onlySaved {
+    static func artists(saved: [ShelfItem], subscribed: [ShelfItem], onlySubscribed: Bool = false,
+                        onlySaved: Bool = false, sortTitle: String? = nil) -> [ShelfItem] {
+        var result = saved
+        if onlySubscribed {
             let ids = Set(subscribed.map(\.id))
-            return saved.filter { ids.contains($0.id) }
+            result.removeAll { !ids.contains($0.id) }
         }
-        if onlySubscribed { return subscribed }
-        if onlySaved { return saved }
-        return (saved + subscribed).uniqued(by: \.id)
+        guard !onlySaved else { return result }
+        return sorted((result + subscribed).uniqued(by: \.id), by: sortTitle)
     }
 
-    static func albums(saved: [ShelfItem], songs: [ShelfItem], onlySaved: Bool) -> [ShelfItem] {
+    static func albums(saved: [ShelfItem], songs: [ShelfItem], onlySaved: Bool = false,
+                       sortTitle: String? = nil) -> [ShelfItem] {
         guard !onlySaved else { return saved }
         var result = saved
         var seen = Set(saved.map(\.id))
@@ -171,7 +167,19 @@ enum LibraryFilter {
                                            artists: song.artists, thumbnails: song.thumbnails,
                                            isExplicit: song.isExplicit)))
         }
-        return result
+        return sorted(result, by: sortTitle)
+    }
+
+    /// YouTube Music sorted only what's saved, so A to Z is done again over the lot. What the other orders go by (when
+    /// it was saved, how many songs) only it knows: there the rest comes after.
+    private static func sorted(_ items: [ShelfItem], by sortTitle: String?) -> [ShelfItem] {
+        let order: ComparisonResult
+        switch sortTitle?.lowercased() {
+        case "a to z": order = .orderedAscending
+        case "z to a": order = .orderedDescending
+        default: return items
+        }
+        return items.sorted { $0.title.localizedStandardCompare($1.title) == order }
     }
 
     static func showsArtistSongCount(for sortTitle: String?) -> Bool {

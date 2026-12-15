@@ -64,7 +64,7 @@ extension DownloadIndex {
             results.append(.track(track))
             for link in track.artists where !link.name.isEmpty {
                 let id = link.browseID ?? canonicalIDByName[link.name.lowercased()]
-                    ?? ("local:" + link.name.lowercased())
+                    ?? (DownloadID.artist + link.name.lowercased())
                 guard artists.insert(id).inserted else { continue }
                 results.append(.artist(ArtistCard(browseID: id, name: link.name, subtitle: "",
                                                   thumbnails: track.thumbnails)))
