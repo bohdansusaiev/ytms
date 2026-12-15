@@ -25,6 +25,8 @@ final class LibraryIndex {
     private var loadedDates: [LibrarySection: Date] = [:]
     private var refreshTask: Task<Void, Never>?
     private let disk = DispatchQueue(label: "ytms.library", qos: .utility)
+    /// Home's feed, the last one asked for; nil where there's none on this Mac.
+    @ObservationIgnored private var home: (owner: HomeFeed.Owner, feed: HomeFeed?)?
 
     init(root: URL = URL.cachesDirectory.appending(path: Bundle.main.bundleIdentifier ?? "ytms-dev")
         .appending(path: "Library")) {
@@ -33,6 +35,35 @@ final class LibraryIndex {
 
     private func key(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// An account's, or one of its channels'; signed out has one too, for Home.
+    private func folder(of identity: Identity?, restricted: Bool) -> URL {
+        root.appending(path: key(identity?.account ?? ""))
+            .appending(path: key(identity?.pageID ?? "") + (restricted ? "-restricted" : ""))
+    }
+
+    private func homeURL(_ owner: HomeFeed.Owner) -> URL {
+        folder(of: owner.identity, restricted: owner.restricted).appending(path: "home.json")
+    }
+
+    /// Home's feed as last read. From disk the first time, there and then: Home opens on it.
+    func homeFeed(of owner: HomeFeed.Owner) -> HomeFeed? {
+        if let home, home.owner == owner { return home.feed }
+        let feed = (try? Data(contentsOf: homeURL(owner)))
+            .flatMap { try? JSONDecoder().decode(HomeFeed.self, from: $0) }
+        home = (owner, feed)
+        return feed
+    }
+
+    func keepHome(_ feed: HomeFeed, of owner: HomeFeed.Owner) {
+        home = (owner, feed)
+        let url = homeURL(owner)
+        disk.async {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                     withIntermediateDirectories: true)
+            try? JSONEncoder().encode(feed).write(to: url, options: .atomic)
+        }
     }
 
     func reset() {
@@ -48,6 +79,7 @@ final class LibraryIndex {
     func forget(account: String) {
         let folder = root.appending(path: key(account))
         if directory?.deletingLastPathComponent().path == folder.path { reset() }
+        if home?.owner.identity?.account == account { home = nil }
         disk.async { try? FileManager.default.removeItem(at: folder) }
     }
 
@@ -61,8 +93,7 @@ final class LibraryIndex {
 
     func restore(_ identity: Identity, restricted: Bool) async {
         reset()
-        let folder = root.appending(path: key(identity.account))
-            .appending(path: key(identity.pageID ?? "") + (restricted ? "-restricted" : ""))
+        let folder = folder(of: identity, restricted: restricted)
         directory = folder
         let keys = Self.indexed + [.playlists]
         let cached: Cached = await withCheckedContinuation { cont in

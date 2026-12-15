@@ -75,11 +75,7 @@ final class Account {
             accounts = [SavedAccount(id: "")]
             first = cookies
         }
-        if let saved = Self.stored(Identity.self, "identity"), accounts.contains(where: { $0.id == saved.account }) {
-            await use(saved, cookies: first)
-        } else if let account = accounts.first {
-            await use(Identity(account: account.id), cookies: first)
-        }
+        if let savedIdentity { await use(savedIdentity, cookies: first) }
         hasRestored = true
     }
 
@@ -213,16 +209,6 @@ final class Account {
         likedIDs = Set(tracks.map(\.videoID))
     }
 
-    /// Reads the account's playlists, every page: on sign-in.
-    func loadPlaylists() async throws {
-        let owner = session
-        let mode = restrictedMode
-        let lists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
-        try Task.checkCancellation()   // another account since
-        guard session === owner, restrictedMode == mode else { throw CancellationError() }
-        playlists = lists
-    }
-
     /// Renames one of the account's playlists: the sidebar and its page show the new name at once, and the old one
     /// again if YouTube Music says no.
     @discardableResult
@@ -321,6 +307,30 @@ final class Account {
 }
 
 extension Account {
+    /// Reads the account's playlists, every page: on sign-in.
+    func loadPlaylists() async throws {
+        let owner = session
+        let mode = restrictedMode
+        let lists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
+        try Task.checkCancellation()   // another account since
+        guard session === owner, restrictedMode == mode else { throw CancellationError() }
+        playlists = lists
+    }
+
+    /// Whom `restore` signs back in as.
+    private var savedIdentity: Identity? {
+        if let saved = Self.stored(Identity.self, "identity"), accounts.contains(where: { $0.id == saved.account }) {
+            return saved
+        }
+        return accounts.first.map { Identity(account: $0.id) }
+    }
+
+    /// Whose Home shows. While ytms signs back in at launch, already the account's: its last feed, not a signed-out
+    /// one for the moment that takes.
+    var homeOwner: HomeFeed.Owner {
+        HomeFeed.Owner(identity: identity ?? (hasRestored ? nil : savedIdentity), restricted: restrictedMode)
+    }
+
     /// A change YouTube didn't make: in the log, and in the account's alert.
     func fail(_ what: String, _ error: any Error) {
         devLog("\(what) failed: \(error.localizedDescription)")

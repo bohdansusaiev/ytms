@@ -134,7 +134,7 @@ public enum ShelfItem: Sendable, Hashable, Codable {
     case button(BrowseButton)
 }
 
-public struct Shelf: Sendable, Hashable, Identifiable {
+public struct Shelf: Sendable, Hashable, Identifiable, Codable {
     /// Given when the page is read, so two alike shelves stay two.
     public let id = UUID()
     /// Nil for search's flat result list, which YouTube Music shows without a heading.
@@ -144,6 +144,8 @@ public struct Shelf: Sendable, Hashable, Identifiable {
     /// as a playlist (`VL…`), or a page to `browse(_:params:)`.
     public let seeAll: SeeAll?
 
+    private enum CodingKeys: CodingKey { case title, items, seeAll }   // read back, it's another shelf: a new id
+
     public init(title: String?, items: [ShelfItem], seeAll: SeeAll? = nil) {
         self.title = title
         self.items = items
@@ -152,13 +154,13 @@ public struct Shelf: Sendable, Hashable, Identifiable {
 }
 
 /// The page a shelf's See all opens.
-public struct SeeAll: Sendable, Hashable {
+public struct SeeAll: Sendable, Hashable, Codable {
     public let browseID: String
     public let params: String?
 }
 
 /// One of Home's mood chips ("Energize", "Relax"): `home(chip:)` loads the feed for it.
-public struct MoodChip: Sendable, Hashable {
+public struct MoodChip: Sendable, Hashable, Codable {
     public let title: String
     public let params: String
 }

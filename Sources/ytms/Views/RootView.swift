@@ -335,13 +335,14 @@ struct RootView: View {
 
 private extension RootView {
     /// Which page shows, and what builds it anew in place (`page`'s ids).
-    var pageIdentity: [AnyHashable] { [selection, account.identity, account.restrictedMode] }
+    var pageIdentity: [AnyHashable] { [selection, account.homeOwner] }
 
     @ViewBuilder var page: some View {
         switch selection {
         case .home:
             // Signing in or out, or another account, reloads Home, as does Restricted Mode.
-            HomeView().id([account.identity as AnyHashable, account.restrictedMode])
+            let owner = account.homeOwner
+            HomeView(owner: owner, feed: account.library.homeFeed(of: owner)).id(owner)
         case .allSongs:
             AllSongsView()
         case .liked:
