@@ -213,6 +213,33 @@ final class Changes: @unchecked Sendable {
         #expect(!page.isChannel)
     }
 
+    /// See all on Albums: the page of every one, then more of it with its token. The second part starts with the first
+    /// part's last album, put there as YouTube Music can send one twice.
+    @Test func everyAlbum() throws {
+        let first = Pages.discography(try fixture("artist_albums"))
+        #expect(first.items.map(\.albumID) == ["MPREb_3j1lqionEZq", "MPREb_jwQKVI7H99n", "MPREb_caHU3PUYv5h"])
+        #expect(first.continuation == "SCRUBBED_CONTINUATION_TOKEN")
+        guard case .album(let album)? = first.items.first else { Issue.record("not an album"); return }
+        #expect(album.title == "Dune: Part Three (Original Motion Picture Soundtrack)")
+        #expect(album.subtitle == "2026", "as the artist's page has it, not \"Album • 2026\"")
+        #expect(!album.thumbnails.isEmpty)
+
+        let more = Pages.discography(try fixture("artist_albums_continuation"))
+        #expect(more.items.count == 3)
+        #expect(more.continuation == nil)
+        #expect((first.items + more.items).uniqued(by: \.albumID).map(\.albumID) == [
+            "MPREb_3j1lqionEZq", "MPREb_jwQKVI7H99n", "MPREb_caHU3PUYv5h", "MPREb_TkPg9hk5dM4", "MPREb_gL03vfLHUcM",
+        ])
+    }
+
+    /// Singles & EPs keep which of the two each is, as on the artist's page.
+    @Test func everySingle() throws {
+        let page = Pages.discography(try fixture("artist_singles"))
+        let subtitles = page.items.map { if case .album(let a) = $0 { a.subtitle } else { "" } }
+        #expect(subtitles == ["Single • 2026", "EP • 2009"])
+        #expect(page.continuation == nil)
+    }
+
     /// A channel's page (Anjunadeep's, a label with a podcast): a banner header, Latest episodes first. An episode
     /// plays from its `onTap`, its length is in words, and it's credited to the channel, which it doesn't name.
     @Test func channel() throws {
@@ -319,4 +346,8 @@ final class Changes: @unchecked Sendable {
         #expect(plain.sig == nil)
         #expect(plain.solved(["nChallenge": "x"])?.absoluteString.contains("&n=x&") == true)
     }
+}
+
+private extension ShelfItem {
+    var albumID: String? { if case .album(let a) = self { a.browseID } else { nil } }
 }

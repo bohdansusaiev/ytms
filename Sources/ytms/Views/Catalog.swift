@@ -282,11 +282,15 @@ struct TrackRow: View {
 
 extension Shelf {
     /// The playlist (`VL…`) of everything the shelf has, which its See all opens; nil where it only
-    /// unfolds what's here. YouTube Music's discography and grid pages aren't supported yet.
+    /// unfolds.
     var fullList: String? {
         guard let id = seeAll?.browseID, id.hasPrefix("VL") else { return nil }
         return id
     }
+
+    /// The page of every album or single (`MPAD…`) an artist's shelf has the first ten of: See all unfolds it in
+    /// place. Other pages (Home's, Explore's, an artist's Live performances) aren't loaded: theirs unfolds what's here.
+    var discography: SeeAll? { seeAll.flatMap { $0.browseID.hasPrefix("MPAD") ? $0 : nil } }
 
     // ponytail: told by See all, not by each link's playlistId; read the links if a shelf ever disagrees.
     /// Videos that YouTube Music plays one at a time, with their radio after (Autoplay), as their links carry no
@@ -312,8 +316,18 @@ struct ShelfView: View {
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
-    @State private var expanded = false
+    @State private var unfolding = Unfolding.closed
+    /// The shelf's items, and after them those only its `discography` has, as they load.
+    @State private var loaded: [ShelfItem]?
+    @State private var isComplete = false
 
+    private enum Unfolding {
+        /// `cutShort`: opened out, but the rest failed to load, so See all is offered again.
+        case closed, open, cutShort
+    }
+
+    private var items: [ShelfItem] { loaded ?? shelf.items }
+    private var hasMore: Bool { shelf.discography != nil && !isComplete }
     private var perRow: Int { wide ? max(2, columns * 2 / 3) : columns }
 
     /// Cards across a page `width` wide: one per 160 pt, but no more than the 10 a shelf mostly holds,
@@ -342,9 +356,9 @@ struct ShelfView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
-                } else if !isMixes, shelf.fullList != nil || shelf.items.count > perRow {
+                } else if !isMixes, shelf.fullList != nil || hasMore || items.count > perRow {
                     Button(action: seeAll) {
-                        Text(expanded ? "Show less" : "See all")
+                        Text(unfolding == .open ? "Show less" : "See all")
                             .font(.callout.weight(.semibold))
                             .padding(.horizontal, 12)
                     }
@@ -358,6 +372,7 @@ struct ShelfView: View {
                 mixes
             } else {
                 cards(tracks)
+                    .task(id: unfolding) { await loadRest() }
             }
         }
     }
@@ -366,7 +381,28 @@ struct ShelfView: View {
         if let fullList = shelf.fullList {
             page?.wrappedValue = .collection(fullList)
         } else {
-            withAnimation(.smooth) { expanded.toggle() }
+            withAnimation(.smooth) { unfolding = unfolding == .open ? .closed : .open }
+        }
+    }
+
+    /// Opened out, the rest of the `discography`, each page shown as it comes. Show less, or leaving the page, stops
+    /// it; See all then starts it over, as what's here already isn't added twice.
+    private func loadRest() async {
+        guard unfolding == .open, hasMore, let discography = shelf.discography else { return }
+        do {
+            var token: String?
+            // ponytail: up to 50 pages of a hundred, one after another, as LibraryView; load on scroll if an artist
+            // has more (Bach's singles are 34).
+            for _ in 0..<50 {
+                let page = try await ytm.discography(discography, continuation: token)
+                try Task.checkCancellation()
+                loaded = (items + page.items).uniqued(by: \.id)
+                token = page.continuation
+                if token == nil { break }
+            }
+            isComplete = true
+        } catch {
+            if !Task.isCancelled { unfolding = .cutShort }
         }
     }
 
@@ -419,7 +455,7 @@ struct ShelfView: View {
     private func cards(_ tracks: [Track]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: perRow),
                   alignment: .leading, spacing: 18) {
-            ForEach(expanded ? shelf.items : Array(shelf.items.prefix(perRow))) { item in
+            ForEach(unfolding == .closed ? Array(items.prefix(perRow)) : items) { item in
                 VStack {   // one view per item, whichever kind: keeps the lazy grid's fast path
                     if let track = item.track {
                         Button {

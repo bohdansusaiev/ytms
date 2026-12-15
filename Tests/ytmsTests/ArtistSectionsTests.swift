@@ -48,6 +48,19 @@ struct ArtistSectionsTests {
         #expect(!artist.playsAlone)
     }
 
+    /// Only an artist's albums and singles page is loaded by See all in place: not a playlist of everything, which
+    /// opens, nor Home's, Explore's and an artist's other pages.
+    @Test func seeAllLoadsOnlyAnArtistsDiscography() {
+        func shelf(_ id: String) -> Shelf {
+            Shelf(title: "Albums", items: [album], seeAll: SeeAll(browseID: id, params: "p"))
+        }
+        #expect(shelf("MPADUCartist").discography == SeeAll(browseID: "MPADUCartist", params: "p"))
+        for id in ["VLOLAK5uy_videos", "UCartist", "MPLAUCartist", "FEmusic_new_releases_albums"] {
+            #expect(shelf(id).discography == nil)
+        }
+        #expect(Shelf(title: "Albums", items: [album]).discography == nil)
+    }
+
     @Test func aChannelWithOnlyVideosLeadsWithThem() {
         let channel = page([shelf("Videos", [track("v", video: true)])], channel: true)
         #expect(channel.sections.map(\.title) == ["Videos"])

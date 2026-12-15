@@ -135,6 +135,24 @@ public actor YTMClient {
         return page
     }
 
+    /// Every album, or every single and EP, of an artist: the page their shelf's `seeAll` (`MPAD…`) opens, a
+    /// hundred at a time, then more of it with the `continuation` it gives.
+    public func discography(_ seeAll: SeeAll, continuation: String? = nil) async throws
+        -> (items: [ShelfItem], continuation: String?) {
+        var body: [String: JSON] = [:]
+        if let continuation {
+            body["continuation"] = .string(continuation)
+        } else {
+            body["browseId"] = .string(seeAll.browseID)
+            if let params = seeAll.params { body["params"] = .string(params) }
+        }
+        let page = Pages.discography(try await call("browse", body))
+        guard continuation != nil || !page.items.isEmpty else {
+            throw YTMError.badResponse("no albums at \(seeAll.browseID)")
+        }
+        return page
+    }
+
     /// More of a playlist's songs, from `CollectionPage.continuation`.
     public func collection(continuation: String) async throws -> (tracks: [Track], continuation: String?) {
         Pages.playlist(try await call("browse", ["continuation": .string(continuation)]))

@@ -115,9 +115,10 @@ extension Pages {
         return LibraryEnvelope(list: lists.first { !$0.isNull } ?? .null, shelf: continuation, appended: appended)
     }
 
-    private static func libraryPage(_ envelope: LibraryEnvelope) -> LibraryPage {
+    private static func libraryPage(_ envelope: LibraryEnvelope,
+                                    item: (JSON) -> ShelfItem? = libraryItem) -> LibraryPage {
         let entries = envelope.shelf["items"].array + envelope.shelf["contents"].array + envelope.appended
-        let items = entries.compactMap(libraryItem)
+        let items = entries.compactMap(item)
         let button = envelope.list["header"]["musicSideAlignedItemRenderer"]["endItems"][0][
             "musicSortFilterButtonRenderer"
         ]
@@ -125,6 +126,17 @@ extension Pages {
         let current = text(button["title"])
         return LibraryPage(items: items, sorts: sorts, sort: sorts.first { $0.title == current },
                            continuation: nextToken(envelope.shelf) ?? itemToken(entries))
+    }
+
+    /// The page See all opens on an artist's Albums or Singles & EPs, or more of it: a grid, as the library's.
+    /// Its albums say "Album • 2026", where the artist's page says only "2026": they read as there.
+    static func discography(_ v: JSON) -> (items: [ShelfItem], continuation: String?) {
+        let page = libraryPage(libraryRows(v)) { entry in
+            guard let card = item(entry, labelled: false) else { return nil }
+            guard case .album(let album) = card, album.subtitle.hasPrefix("Album • ") else { return card }
+            return libraryAlbum(card)
+        }
+        return (page.items, page.continuation)
     }
 
     /// A library card: an album as the Library shows it; a playlist editable when its menu offers

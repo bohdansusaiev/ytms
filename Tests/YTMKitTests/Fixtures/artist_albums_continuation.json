@@ -1,0 +1,197 @@
+{
+ "continuationContents": {
+  "gridContinuation": {
+   "items": [
+    {
+     "musicTwoRowItemRenderer": {
+      "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseEndpointContextSupportedConfigs": {
+         "browseEndpointContextMusicConfig": {
+          "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+         }
+        },
+        "browseId": "MPREb_caHU3PUYv5h"
+       }
+      },
+      "subtitle": {
+       "runs": [
+        {
+         "text": "Album"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2026"
+        }
+       ]
+      },
+      "thumbnailRenderer": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "height": 226,
+           "url": "https://yt3.googleusercontent.com/AGNqXiSdE3CN1_ofZQa17a289uN9QdHUqYrHGFsF4PzQVYOL1K6forRHX_5P6axDcr8jy3FwqABq4Tg=w226-h226-l90-rj",
+           "width": 226
+          },
+          {
+           "height": 544,
+           "url": "https://yt3.googleusercontent.com/AGNqXiSdE3CN1_ofZQa17a289uN9QdHUqYrHGFsF4PzQVYOL1K6forRHX_5P6axDcr8jy3FwqABq4Tg=w544-h544-l90-rj",
+           "width": 544
+          }
+         ]
+        }
+       }
+      },
+      "title": {
+       "runs": [
+        {
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           },
+           "browseId": "MPREb_caHU3PUYv5h"
+          }
+         },
+         "text": "\"Epic Soundtracks - Hans Zimmer\""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "musicTwoRowItemRenderer": {
+      "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseEndpointContextSupportedConfigs": {
+         "browseEndpointContextMusicConfig": {
+          "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+         }
+        },
+        "browseId": "MPREb_TkPg9hk5dM4"
+       }
+      },
+      "subtitle": {
+       "runs": [
+        {
+         "text": "Album"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2005"
+        }
+       ]
+      },
+      "thumbnailRenderer": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "height": 226,
+           "url": "https://yt3.googleusercontent.com/WUPeZA_aSKPy2T_EydDJk54rRRCOvJqtlpsdnUgPJjBUydfXMcPf5ecOCXNRk2KdaSLbQyHONjN5_0pp=w226-h226-l90-rj",
+           "width": 226
+          },
+          {
+           "height": 544,
+           "url": "https://yt3.googleusercontent.com/WUPeZA_aSKPy2T_EydDJk54rRRCOvJqtlpsdnUgPJjBUydfXMcPf5ecOCXNRk2KdaSLbQyHONjN5_0pp=w544-h544-l90-rj",
+           "width": 544
+          }
+         ]
+        }
+       }
+      },
+      "title": {
+       "runs": [
+        {
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           },
+           "browseId": "MPREb_TkPg9hk5dM4"
+          }
+         },
+         "text": "Batman Begins (Original Motion Picture Soundtrack)"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "musicTwoRowItemRenderer": {
+      "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseEndpointContextSupportedConfigs": {
+         "browseEndpointContextMusicConfig": {
+          "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+         }
+        },
+        "browseId": "MPREb_gL03vfLHUcM"
+       }
+      },
+      "subtitle": {
+       "runs": [
+        {
+         "text": "Album"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2005"
+        }
+       ]
+      },
+      "thumbnailRenderer": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "height": 226,
+           "url": "https://yt3.googleusercontent.com/fzydMtE7IQPd3CATS8_wHCi3aAHFwKRH3V37WjyBhDJhK4MNj-3Oqtx43Xbad-obvq0hjdaCHcXwicKA=w226-h226-s-l90-rj",
+           "width": 226
+          },
+          {
+           "height": 544,
+           "url": "https://yt3.googleusercontent.com/fzydMtE7IQPd3CATS8_wHCi3aAHFwKRH3V37WjyBhDJhK4MNj-3Oqtx43Xbad-obvq0hjdaCHcXwicKA=w544-h544-s-l90-rj",
+           "width": 544
+          }
+         ]
+        }
+       }
+      },
+      "title": {
+       "runs": [
+        {
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           },
+           "browseId": "MPREb_gL03vfLHUcM"
+          }
+         },
+         "text": "The Ring/The Ring 2 (Original Motion Picture Soundtrack)"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+}
