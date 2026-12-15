@@ -12,11 +12,16 @@ struct SaveToPlaylistPopover: View {
     @State private var query = ""
     /// Recent as it was when the popover opened, so a row doesn't move from under the pointer.
     @State private var recentIDs: [String]?
+    /// The account's playlists in the order they had then: one a song goes in moves up the sidebar.
+    @State private var order: [String] = []
 
     var body: some View {
         let saver = account.saver
         let recents = RecentPlaylists(recentIDs ?? saver.recents.ids)
-        let (recent, rest) = recents.split(account.playlists.filter(\.isEditable))
+        let places = Dictionary(order.enumerated().map { ($1, $0) }) { first, _ in first }
+        let own = account.playlists.filter(\.isEditable)
+            .sorted { places[$0.browseID, default: -1] < places[$1.browseID, default: -1] }
+        let (recent, rest) = recents.split(own)
         VStack(alignment: .leading, spacing: 0) {
             header
             PlaylistFindField(text: $query)
@@ -40,7 +45,10 @@ struct SaveToPlaylistPopover: View {
         }
         .padding(8)
         .frame(width: 340)
-        .onAppear { recentIDs = saver.recents.ids }
+        .onAppear {
+            recentIDs = saver.recents.ids
+            order = account.playlists.map(\.browseID)
+        }
         .task { await saver.loadHoldings(of: songs) }
     }
 

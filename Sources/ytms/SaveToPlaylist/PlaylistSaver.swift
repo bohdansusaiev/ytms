@@ -60,6 +60,12 @@ final class PlaylistSaver {
         playlist.songCount.map { max(0, $0 + countChanges[playlist.playlistID, default: 0]) }
     }
 
+    /// YouTube Music's list, read again: a count that isn't what it was has the changes made here in it.
+    func listed(_ lists: [PlaylistCard], after before: [PlaylistCard]) {
+        let counts = Dictionary(before.map { ($0.playlistID, $0.songCount) }) { first, _ in first }
+        for card in lists where counts[card.playlistID] != card.songCount { countChanges[card.playlistID] = nil }
+    }
+
     /// Asks YouTube which playlists hold the songs, as Save to Playlist opens. Without an answer there are
     /// no checkmarks, and nothing else is wrong, so a failure is only logged.
     func loadHoldings(of songs: [QueueItem]) async {
@@ -106,6 +112,7 @@ final class PlaylistSaver {
     func took(_ songs: [QueueItem], outOf playlist: PlaylistCard) {
         mark(songs, in: playlist, held: false)
         countChanges[playlist.playlistID, default: 0] -= songs.count
+        account.songsChanged(in: playlist.browseID)
         show(PlaylistChange(kind: .removed, songs: songs, playlist: playlist.title))
     }
 
@@ -113,6 +120,7 @@ final class PlaylistSaver {
     func put(_ songs: [QueueItem], backInto playlist: PlaylistCard) {
         mark(songs, in: playlist, held: true)
         countChanges[playlist.playlistID, default: 0] += songs.count
+        account.songsChanged(in: playlist.browseID)
         change = nil
     }
 
@@ -161,6 +169,7 @@ final class PlaylistSaver {
         devLog("\(edit) \(Self.describe(changed.map(\.videoID))) in \(playlist.browseID)")
         countChanges[id, default: 0] += edit == .add ? changed.count : -changed.count
         revisions[id, default: 0] += 1
+        account.songsChanged(in: playlist.browseID)
         guard !quietly else {
             change = nil
             return

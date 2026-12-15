@@ -35,6 +35,7 @@ final class Account {
     private(set) var playlists: [PlaylistCard] = [] {
         didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist)) }
     }
+    private var changedPlaylists = ChangedPlaylists()
     let library = LibraryIndex()
     /// How old the library index may be at launch before it's read again.
     private static let libraryAge: TimeInterval = 6 * 60 * 60
@@ -293,6 +294,7 @@ final class Account {
                                                   videoIDs: videoIDs)
             devLog("created playlist \(id) with \(videoIDs.count) songs")
             guard session === owner else { return nil }
+            changedPlaylists.changed("VL" + id)
             try? await loadPlaylists()
             guard session === owner else { return nil }
             if let listed = playlists.first(where: { $0.browseID == "VL" + id }) { return listed }
@@ -311,10 +313,21 @@ extension Account {
     func loadPlaylists() async throws {
         let owner = session
         let mode = restrictedMode
-        let lists = try await ytm.playlists().filter { $0.browseID != "VLLM" }
+        let (cards, sort) = try await ytm.playlists()
         try Task.checkCancellation()   // another account since
         guard session === owner, restrictedMode == mode else { throw CancellationError() }
-        playlists = lists
+        changedPlaylists.listedByChange = sort?.title == "Recently saved"
+        let lists = cards.filter { $0.browseID != "VLLM" }
+        saver.listed(lists, after: playlists)
+        playlists = changedPlaylists.first(in: lists)
+    }
+
+    /// Songs went in or out of one of the account's playlists: it goes to the top of the sidebar, as it does on
+    /// YouTube Music.
+    func songsChanged(in browseID: String) {
+        changedPlaylists.changed(browseID)
+        let lists = changedPlaylists.first(in: playlists)
+        if lists != playlists { playlists = lists }
     }
 
     /// Whom `restore` signs back in as.

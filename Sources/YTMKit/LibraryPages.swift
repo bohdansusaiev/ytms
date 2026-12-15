@@ -19,23 +19,29 @@ extension YTMClient {
         Pages.library(try await call("browse", ["continuation": .string(continuation)]))
     }
 
-    /// The account's playlists, every page of them, Liked Music (`VLLM`) among them.
-    public func playlists() async throws -> [PlaylistCard] {
-        let items = try await libraryItems(.playlists)
-        return items.compactMap { if case .playlist(let p) = $0 { p } else { nil } }
+    /// The account's playlists, every page of them, Liked Music (`VLLM`) among them, and the order they come in.
+    public func playlists() async throws -> (cards: [PlaylistCard], sort: LibrarySort?) {
+        let (items, sort) = try await wholeLibrary(.playlists)
+        return (items.compactMap { if case .playlist(let p) = $0 { p } else { nil } }, sort)
+    }
+
+    public func libraryItems(_ section: LibrarySection) async throws -> [ShelfItem] {
+        try await wholeLibrary(section).items
     }
 
     /// Only publish complete sections. A failed continuation must not truncate the offline index.
-    public func libraryItems(_ section: LibrarySection) async throws -> [ShelfItem] {
+    private func wholeLibrary(_ section: LibrarySection) async throws -> (items: [ShelfItem], sort: LibrarySort?) {
         guard auth != nil else { throw YTMError.signedOut }
         var body: [String: JSON] = ["browseId": .string(section.rawValue)]
         var seen = Set<String>()
         var items: [ShelfItem] = []
+        var sort: LibrarySort?   // the first page's: the rest don't say
         while true {
             try Task.checkCancellation()
             let page = try Pages.checkedLibrary(try await call("browse", body), section: section)
             items += page.items
-            guard let token = page.continuation else { return items }
+            sort = sort ?? page.sort
+            guard let token = page.continuation else { return (items, sort) }
             guard seen.insert(token).inserted else { throw YTMError.badResponse("Repeated library page") }
             body = ["continuation": .string(token)]
         }
