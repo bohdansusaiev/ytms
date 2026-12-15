@@ -39,7 +39,12 @@ private struct TitleBarDragArea: NSViewRepresentable {
                 if let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) {
                     moved.y = min(moved.y, screen.visibleFrame.maxY - window.frame.height)
                 }
+                // Movable for just this call, so macOS still can't drag it. Moving one that isn't while the button is
+                // down, AppKit has the window server treat it as being dragged: over another display's edge it joins a
+                // Space that shows whichever Desktop is up, and it's still in it when the drag is over.
+                window.isMovable = true
                 window.setFrameOrigin(moved)
+                window.isMovable = false
             }
         }
     }
