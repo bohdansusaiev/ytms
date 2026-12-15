@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The Controls menu, and View › Show Sidebar.
+/// The Controls menu, and View › Show Sidebar and Refresh Playlists.
 extension FocusedValues {
     @Entry var nowPlaying: Binding<Bool>?
     @Entry var showsSidebar: Binding<Bool>?
@@ -44,6 +44,10 @@ struct PlayerCommands: Commands {
             .keyboardShortcut("s", modifiers: [.command, .control])
             .disabled(showsSidebar == nil)
             Toggle("Show Sidebar on Hover", isOn: $sidebarHoverReveal)
+            Divider()
+            Button("Refresh Playlists") { Task { await account.refreshPlaylists() } }
+                .keyboardShortcut("r")
+                .disabled(!account.isSignedIn)
         }
         CommandGroup(before: .windowList) {
             Button(MainWindow.title) { MainWindow.show(openWindow) }

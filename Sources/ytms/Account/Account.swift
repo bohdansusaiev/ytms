@@ -41,6 +41,8 @@ final class Account {
     private static let libraryAge: TimeInterval = 6 * 60 * 60
     /// Signing in, the library still on its way: the sidebar shimmers where the playlists go.
     private(set) var isLoadingLibrary = false
+    /// `refreshPlaylists` is at it: the Playlists heading's arrow spins.
+    private(set) var isRefreshingPlaylists = false
     /// Restricted Mode as requests carry it (Settings › Account): Home reloads on it, as on signing in.
     private(set) var restrictedMode = UserDefaults.standard.bool(forKey: "restrictedMode")
 
@@ -309,7 +311,7 @@ final class Account {
 }
 
 extension Account {
-    /// Reads the account's playlists, every page: on sign-in.
+    /// Reads the account's playlists, every page: on sign-in and on Refresh.
     func loadPlaylists() async throws {
         let owner = session
         let mode = restrictedMode
@@ -320,6 +322,20 @@ extension Account {
         let lists = cards.filter { $0.browseID != "VLLM" }
         saver.listed(lists, after: playlists)
         playlists = changedPlaylists.first(in: lists)
+    }
+
+    /// The sidebar's Refresh, for changes made on a phone or the web. The playlists stay listed meanwhile.
+    func refreshPlaylists() async {
+        guard !isRefreshingPlaylists else { return }
+        isRefreshingPlaylists = true
+        defer { isRefreshingPlaylists = false }
+        let owner = session
+        do {
+            try await loadPlaylists()
+            devLog("refreshed \(playlists.count) playlists")
+        } catch {
+            if session === owner, !(error is CancellationError) { fail("refresh playlists", error) }
+        }
     }
 
     /// Songs went in or out of one of the account's playlists: it goes to the top of the sidebar, as it does on
