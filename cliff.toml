@@ -34,6 +34,10 @@ commit_preprocessors = [
   # Swipe to remove never shipped: 9142009 added it and 8dabd76 took it out again, both before 0.0.15.
   { pattern = ", swipe-to-remove", replace = "" },
   { pattern = "; no swipe to remove, which clashed with the drag", replace = "" },
+  # Nor did tinted rows: ede8033 added them and 266dbca put the Mac's selection colour back, both before 0.0.20.
+  { pattern = ", tint row selection, and sync", replace = " and sync" },
+  # b3a73d5's other fixes were to 0.0.20's own work, before it shipped.
+  { pattern = "; and fixes from the review of this branch", replace = "" },
 ]
 commit_parsers = [
   # The landing site (site/) deploys on its own (Cloudflare, from main): its changes aren't part of an
