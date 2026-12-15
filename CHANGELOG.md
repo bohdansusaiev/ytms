@@ -2,6 +2,21 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.22] - 2026-12-15
+
+### Features
+
+- Refresh the sidebar's playlists with the arrow on their heading, or View › Refresh Playlists (⌘R)
+
+### Bug Fixes
+
+- After being dragged from one display to another, ytms's window no longer shows up on Desktops it isn't on
+- Home opens with the shelves it last showed and refreshes behind them, instead of a spinner
+- A playlist you add songs to or remove them from moves to the top of the sidebar at once
+- No more blank row in the sidebar when YouTube Music lists a playlist twice
+- The sidebar scrolls smoothly with a mouse wheel and stops at the end of the list
+- See all on an artist's albums and singles shows every one, not just the first ten
+
 ## [0.0.21] - 2026-12-15
 
 ### Bug Fixes
