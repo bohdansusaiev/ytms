@@ -9,6 +9,9 @@ struct ChangedPlaylists {
     /// The last one changed first.
     private var changes: [(id: String, at: Date)] = []
 
+    /// Written out: before Swift 6.4 (CI's is older) the automatic one is as private as `changes`.
+    init(listedByChange: Bool = false) { self.listedByChange = listedByChange }
+
     mutating func changed(_ browseID: String, at now: Date = .now) {
         changes = [(browseID, now)] + changes.filter { $0.id != browseID }
     }
