@@ -58,6 +58,9 @@ import Testing
         let more = Pages.library(try fixture("library_playlists_continuation"))
         #expect(more.items.count == 2)
         #expect(more.continuation == "SCRUBBED_CONTINUATION_TOKEN")
+
+        let twice = Pages.playlistCards(page.items + [page.items[1]])
+        #expect(twice.map(\.browseID) == ids, "one that comes on two pages is listed once, where it came first")
     }
 }
 

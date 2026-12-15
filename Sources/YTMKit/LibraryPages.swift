@@ -22,7 +22,7 @@ extension YTMClient {
     /// The account's playlists, every page of them, Liked Music (`VLLM`) among them, and the order they come in.
     public func playlists() async throws -> (cards: [PlaylistCard], sort: LibrarySort?) {
         let (items, sort) = try await wholeLibrary(.playlists)
-        return (items.compactMap { if case .playlist(let p) = $0 { p } else { nil } }, sort)
+        return (Pages.playlistCards(items), sort)
     }
 
     public func libraryItems(_ section: LibrarySection) async throws -> [ShelfItem] {
@@ -56,6 +56,11 @@ extension Pages {
     static func library(_ v: JSON) -> LibraryPage {
         let envelope = libraryRows(v)
         return libraryPage(envelope)
+    }
+
+    /// Each playlist once: YouTube Music can list one on two pages, and a list showing it twice leaves a blank row.
+    static func playlistCards(_ items: [ShelfItem]) -> [PlaylistCard] {
+        items.compactMap { if case .playlist(let p) = $0 { p } else { nil } }.uniqued(by: \.browseID)
     }
 
     static func checkedLibrary(_ v: JSON, section: LibrarySection) throws -> LibraryPage {

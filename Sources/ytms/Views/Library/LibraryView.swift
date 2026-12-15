@@ -175,7 +175,7 @@ struct LibraryView: View {
         for _ in 0..<50 {
             guard let next = token, let more = try? await ytm.library(continuation: next), !Task.isCancelled
             else { break }
-            items += more.items
+            items = (items + more.items).uniqued(by: \.id)   // one can come on two pages: a blank card
             token = more.continuation
         }
         // Only a whole library goes in the index: what a short one lacks would count as newly saved the next time.
