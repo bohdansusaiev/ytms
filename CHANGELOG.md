@@ -2,6 +2,33 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.20] - 2026-12-15
+
+### Features
+
+- Improve mini-player gestures, artwork-tinted progress bar, and accessibility
+- *(mini-player)* Refine form transitions, live resize, swipe gestures, and panel polish
+- *(ui)* Add Share menu item, sidebar hover-peek, and toolbar/Now Playing polish
+- *(library)* Add shared LibraryIndex, library songs/subscriptions endpoints, and MusicQuery
+- *(search)* Implement unified contextual search and scoped suggestions
+- *(library)* Add All Songs view, artist/album filters, sort rules, and prospective date grouping
+- *(downloads)* Redesign full-width Downloads with hierarchy, filters, progress badges, and shared ownership
+- *(artist)* Add Artist Top 10 snapshot downloads and hide Dislike on liked songs
+- *(layout)* Scale Now Playing proportionally and add edge-drag resizing for left and right sidebars
+- *(appearance)* Enforce WCAG AA accent contrast and sync AppKit accent live
+
+### Bug Fixes
+
+- *(comments)* Support multiline comment input, cursor alignment, and mini-player height adjustment
+- *(diagnostics)* Read system.accent from global domain instead of app override
+- *(diagnostics)* Debounce window resize logging
+- *(diagnostics)* Ping HangWatch in common runloop modes to avoid idle modal false positives
+- *(widgets)* Coalesce rapid track-transition widget reloads
+- *(history)* Expand History view to full window width
+- Shuffle no longer takes keyboard focus, ring and all, when the window comes back from the mini player or ⌘H
+- *(mini-player)* The mini player no longer opens or comes back with a focus ring on one of its controls
+- On macOS 15 the window's close, minimise and zoom buttons line up with the top bar, the panels' corners match the window's, and Now Playing's Close shows in light mode
+
 ## [0.0.19] - 2026-12-13
 
 ### Bug Fixes
