@@ -111,6 +111,9 @@ struct YTMSApp: App {
                     Button("OK", role: .cancel) {}
                 } message: { Text($0) }
         }
+        // The tall bar, by name: left to macOS 15, a window with no title gets the compact one, its buttons 7 pt
+        // above ours (WindowChrome.topInset).
+        .windowToolbarStyle(.unified)
         .defaultLaunchBehavior(Self.opensMiniPlayer ? .suppressed : .presented)
         .commands {
             PlayerCommands(player: player, account: account)

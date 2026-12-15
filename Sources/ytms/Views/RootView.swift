@@ -267,6 +267,7 @@ struct RootView: View {
                 ToolbarItem(placement: .navigation) {
                     Button("Close Now Playing", systemImage: "chevron.down") { showsNowPlaying = false }
                         .keyboardShortcut(isFullScreen ? nil : .cancelAction)
+                        .onDarkPage()
                 }
             }
         }

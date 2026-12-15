@@ -41,6 +41,6 @@ struct UpNextView: View {
                                        description: Text("Songs you play show up here."))
             }
         }
-        .modifier(PlayerSurface(cornerRadius: 24))
+        .modifier(PlayerSurface(cornerRadius: WindowChrome.panelCornerRadius))
     }
 }

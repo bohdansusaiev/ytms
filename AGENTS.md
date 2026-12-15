@@ -78,6 +78,10 @@ Swift 6 language mode. Don't capture a mutable `var` in a `@Sendable`/`Task` clo
   the player, Settings, account) sits on that line, sidebar shown or hidden, windowed or full screen. Don't nudge a
   single control to meet the buttons, and don't move the buttons down to the bar: macOS puts them back on every
   resize and full-screen change, and every other window keeps them at 26.
+- **macOS 15** has the buttons there too, but only with `.windowToolbarStyle(.unified)` on the window: left to itself,
+  a window with no title gets the compact bar, its buttons at 19. Its windows' corners are 10 pt, so the panels' are too
+  (`WindowChrome.panelCornerRadius`). To see its layout on a newer Mac, mark a build with the older SDK:
+  `vtool -set-build-version macos 15.0 15.5 -replace`, then sign it again.
 - **Sidebar button.** Hidden: in the bar after the window buttons (`TopBar.hiddenSidebarLeadingInset`), on glass.
   Shown: the panel's top right. The shortcut is View › Hide Sidebar ⌃⌘S (a focused `showsSidebar` binding),
   not one on the button.

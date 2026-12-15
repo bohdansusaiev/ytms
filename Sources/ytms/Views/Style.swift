@@ -130,6 +130,16 @@ extension View {
         }
     }
 
+    /// A toolbar button over a page that's always dark: macOS 15 draws it in the window's colours, near black in light
+    /// mode. macOS 26 puts it on glass of its own.
+    @ViewBuilder func onDarkPage() -> some View {
+        if #available(macOS 26, *) {
+            self
+        } else {
+            environment(\.colorScheme, .dark)
+        }
+    }
+
     /// The window grows and shrinks from its top right. macOS 15 has no such anchor: there it keeps
     /// its top left.
     @ViewBuilder func resizeAnchoredTopTrailing() -> some View {

@@ -83,7 +83,7 @@ struct Sidebar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .modifier(PlayerSurface(cornerRadius: 22))
+        .modifier(PlayerSurface(cornerRadius: WindowChrome.sidebarCornerRadius))
         .confirmsDeletion(of: doomed, isPresented: $confirmingDelete) { gone in
             if selection == .collection(gone.browseID) { selection = .home }
         }
@@ -232,7 +232,10 @@ enum WindowChrome {
     static let panelGap: CGFloat = 10
     static let sideInset: CGFloat = 16
     static let panelWidth: CGFloat = 304
-    static let panelCornerRadius: CGFloat = 24
+    /// Up Next's and Now Playing's panels, and the sidebar's: they sit just inside the window's corners, which
+    /// macOS 26 rounds far more than macOS 15 does (10 pt).
+    static let panelCornerRadius: CGFloat = if #available(macOS 26, *) { 24 } else { 10 }
+    static let sidebarCornerRadius: CGFloat = if #available(macOS 26, *) { 22 } else { 10 }
 }
 
 /// The bar across the top of the content: Back and Forward, the player's groups in the middle,
