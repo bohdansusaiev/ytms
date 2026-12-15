@@ -39,7 +39,10 @@ struct Sidebar: View {
             }
             searchField.padding(.bottom, 10)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
+                // Only the playlists are lazy, in a stack of their own, where every row is as tall as the next. With
+                // the headings among them SwiftUI guessed the height, and changed its guess every frame: the end of
+                // the list kept moving away, at 50% CPU.
+                VStack(alignment: .leading, spacing: 2) {
                     row(.home, "Home", "house")
                     row(.explore, "Explore", "safari")
                     if account.isSignedIn {
@@ -56,28 +59,28 @@ struct Sidebar: View {
                             }
                         PlaylistsHeading(newPlaylist: newPlaylist)
                         if account.playlists.isEmpty && account.isLoadingLibrary { PlaylistRowsLoading() }
-                        ForEach(account.playlists, id: \.browseID) { playlist in
-                            if renaming == playlist.browseID {
-                                PlaylistRenameField(playlist: playlist) { renaming = nil }
-                            } else {
-                                row(.collection(playlist.browseID), Text(verbatim: playlist.title), "music.note.list",
-                                    takesSongs: dropTarget == playlist.browseID)
-                                    .contextMenu { playlistMenu(playlist) }
-                                    .onDrop(of: [SongDrag.type, .url],
-                                            delegate: PlaylistSongDrop(playlist: playlist, target: $dropTarget) {
-                                                save($0, to: playlist)
-                                            } link: { save($0, to: playlist) })
+                        LazyVStack(alignment: .leading, spacing: 2) {
+                            ForEach(account.playlists, id: \.browseID) { playlist in
+                                if renaming == playlist.browseID {
+                                    PlaylistRenameField(playlist: playlist) { renaming = nil }
+                                } else {
+                                    row(.collection(playlist.browseID), Text(verbatim: playlist.title),
+                                        "music.note.list", takesSongs: dropTarget == playlist.browseID)
+                                        .contextMenu { playlistMenu(playlist) }
+                                        .onDrop(of: [SongDrag.type, .url],
+                                                delegate: PlaylistSongDrop(playlist: playlist, target: $dropTarget) {
+                                                    save($0, to: playlist)
+                                                } link: { save($0, to: playlist) })
+                                }
                             }
                         }
                     } else {
                         signInOffer.padding(.top, 14)
                     }
                 }
-                .scrollTargetLayout()
             }
             .scrollIndicators(.never)
             .scrollBounceBehavior(.basedOnSize)
-            .scrollTargetBehavior(.viewAligned)
             if style == .sidebar { SidebarPlayerCard(cover: cover, showsUpNext: $showsUpNext) }
         }
         .padding(.horizontal, 10)
