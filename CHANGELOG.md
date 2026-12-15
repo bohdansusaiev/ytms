@@ -2,6 +2,12 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.21] - 2026-12-15
+
+### Bug Fixes
+
+- ytms no longer freezes when a page of covers only just fits the window and macOS always shows scroll bars
+
 ## [0.0.20] - 2026-12-15
 
 ### Features
