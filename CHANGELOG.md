@@ -2,6 +2,12 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.23] - 2026-12-15
+
+### Bug Fixes
+
+- The playhead no longer sticks on an old song's time and length when the song changes while a seek is landing
+
 ## [0.0.22] - 2026-12-15
 
 ### Features
