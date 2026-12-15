@@ -30,9 +30,10 @@ final class Player {
     private(set) var index: Int?
     private(set) var isPlaying = false
     private(set) var position: Double = 0
-    /// Seeks not yet done: until they are, the deck's clock still tells the old time, which would pull the
-    /// playhead back from where it was let go, then forward again.
-    @ObservationIgnored private var seeking = 0
+    /// Each deck's seeks not yet done: until they are, its clock still tells the old time, which would pull the
+    /// playhead back from where it was let go, then forward again. They go with the deck's player (`install`):
+    /// one let go of mid-seek may never say it's done, and the clock would be ignored from then on.
+    @ObservationIgnored private var seeking = [0, 0]
     private(set) var duration: Double = 0
     /// The song playing is a live stream: it has no length and nothing to seek to.
     private(set) var isLive = false {
@@ -214,10 +215,14 @@ extension Player {
         guard !isLive else { return }
         if fade != nil { finishFade() }
         // Exact: by default AVFoundation lands on the playlist segment's start, up to 10 s early.
-        seeking += 1
-        decks[active].seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
-                           toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            Task { @MainActor in self?.seeking -= 1 }   // superseded or done, either way over
+        let n = active, deck = decks[n]
+        seeking[n] += 1
+        deck.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                  toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak deck] _ in
+            Task { @MainActor in   // superseded or done, either way over
+                guard let self, let deck, self.decks[n] === deck else { return }
+                self.seeking[n] -= 1
+            }
         }
         position = seconds
         publishNowPlaying()
@@ -282,7 +287,7 @@ extension Player {
     // MARK: - Decks
 
     private func tick(deck n: Int, at time: CMTime) {
-        guard n == active, seeking == 0, let item = decks[n].currentItem else { return }
+        guard n == active, seeking[n] == 0, let item = decks[n].currentItem else { return }
         position = time.seconds
         reportIfDue(deck: n)
         if let askedAt, position > 0 {
@@ -403,14 +408,21 @@ extension Player {
     /// Starts the ready deck at once, no fade.
     private func cut(to target: (index: Int, deck: Int)) {
         clear(deck: active)
-        active = target.deck
-        index = target.index
+        show(target.index, on: target.deck)
         ready = nil
-        position = 0
         setGains(deck: target.deck, to: 1)
         if isPlaying { decks[target.deck].play() }
         publishNowPlaying()
         prepareNext()
+    }
+
+    /// The other deck's song is the current one now, its own time and length with it: the last song's would show
+    /// until this one's first tick, for as long as it's loading.
+    private func show(_ i: Int, on deck: Int) {
+        active = deck
+        index = i
+        position = decks[deck].currentTime().seconds
+        duration = queue[i].duration ?? 0
     }
 
     // ponytail: the ramp steps `volume` at 30 Hz from the main actor. Smooth enough to hear as a fade;
@@ -430,8 +442,7 @@ extension Player {
                 self.gains[target.deck] = g.in
                 self.applyGains()
                 if t >= 0.5, self.active == from {   // Now Playing switches at the midpoint
-                    self.active = target.deck
-                    self.index = target.index
+                    self.show(target.index, on: target.deck)
                     self.publishNowPlaying()
                 }
                 if t >= 1 { return self.finishFade() }
@@ -447,8 +458,7 @@ extension Player {
         fading = nil
         self.fade = nil
         clear(deck: fade.fromDeck)
-        active = fade.toDeck
-        index = fade.to
+        if active != fade.toDeck { show(fade.to, on: fade.toDeck) }
         setGains(deck: fade.toDeck, to: 1)
         publishNowPlaying()
         prepareNext()
@@ -500,6 +510,7 @@ extension Player {
             }
         }
         if decks.indices.contains(n) { decks[n] = deck } else { decks.append(deck) }
+        seeking[n] = 0
     }
 
     /// Stops and empties deck `n`: a new player takes its place at once, and the old one is stopped, emptied
