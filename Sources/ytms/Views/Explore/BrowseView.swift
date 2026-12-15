@@ -14,9 +14,8 @@ struct BrowseView: View {
     @State private var columns = 6
 
     var body: some View {
-        ScrollView {
-            // Not lazy: a page of a few shelves, as Search's. A lazy stack round the shelves' lazy grids can
-            // relay itself out without end (Search did, for "argy").
+        SteadyScrollView {
+            // Not lazy: a page of a few shelves, as Search's.
             VStack(alignment: .leading, spacing: 24) {
                 if let heading = title ?? page?.title {
                     Text(heading).font(.system(size: 28, weight: .heavy))

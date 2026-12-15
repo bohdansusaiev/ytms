@@ -45,7 +45,7 @@ struct SearchView: View {
     }
 
     var body: some View {
-        ScrollView {
+        SteadyScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 controls
                 if context.scope == .everywhere {

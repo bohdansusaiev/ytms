@@ -63,7 +63,7 @@ struct LibraryView: View {
 
     var body: some View {
         let visible = displayedItems
-        ScrollView {
+        SteadyScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(title)
                     .font(.system(size: 28, weight: .heavy))

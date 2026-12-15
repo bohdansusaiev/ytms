@@ -14,10 +14,9 @@ struct ArtistView: View {
     @Environment(\.page) private var page
 
     var body: some View {
-        ScrollView {
+        SteadyScrollView {
             if let artist {
-                // Not lazy: a page of a few shelves, as Search's. A lazy stack round the shelves' lazy grids can
-                // relay itself out without end (Search did, for "argy").
+                // Not lazy: a page of a few shelves, as Search's.
                 VStack(alignment: .leading, spacing: 28) {
                     if artist.isChannel {
                         ChannelHero(artist: artist, browseID: browseID)

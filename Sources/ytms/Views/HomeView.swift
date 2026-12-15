@@ -13,7 +13,7 @@ struct HomeView: View {
     @State private var columns = 6
 
     var body: some View {
-        ScrollView {
+        SteadyScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
                 if !chips.isEmpty { chipRow }
                 // Kept on this Mac, so it's there at once; with nothing played yet, it isn't.

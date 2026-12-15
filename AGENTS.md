@@ -66,6 +66,13 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 - **Tests never hit the network.** Parsers run against real responses saved under
   `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
 
+## Pages of covers
+
+A page whose height goes by its width (a grid of covers) scrolls in `SteadyScrollView`, not `ScrollView`. Where macOS
+always shows scroll bars (a mouse is plugged in), a page that only just fits otherwise gains and loses its bar without
+end: each time its width, and so its height, changes. The app hangs at 100% CPU in SwiftUI's layout, with
+`ScrollViewCommitMutation` and `LazySubviewPlacements` in the stack. It isn't laziness: a plain stack did it as often.
+
 ## Swift 6 strict concurrency
 
 Swift 6 language mode. Don't capture a mutable `var` in a `@Sendable`/`Task` closure (snapshot to a

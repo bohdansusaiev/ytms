@@ -10,7 +10,7 @@ struct RelatedPanel: View {
         let videoID = player.current?.videoID
         let related = extras.related(for: videoID)
         let shelves: [Shelf] = if case .success(let page?)? = related { page.shelves } else { [] }
-        ScrollView {
+        SteadyScrollView {
             if !shelves.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {   // not lazy round the shelves' lazy grids, as Search
                     ForEach(shelves) { RelatedShelf(shelf: $0) }
