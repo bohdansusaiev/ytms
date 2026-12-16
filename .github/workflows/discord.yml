@@ -1,0 +1,45 @@
+name: Discord
+
+# Posts a release to the Discord server. release.yml calls it once the release and its changelog are out. Run it by hand
+# to post one again, or with "Only show the message" to read it in the log first. A pull request that changes this only
+# shows the latest release's message.
+on:
+  pull_request:
+    paths: ['.github/scripts/discord-release.sh', '.github/workflows/discord.yml']
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      RELEASE_DISCORD_WEBHOOK:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to post, like v0.0.24
+        type: string
+        required: true
+      dry-run:
+        description: Only show the message
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    name: ${{ github.event_name == 'pull_request' && 'Show the message' || 'Post the release' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Post to Discord
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK: ${{ secrets.RELEASE_DISCORD_WEBHOOK }}
+          TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ (github.event_name == 'pull_request' || inputs.dry-run) && '--dry-run' || '' }}
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          .github/scripts/discord-release.sh "$tag" $DRY_RUN

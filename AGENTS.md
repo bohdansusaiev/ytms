@@ -39,6 +39,9 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   `site.yml` builds the site when `site/**` changes; on main it then POSTs the same hook.
 - **Commits** are conventional (`feat:`, `fix:`, `perf:` reach the notes; `docs/chore/ci/build/
   refactor/style/test` don't; `*(site)` scopes are left out of app release notes).
+- **Discord:** after a release, release.yml calls `discord.yml`, which posts the notes and downloads to the server's
+  webhook (the `RELEASE_DISCORD_WEBHOOK` secret). `.github/scripts/discord-release.sh v0.0.24 --dry-run` prints the
+  message.
 - **Dev harness:** debug builds serve an MCP server on 127.0.0.1:47811 (`Sources/ytms/Dev/`), registered
   as `ytms-dev` in `.mcp.json`: `app_state` (player, decks, account, the `devLog` timeline), `search`, `play`,
   `control`. Use it to see what the running app is doing. It never returns credentials or the account's name.

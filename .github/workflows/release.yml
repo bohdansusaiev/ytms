@@ -100,3 +100,15 @@ jobs:
         run: |
           if [ -z "$CF_DEPLOY_HOOK" ]; then echo "CF_DEPLOY_HOOK secret not set; skipping"; exit 0; fi
           curl -fsS -X POST "$CF_DEPLOY_HOOK" >/dev/null && echo "Cloudflare deploy triggered"
+
+  # A release published with the workflow's own token starts no other workflow, so this one calls it.
+  discord:
+    name: Discord
+    needs: changelog
+    permissions:
+      contents: read
+    uses: ./.github/workflows/discord.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      RELEASE_DISCORD_WEBHOOK: ${{ secrets.RELEASE_DISCORD_WEBHOOK }}
