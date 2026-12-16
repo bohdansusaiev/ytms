@@ -2,6 +2,13 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.25] - 2026-12-16
+
+### Bug Fixes
+
+- Search finds the channel it names (a label's, a show's), as Anjunadeep or Boiler Room
+- See all on a channel's Videos, Playlists and Latest episodes shows every one, not just the first ten
+
 ## [0.0.24] - 2026-12-16
 
 ### Features
