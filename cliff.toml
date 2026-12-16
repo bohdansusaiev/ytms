@@ -43,6 +43,9 @@ commit_parsers = [
   # The landing site (site/) deploys on its own (Cloudflare, from main): its changes aren't part of an
   # app release, so they stay out of the release notes, CHANGELOG.md and the in-app "what's new".
   { message = "^[a-z]+\\(site\\)", skip = true },
+  # Steps on the way to 0.0.24's Dock icon for a playing song; the lines that stay say what shipped.
+  { message = "^feat: the Dock icon shows moving bars while a song plays", skip = true },
+  { message = "^feat: the play badge is the default Dock icon for a playing song", skip = true },
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Bug Fixes" },
   { message = "^perf", group = "<!-- 2 -->Performance" },
