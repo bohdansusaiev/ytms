@@ -17,6 +17,7 @@ import ArtistPages from '../components/ArtistPages.astro';
 import LiveStreams from '../components/LiveStreams.astro';
 import InstallCard from '../components/InstallCard.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
+import PhoneStage from '../components/PhoneStage.astro';
 import ReleaseNotes from '../components/ReleaseNotes.astro';
 import Icon from '../components/Icon.astro';
 import Keys from '../components/Keys.astro';
@@ -108,10 +109,11 @@ const btn = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-
 
   <!-- The window pins under the header while the scroll plays it through (MiniPlayer.astro's script): it lies
        flat, its Home page slides under the glass, then the player moves from the toolbar to the floating bar
-       to the sidebar, each with its caption. -->
+       to the sidebar, each with its caption. On a phone it's a close-up you swipe instead (PhoneStage.astro). -->
   <section id="stage" aria-labelledby="window-label" class="stage scroll-mt-14" data-show="toolbar">
-    <div class="pin mx-auto flex max-w-6xl flex-col items-center justify-center px-2 sm:px-5">
     <h2 id="window-label" class="sr-only">The ytms window</h2>
+    <PhoneStage class="flex sm:hidden" />
+    <div class="pin mx-auto flex max-w-6xl flex-col items-center justify-center px-5 max-sm:hidden">
     <AppWindow id="hero-window" motion class="w-[min(100%,calc((100svh-15.5rem)*1.6))]" />
     <div class="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 px-3 text-sm">
       <div class="flex flex-wrap items-center justify-center gap-3">
@@ -253,11 +255,13 @@ cd ytms
   .wash-fade { background: linear-gradient(180deg, light-dark(rgb(245 246 250 / 0.45), rgb(10 12 21 / 0.12)), light-dark(rgb(245 246 250 / 0.75), rgb(10 12 21 / 0.6)) 50%, var(--bg) 88%); }
   /* Pinned for 180vh of scrolling (the sticky box is the viewport under the 56px header); Reduce Motion
      lets the window scroll by like the rest of the page. */
-  .stage { height: calc(100svh - 56px + 180vh); }
-  .pin { position: sticky; top: 56px; height: calc(100svh - 56px); }
+  @media (width >= 40rem) {
+    .stage { height: calc(100svh - 56px + 180vh); }
+    .pin { position: sticky; top: 56px; height: calc(100svh - 56px); }
+  }
   .captions [data-for] { display: none; }
   .stage[data-show="toolbar"] [data-for="toolbar"], .stage[data-show="bar"] [data-for="bar"], .stage[data-show="sidebar"] [data-for="sidebar"] { display: inline; }
-  @media (prefers-reduced-motion: reduce) {
+  @media (width >= 40rem) and (prefers-reduced-motion: reduce) {
     .stage { height: auto; padding-block: 1rem 6rem; }
     .pin { position: static; height: auto; }
   }

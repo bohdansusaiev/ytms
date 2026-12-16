@@ -50,6 +50,7 @@ import { nowPlaying as now } from '../data/site';
   const footer = document.querySelector('footer')!;
   const styles = [...document.querySelectorAll<HTMLElement>('[data-set^="style="][data-target="hero-window"]')];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const phone = matchMedia('(width < 40rem)');
   // The bars that show the time played get --played themselves: set on <html> it restyles the whole page each frame.
   const bars = [...document.querySelectorAll<HTMLElement>('[data-played]')];
   const pos = [...document.querySelectorAll('[data-pos]')], rem = [...document.querySelectorAll('[data-rem]')];
@@ -71,6 +72,8 @@ import { nowPlaying as now } from '../data/site';
     bars.forEach((e) => e.style.setProperty('--played', played));
     pos.forEach((e) => (e.textContent = fmt(t)));
     rem.forEach((e) => (e.textContent = `-${fmt(length - t)}`));
+    // A phone has neither the pinned window (PhoneStage.astro takes its place) nor this mini player.
+    if (phone.matches) return;
 
     // The stage pins the window for its own height less the viewport's: `enter` runs as it comes up to the
     // header, `p` while it's pinned. Home scrolls in the first 40% of the pin; the player changes at 40% and 70%.

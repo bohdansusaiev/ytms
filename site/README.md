@@ -26,6 +26,13 @@ pnpm deploy       # build + wrangler deploy (needs `pnpm exec wrangler login` on
 - Pictures go in `src/assets/` and show through `<Image>` from `astro:assets` (`pic('name')` in `site.ts` finds one in
   `src/assets/art/`), or `getImage()` for a CSS background (`albums.*.art`), so the build serves them as WebP. Only
   files that need a fixed URL stay in `public/` (favicons, `og.png`, `icon.png`).
+- Under 640 px the home page's window is `PhoneStage.astro`: a close-up you swipe from player to player, made of pictures
+  of `AppWindow.astro` (`src/assets/phone/`, one for each appearance with Liquid Glass on and off), since the live window
+  is too heavy to move on a phone. **Retake them whenever `AppWindow.astro` or what it shows changes:** on a Mac with
+  Chrome, run `pnpm build && pnpm preview`, then in another shell `node scripts/phone-pictures.mjs` (give it the address
+  if it isn't `http://localhost:4321/`), and build again. It writes the pictures and `layout.json`, where the players sit
+  in them. Where each view looks is in `src/data/phone.ts`; a change there needs new pictures too, as they leave out what
+  no view shows. Use `pnpm preview`, not `python3 -m http.server`, which drops some of the covers.
 - Light and dark follow the system through `light-dark()`, so a subtree can be pinned with `color-scheme`
   (Now Playing and the social card are always dark). Don't use Tailwind's `dark:` variant.
 - SEO: canonical/OG/Twitter tags and JSON-LD (`SoftwareApplication`, `FAQPage`) are in
