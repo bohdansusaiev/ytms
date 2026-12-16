@@ -67,10 +67,15 @@ public actor YTMClient {
         Pages.homeContinuation(try await call("browse", ["continuation": .string(continuation)]))
     }
 
+    /// What YouTube Music finds, and among everything or artists, the channel `query` names (`channel(named:)`).
     public func search(_ query: String, filter: SearchFilter? = nil) async throws -> SearchResults {
         var body: [String: JSON] = ["query": .string(query)]
         if let filter { body["params"] = .string(filter.params) }
-        return Pages.search(try await call("search", body), filtered: filter != nil)
+        async let channel = filter == nil || filter == .artists ? channel(named: query) : nil
+        let results = Pages.search(try await call("search", body), filtered: filter != nil)
+        let found = try? await channel   // without it, the rest still shows
+        try Task.checkCancellation()
+        return found.map { results.adding($0, searched: query, filtered: filter != nil) } ?? results
     }
 
     /// Searches that complete `input`, and the artists, albums and songs it most likely means.

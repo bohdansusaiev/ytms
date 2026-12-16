@@ -12,6 +12,16 @@ let liveSong = "BSTsnWoslP4"
 
 @Suite(.serialized, .enabled(if: isLive, "set YTMS_LIVE=1 to run against YouTube Music"))
 struct Live {
+    /// A channel, which YouTube Music's own search doesn't list; and an artist, whose page isn't a channel's.
+    @Test func searchFindsAChannel() async throws {
+        let label = try await live.search("anjunadeep")
+        guard case .artist(let channel)? = label.topResult else { Issue.record("not the channel"); return }
+        #expect(channel.browseID == "UCbDgBFAketcO26wz-pR6OKA")
+        #expect(channel.subtitle.hasPrefix("Channel • "))
+        #expect(!channel.thumbnails.isEmpty)
+        #expect(try await live.channel(named: "marsh") == nil)
+    }
+
     @Test func homeAndSearch() async throws {
         let home = try await live.home()
         #expect(!home.chips.isEmpty)
