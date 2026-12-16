@@ -2,6 +2,16 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.24] - 2026-12-16
+
+### Features
+
+- A redder app icon: orange into red and crimson, in place of pink and purple
+- A larger Settings window, so General and Appearance fit without scrolling
+- Quit ytms (⌘Q) in the menu bar panel
+- Pick the Dock icon for a playing song: moving bars, the Y with bars or a play badge
+- The Dock icon is a step brighter while a song plays
+
 ## [0.0.23] - 2026-12-15
 
 ### Bug Fixes
