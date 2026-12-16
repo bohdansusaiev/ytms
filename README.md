@@ -107,7 +107,8 @@ See [`AGENTS.md`](AGENTS.md) for the layout and [`PLAN.md`](PLAN.md) for the des
 
 ## Development & releases
 
-- **CI** (`.github/workflows/ci.yml`) builds, tests and lints every push and pull request.
+- **CI** (`.github/workflows/ci.yml`) builds, tests and lints every change to the app;
+  `site.yml` builds the website.
 - **Changelog** is generated from [Conventional Commits](https://www.conventionalcommits.org) with
   [git-cliff](https://git-cliff.org) and kept in [`CHANGELOG.md`](CHANGELOG.md); the website shows it at
   [ytms.kasvith.me/changelog](https://ytms.kasvith.me/changelog/).

@@ -1,11 +1,21 @@
 name: CI
 
+# The app's checks, for changes to what the app is built from: a new folder it needs goes in this list. The site has
+# its own (site.yml), and docs need none.
 on:
   push:
     branches: [main]
-    paths-ignore: ['site/**']
+    paths: &app
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Package.swift'
+      - 'Packaging/**'
+      - 'Assets/AppIcon/**'
+      - 'scripts/**'
+      - '.swiftlint.yml'
+      - '.github/workflows/ci.yml'
   pull_request:
-    paths-ignore: ['site/**']
+    paths: *app
 
 concurrency:
   group: ci-${{ github.ref }}

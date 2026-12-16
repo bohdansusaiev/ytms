@@ -1,18 +1,43 @@
 name: Site
 
-# A push to main that changes the site redeploys it, through the same Cloudflare deploy hook release.yml
-# calls after a release. Unreleased features stay hidden: site.ts's `since` gate reads CHANGELOG.md.
+# A pull request that changes the site builds it. A push to main that does builds it, then redeploys it through the
+# same Cloudflare deploy hook release.yml calls after a release. Unreleased features stay hidden: site.ts's `since`
+# gate reads CHANGELOG.md.
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths: &site ['site/**', '.github/workflows/site.yml']
+  pull_request:
+    paths: *site
 
 concurrency:
-  group: site
+  group: site-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: site/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
   deploy:
+    name: Deploy
+    needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Redeploy the site

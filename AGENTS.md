@@ -31,11 +31,12 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 - **Site** (ytms.kasvith.me) is a self-contained Astro + pnpm project in `site/` (see
   `site/README.md`); never add JS tooling to the repo root. `site/public/install.sh` is the
   `curl | sh` installer/updater; it verifies `ytms.zip.sha256`.
-- **CI/Release:** `ci.yml` (build + test + lint, skips `site/**`); `release.yml` on a `v*` tag builds
-  `ytms.app` for Apple silicon and for Intel (one `swift build` makes both, in parallel), git-cliff notes, a
+- **CI/Release:** `ci.yml` (build + test + lint) runs only when the app's files change (its `paths`; add any new
+  folder the app is built from), so a docs or site commit has no CI run of its own. `release.yml` on a `v*` tag
+  builds `ytms.app` for Apple silicon and for Intel (one `swift build` makes both, in parallel), git-cliff notes, a
   GitHub Release (a DMG for each, plus the stable `ytms.zip` and `ytms-intel.zip` with their `.sha256`), commits
   `CHANGELOG.md` (`[skip ci]`) and POSTs the `CF_DEPLOY_HOOK` secret so the site rebuilds.
-  `site.yml` POSTs the same hook on any main push that touches `site/**`.
+  `site.yml` builds the site when `site/**` changes; on main it then POSTs the same hook.
 - **Commits** are conventional (`feat:`, `fix:`, `perf:` reach the notes; `docs/chore/ci/build/
   refactor/style/test` don't; `*(site)` scopes are left out of app release notes).
 - **Dev harness:** debug builds serve an MCP server on 127.0.0.1:47811 (`Sources/ytms/Dev/`), registered
