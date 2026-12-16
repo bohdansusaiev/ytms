@@ -6,6 +6,7 @@ struct DockBars: View {
     /// Each bar's height.
     let heights: [Double]
     let ground: NSImage
+    let size: Double
 
     /// The bars at a moment of their loop, 0 to 1, which ends where it starts. Each has its own rhythm, so they don't
     /// move as one.
@@ -17,8 +18,21 @@ struct DockBars: View {
         }
     }
 
+    /// Thirty frames a second: at ten the bars visibly jumped.
+    static let loopTime = 2.0
+    static let frameCount = 60
+
+    static func loop(on ground: NSImage, size: Double) -> [ImageRenderer<DockBars>] {
+        (0..<frameCount).map { frame in
+            let heights = heights(at: Double(frame) / Double(frameCount))
+            let renderer = ImageRenderer(content: DockBars(heights: heights, ground: ground, size: size))
+            renderer.scale = 2
+            return renderer
+        }
+    }
+
     var body: some View {
-        let scale = 128.0 / 1024
+        let scale = size / 1024
         HStack(spacing: 74 * scale) {
             ForEach(heights.indices, id: \.self) { bar in
                 Capsule()
@@ -29,7 +43,7 @@ struct DockBars: View {
         .compositingGroup()
         .shadow(color: Color(red: 0.24, green: 0.016, blue: 0.07).opacity(0.32), radius: 18 * scale, y: 14 * scale)
         .offset(y: 6 * scale)
-        .frame(width: 128, height: 128)
+        .frame(width: size, height: size)
         .background { Image(nsImage: ground).resizable() }
     }
 }

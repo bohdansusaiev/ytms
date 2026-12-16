@@ -4,15 +4,15 @@ import Testing
 
 /// The Dock icon while a song plays: which one, and its moving bars.
 struct DockIconTests {
-    @Test func movingBarsUntilAnotherIsPicked() throws {
+    @Test func playBadgeUntilAnotherIsPicked() throws {
         let defaults = try #require(UserDefaults(suiteName: "ytms-tests-\(UUID())"))
-        #expect(PlayingIcon.chosen(in: defaults) == .movingBars)
+        #expect(PlayingIcon.chosen(in: defaults) == .playBadge)
         for icon in PlayingIcon.allCases {
             defaults.set(icon.rawValue, forKey: PlayingIcon.key)
             #expect(PlayingIcon.chosen(in: defaults) == icon)
         }
         defaults.set("gone", forKey: PlayingIcon.key)
-        #expect(PlayingIcon.chosen(in: defaults) == .movingBars)
+        #expect(PlayingIcon.chosen(in: defaults) == .playBadge)
     }
 
     @Test func barsStayInsideTheMarksHeight() {

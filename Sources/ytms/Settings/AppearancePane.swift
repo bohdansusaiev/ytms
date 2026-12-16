@@ -7,7 +7,7 @@ struct AppearancePane: View {
     @AppStorage("liquidGlass") private var liquidGlass = true
     @AppStorage("livingArtwork") private var livingArtwork = true
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
-    @AppStorage(PlayingIcon.key) private var playingIcon = PlayingIcon.movingBars
+    @AppStorage(PlayingIcon.key) private var playingIcon = PlayingIcon.playBadge
 
     var body: some View {
         Form {
@@ -77,7 +77,7 @@ struct AppearancePane: View {
                     }
                 } label: {
                     Text("Dock icon while a song plays")
-                    Text("With Reduce Motion or Low Power Mode on, the bars stand still beside the Y.")
+                    Text("With Reduce Motion or Low Power Mode on, moving bars stand still.")
                 }
             }
         }
