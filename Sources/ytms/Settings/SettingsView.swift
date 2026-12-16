@@ -20,7 +20,8 @@ struct SettingsView: View {
             Tab("Accounts", systemImage: "person.crop.circle", value: .account) { AccountPane() }
             Tab("Advanced", systemImage: "gearshape.2", value: .advanced) { AdvancedPane() }
         }
-        .frame(width: 600)
+        // Tall enough for General and Appearance not to scroll (the title bar and tabs add 88).
+        .frame(width: 680, height: 640)
         // The window's first focus, and again on each pane: with keyboard navigation on, the first
         // control (Appearance's Toolbar tile) took it, and its ring read as a second selection.
         // Tab still moves through the controls, ring and all.
