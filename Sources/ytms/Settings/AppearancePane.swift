@@ -7,7 +7,7 @@ struct AppearancePane: View {
     @AppStorage("liquidGlass") private var liquidGlass = true
     @AppStorage("livingArtwork") private var livingArtwork = true
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
-    @AppStorage(DockIcon.key) private var animatedDockIcon = true
+    @AppStorage(PlayingIcon.key) private var playingIcon = PlayingIcon.movingBars
 
     var body: some View {
         Form {
@@ -63,10 +63,21 @@ struct AppearancePane: View {
                     Text("Show sidebar on hover")
                     Text("When the sidebar is hidden, move the pointer to the left edge of the window to peek at it.")
                 }
-                Toggle(isOn: $animatedDockIcon) {
-                    Text("Animated Dock icon")
-                    Text("While a song plays, bars move in place of the Y. "
-                         + "Off: the Y stays, with still bars beside it.")
+                LabeledContent {
+                    HStack(spacing: 14) {
+                        ForEach(PlayingIcon.allCases) { option in
+                            PlayingIconTile(icon: option, isSelected: playingIcon == option) { playingIcon = option }
+                        }
+                    }
+                    .accessibilityRepresentation {
+                        Picker("Dock icon while a song plays", selection: $playingIcon) {
+                            ForEach(PlayingIcon.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.radioGroup)
+                    }
+                } label: {
+                    Text("Dock icon while a song plays")
+                    Text("With Reduce Motion or Low Power Mode on, the bars stand still beside the Y.")
                 }
             }
         }

@@ -64,9 +64,10 @@ if [ -f "$ICON" ]; then
     done
     iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"
-    # The Dock icon while a song plays (DockIcon.swift): what the bars move on, and the still one.
-    sips -z 256 256 "Assets/AppIcon/ytms-icon-ground-1024.png" --out "$APP/Contents/Resources/DockIconGround.png" >/dev/null
-    sips -z 256 256 "Assets/AppIcon/ytms-icon-playing-1024.png" --out "$APP/Contents/Resources/DockIconStill.png" >/dev/null
+    # The Dock icon while a song plays (PlayingIcon.swift's choices), and the ground its bars move on.
+    for icon in ground movingBars stillBars playBadge; do
+        sips -z 256 256 "Assets/AppIcon/ytms-icon-$icon-1024.png" --out "$APP/Contents/Resources/DockIcon-$icon.png" >/dev/null
+    done
 fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
