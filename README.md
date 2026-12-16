@@ -9,6 +9,7 @@
 [![License: MIT](https://img.shields.io/github/license/kasvith/ytms)](LICENSE)
 
 <a href="https://buymeacoffee.com/kasvith"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="40" alt="Buy me a coffee"></a>
+<a href="https://discord.gg/rNvCnh2FQq"><img src="Assets/discord-button.png" height="40" alt="Join the ytms Discord"></a>
 
 <a href="https://ytms.kasvith.me"><img src="site/public/og.png" alt="A real Mac app for YouTube Music: the ytms window with a glass sidebar and a Home page of albums, its mini player, and Crossfade, Gapless, Synced lyrics and Offline"></a>
 
@@ -86,6 +87,11 @@ xattr -c /Applications/ytms.app
 | **⌥⌘M** | Mini player |
 | **⌃⌘F** | Full screen |
 | **⌘0** | Bring back the main window |
+
+## Community
+
+Need help, have an idea, or want to share what you're playing? **[Join the ytms Discord](https://discord.gg/rNvCnh2FQq).**
+For a bug, [open an issue](https://github.com/kasvith/ytms/issues/new/choose) with your macOS and ytms versions.
 
 ## Build from source
 
