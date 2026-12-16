@@ -137,31 +137,7 @@ the player response's `loudnessDb`, set as the volume. Speed uses `rate` with `.
 Design canvas: https://claude.ai/artifact/8UnK4gdMD6WytwBmmqdTpG. It has 5 screens, and the
 crossfade screen is interactive.
 
-**Principles**
-- It should look like it came with the Mac. Use SwiftUI's own components: sidebar `List`, `Table`,
-  `Form(.grouped)`, toolbar, `Settings` scene, `.inspector`, `MenuBarExtra`. Use SF Symbols,
-  the system font and semantic colors.
-- **Liquid Glass from the system, never imitated.** The sidebar and toolbar get it for free. Our own floating
-  controls use `.glassEffect(.regular.interactive())`: the player capsule or bar, the Now Playing tabs, and
-  the mini player. Controls that sit together share a `GlassEffectContainer`, so they merge and split as
-  they move. Content runs under the sidebar with `.backgroundExtensionEffect()`, so album colors show through the glass.
-- **Motion:** springs everywhere. The artwork flies from the player into Now Playing (`matchedGeometryEffect`),
-  and the player glass morphs into the Now Playing controls (`glassEffectID`). The inspector slides in.
-  The artwork shrinks a little when paused. The playing row's bars bounce.
-- **Only one custom-drawn surface: Now Playing** (living artwork + lyrics). Everything else stays
-  plain, so that one stands out.
-- **Defaults come from the system**: light/dark follows the Mac (Automatic), the accent follows the Mac
-  (with Multicolor, ytms red), and Reduce Transparency turns Liquid Glass off. Each can be overridden in
-  Settings › Appearance.
-- **Liquid Glass can be turned off** (Settings › Appearance › Liquid Glass). Off swaps every `.glassEffect`
-  for a solid window-background fill. Reduce Transparency forces it off.
-- **Settings is a real `Settings` scene**: its own non-modal window with traffic lights (zoom disabled), the
-  pane name as its title, and icon tabs in the toolbar (General, Appearance, Playback, Sound, Lyrics,
-  Downloads, Account). Each pane is a `Form(.grouped)` built only from stock controls: `Toggle` (switch, in
-  the accent color), `Picker` (pop-up menu or segmented), `Slider`, the accent-color dots, and push buttons.
-  It has no custom styling.
-- Respect Reduce Motion, Reduce Transparency and Increase Contrast. Pause the shader and the visualizer
-  while the window is hidden, to save battery.
+How it should look and behave, and the checks for a change, are in [`DESIGN.md`](DESIGN.md).
 
 **Window**
 - Sidebar: Search · Home · Explore · *Library* (Liked, Songs, Albums, Artists, Podcasts, History,

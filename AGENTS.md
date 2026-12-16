@@ -9,8 +9,8 @@ points here.
 where SwiftUI can't), **no third-party dependencies**. Deployment target is **macOS 15**; releases ship
 an app for Apple silicon and one for Intel (`package.sh --intel`); it's designed for macOS 26. A macOS 26 API
 goes behind `if #available(macOS 26, *)` with a macOS 15 fallback (Style.swift's `glassCircle()`), or gets one
-path for both (`observeChanges` for `Observations`, `SignInWebView` for `WebView`). `PLAN.md` is the design
-doc and roadmap; the clickable design is the canvas linked there.
+path for both (`observeChanges` for `Observations`, `SignInWebView` for `WebView`). `PLAN.md` is the plan
+and roadmap, `DESIGN.md` how the app looks and behaves; the clickable design is the canvas linked in both.
 
 `../ytm-rs` (GPL-3.0) is a **protocol reference only**: reuse facts (endpoints, headers, client
 ids, itags), never translate its code.
@@ -74,6 +74,12 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   `file_length`: splitting it would undo the queue's `private(set)`).
 - **Tests never hit the network.** Parsers run against real responses saved under
   `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
+
+## Design
+
+Read `DESIGN.md` before changing anything people see, and go through its checklist in the running app before calling the
+change done. Review a PR against it too: build it, and compare each page it changes before and after, at the same window
+size. New UI is drawn on the canvas and approved before it's built.
 
 ## Pages of covers
 
