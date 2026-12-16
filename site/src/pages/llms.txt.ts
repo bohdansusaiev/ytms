@@ -37,6 +37,7 @@ export const GET: APIRoute = () => {
     `- [Download](${site.download}): latest release on GitHub`,
     `- [Changelog](${site.url}${site.changelog}): every release`,
     `- [Source code](${site.repo}): Swift 6, SwiftUI, SwiftPM`,
+    `- [Discord](${site.discord}): the community server, for help and ideas`,
   ].join('\n');
 
   return new Response(`${body}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

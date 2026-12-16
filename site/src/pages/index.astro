@@ -67,7 +67,7 @@ const jsonLd = {
       keywords: site.keywords.join(', '),
       author: { '@id': id('author') },
       publisher: { '@id': id('author') },
-      sameAs: [site.repo],
+      sameAs: [site.repo, site.discord],
     },
     {
       '@type': 'FAQPage',
@@ -224,6 +224,17 @@ cd ytms
     </div>
   </section>
 
+  <section id="community" aria-labelledby="community-title" class="mx-auto max-w-6xl scroll-mt-20 px-5 pb-16 sm:pb-24">
+    <div class="community relative overflow-clip rounded-[28px] px-6 py-10 text-white sm:px-12 sm:py-14">
+      <Icon name="discord" class="absolute right-8 -bottom-16 size-96 -rotate-12 opacity-20 max-sm:hidden" />
+      <div class="relative max-w-xl">
+        <h2 id="community-title" class={h2}>Come and say hi</h2>
+        <p class="mt-4 text-lg leading-relaxed text-white/90 text-pretty">ytms has a Discord server. Ask for help, share what you’re playing and tell us what ytms should do next.</p>
+        <a href={site.discord} class:list={[btn, 'mt-7 bg-white text-[#3b45b8] hover:opacity-90 max-sm:w-full']}><Icon name="discord" class="size-5" />Join the Discord</a>
+      </div>
+    </div>
+  </section>
+
   <section class="px-5 pb-20 pt-4 text-center sm:pb-28">
     <img src="/favicon.svg" alt="" width="96" height="96" loading="lazy" class="mx-auto size-24" />
     <h2 class:list={[h2, 'mx-auto mt-6 max-w-2xl']}>YouTube Music, at home on your Mac</h2>
@@ -237,6 +248,8 @@ cd ytms
 </Site>
 
 <style>
+  /* Discord's blurple, darker to the right so the white text keeps its contrast. */
+  .community { background: linear-gradient(115deg, #5865f2, #4450c9 60%, #343ea6); }
   .wash-fade { background: linear-gradient(180deg, light-dark(rgb(245 246 250 / 0.45), rgb(10 12 21 / 0.12)), light-dark(rgb(245 246 250 / 0.75), rgb(10 12 21 / 0.6)) 50%, var(--bg) 88%); }
   /* Pinned for 180vh of scrolling (the sticky box is the viewport under the 56px header); Reduce Motion
      lets the window scroll by like the rest of the page. */

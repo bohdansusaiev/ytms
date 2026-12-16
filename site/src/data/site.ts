@@ -87,6 +87,7 @@ export const site = {
   releases: 'https://github.com/kasvith/ytms/releases',
   download: 'https://github.com/kasvith/ytms/releases/latest',
   plan: 'https://github.com/kasvith/ytms/blob/main/PLAN.md',
+  discord: 'https://discord.gg/rNvCnh2FQq',
   changelog: '/changelog/',
   // curl doesn't add the quarantine flag a browser download gets, so this skips the Gatekeeper block.
   install: 'curl -fsSL https://ytms.kasvith.me/install.sh | sh',

@@ -32,6 +32,7 @@ const link = 'rounded-md hover:text-fg';
         <a href={site.changelog} class={link}>Changelog</a>
       </nav>
       <div class="ml-auto flex items-center gap-4">
+        <a href={site.discord} class:list={[link, 'flex items-center gap-1.5 text-sm text-muted']} aria-label="ytms on Discord"><Icon name="discord" class="size-5" /><span class="max-sm:hidden">Discord</span></a>
         <a href={site.repo} class:list={[link, 'flex items-center gap-1.5 text-sm text-muted']} aria-label="ytms on GitHub"><Icon name="github" class="size-5" /><span class="max-sm:hidden">GitHub</span></a>
         <a href="/#install" class="inline-flex min-h-8 items-center rounded-full bg-cta px-4 text-sm font-semibold text-on-cta transition hover:opacity-85">Install</a>
       </div>
@@ -67,6 +68,7 @@ const link = 'rounded-md hover:text-fg';
             <li><a href={site.changelog} class={link}>Changelog</a></li>
             <li><a href={site.releases} class={link}>Releases</a></li>
             <li><a href={site.repo} class={link}>GitHub</a></li>
+            <li><a href={site.discord} class={link}>Discord</a></li>
             <li><a href="/llms.txt" class={link}>llms.txt</a></li>
           </ul>
         </nav>
