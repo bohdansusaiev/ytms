@@ -262,6 +262,30 @@ final class Changes: @unchecked Sendable {
         #expect(Pages.parseSpokenDuration("Nov 26") == nil)
     }
 
+    /// See all on a channel's Videos and Latest episodes: the page of every one, a grid with no more after it. The
+    /// episodes are credited to the channel, as on its own page.
+    @Test func everyVideoOfAChannel() throws {
+        let id = "UCbDgBFAketcO26wz-pR6OKA"
+        let channel = try #require(Pages.artist(try fixture("channel")))
+        for title in ["Latest episodes", "Videos", "Playlists"] {
+            let seeAll = try #require(channel.shelves.first { $0.title == title }?.seeAll)
+            #expect(seeAll.browseID == id && seeAll.params != nil)
+        }
+
+        let videos = Pages.discography(try fixture("channel_videos"), of: id)
+        #expect(videos.continuation == nil)
+        let tracks = videos.items.compactMap { if case .track(let t) = $0 { t } else { nil } }
+        #expect(tracks.map(\.videoID) == ["duRqGJL2yH4", "iLDudQtR9Eg"])
+        #expect(tracks.map(\.isVideo) == [true, true])
+        #expect(tracks.map { $0.artists.map(\.name) } == [["PROFF"], ["Anjunadeep"]])
+
+        let episodes = Pages.discography(try fixture("channel_episodes"), of: id)
+        guard case .track(let episode)? = episodes.items.first else { Issue.record("no episode"); return }
+        #expect(episode.title == "The Anjunadeep Edition 621 with Anyasa")
+        #expect(episode.note == "13K views • Nov 26")
+        #expect(episode.artists == [BrowseLink(name: "Anjunadeep", browseID: id)])
+    }
+
     /// A podcast's page (`MPSP…`, the channel's Podcasts card): its episodes as its rows, credited to the channel its
     /// head names, as an album's songs to the album's artist.
     @Test func podcast() throws {

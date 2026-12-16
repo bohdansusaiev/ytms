@@ -141,7 +141,9 @@ public actor YTMClient {
     }
 
     /// Every album, or every single and EP, of an artist: the page their shelf's `seeAll` (`MPAD…`) opens, a
-    /// hundred at a time, then more of it with the `continuation` it gives.
+    /// hundred at a time, then more of it with the `continuation` it gives. Or a channel's videos, playlists or
+    /// episodes (`UC…` with params): as many as YouTube Music lists, 180, at once. Those params go with the visitor ID
+    /// the channel's page was read with; with another, there's nothing on the page.
     public func discography(_ seeAll: SeeAll, continuation: String? = nil) async throws
         -> (items: [ShelfItem], continuation: String?) {
         var body: [String: JSON] = [:]
@@ -151,9 +153,9 @@ public actor YTMClient {
             body["browseId"] = .string(seeAll.browseID)
             if let params = seeAll.params { body["params"] = .string(params) }
         }
-        let page = Pages.discography(try await call("browse", body))
+        let page = Pages.discography(try await call("browse", body), of: seeAll.browseID)
         guard continuation != nil || !page.items.isEmpty else {
-            throw YTMError.badResponse("no albums at \(seeAll.browseID)")
+            throw YTMError.badResponse("nothing at \(seeAll.browseID)")
         }
         return page
     }

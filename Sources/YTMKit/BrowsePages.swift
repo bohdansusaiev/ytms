@@ -87,13 +87,9 @@ extension Pages {
         let subscribe = h["subscriptionButton"]["subscribeButtonRenderer"]
         let about = contents.array.lazy.map { $0["musicDescriptionShelfRenderer"] }.first { !$0.isNull }
         // Episodes don't say whose they are: this page's.
-        let own = [BrowseLink(name: name, browseID: subscribe["channelId"].string)]
+        let own = BrowseLink(name: name, browseID: subscribe["channelId"].string)
         let shelves = shelves(contents).map { shelf in
-            Shelf(title: shelf.title, items: shelf.items.map { item in
-                guard case .track(var track) = item, track.artists.isEmpty else { return item }
-                track.artists = own
-                return .track(track)
-            }, seeAll: shelf.seeAll)
+            Shelf(title: shelf.title, items: shelf.items.map { credited($0, to: own) }, seeAll: shelf.seeAll)
         }
         let radio = h["startRadioButton"]["buttonRenderer"]["navigationEndpoint"]["watchEndpoint"]["playlistId"]
         return ArtistPage(name: name, banner: thumbnails(h["thumbnail"]),
@@ -105,6 +101,13 @@ extension Pages {
                           isSubscribed: subscribe["subscribed"].bool ?? false,
                           bio: text(h["description"]) ?? about.flatMap { text($0["description"]) },
                           views: about.flatMap { text($0["subheader"]) }, isChannel: immersive.isNull)
+    }
+
+    /// A track that doesn't say whose it is (a podcast's episode) as `owner`'s.
+    static func credited(_ item: ShelfItem, to owner: BrowseLink) -> ShelfItem {
+        guard case .track(var track) = item, track.artists.isEmpty else { return item }
+        track.artists = [owner]
+        return .track(track)
     }
 
     /// A radio's songs: `next`'s queue panel (an item may come wrapped with its other version),

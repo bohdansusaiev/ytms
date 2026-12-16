@@ -141,8 +141,9 @@ public struct Shelf: Sendable, Hashable, Identifiable, Codable {
     public let title: String?
     public let items: [ShelfItem]
     /// Where its See all leads, when YouTube Music gives it one: an artist's Videos, every one of them
-    /// as a playlist (`VL…`); every one of their albums or singles (`MPAD…`, `discography(_:continuation:)`);
-    /// or a page to `browse(_:params:)`.
+    /// as a playlist (`VL…`); every one of their albums or singles (`MPAD…`, `discography(_:continuation:)`),
+    /// and of a channel's videos, playlists or episodes (`UC…` with params, the same); or a page to
+    /// `browse(_:params:)`.
     public let seeAll: SeeAll?
 
     private enum CodingKeys: CodingKey { case title, items, seeAll }   // read back, it's another shelf: a new id

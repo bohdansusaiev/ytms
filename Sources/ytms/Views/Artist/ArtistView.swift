@@ -37,7 +37,8 @@ struct ArtistView: View {
                     }
                     ForEach(artist.sections) { shelf in
                         if shelf.id == artist.videos?.id {
-                            ArtistVideos(shelf: shelf, source: artist.name, besideSongs: artist.topSongs != nil)
+                            ArtistVideos(shelf: shelf, source: artist.name, besideSongs: artist.topSongs != nil,
+                                         columns: columns)
                         } else {
                             let videos = shelf.items.allSatisfy { $0.track?.isVideo == true }
                             ShelfView(shelf: shelf, columns: columns, startsRadio: videos && shelf.playsAlone,

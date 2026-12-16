@@ -43,6 +43,14 @@ struct Live {
         #expect(suggested.hits.contains { if case .artist(let a) = $0 { a.name == "Queen" } else { false } })
     }
 
+    /// See all's page goes with the visitor ID the channel's was read with: as another visitor, it's empty.
+    @Test func everyVideoOfAChannel() async throws {
+        let channel = try await live.artist("UCbDgBFAketcO26wz-pR6OKA")
+        let videos = try #require(channel.shelves.first { $0.title == "Videos" })
+        let all = try await live.discography(try #require(videos.seeAll))
+        #expect(all.items.count > videos.items.count)
+    }
+
     @Test func streamPlays() async throws {
         let stream = try await live.stream(videoID: liveSong)
         print("live stream: isHLS=\(stream.isHLS) mime=\(stream.mimeType) bitrate=\(stream.bitrate ?? 0) "

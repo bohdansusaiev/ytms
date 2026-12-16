@@ -174,11 +174,15 @@ struct CardView: View {
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .overlay { art }
                 .clipShape(item.isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
-            // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
-            Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
-            if !hidesSubtitle {
-                Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+            VStack(alignment: alignment, spacing: 5) {
+                // A wide card's title has two lines: episodes differ only at its end ("… 621 with Anyasa").
+                Text(item.title).fontWeight(.semibold).lineLimit(aspectRatio > 1 ? 2 : 1)
+                if !hidesSubtitle {
+                    Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+                }
             }
+            // As tall with one line as with two: a lazy grid of every video keeps guessing at rows that differ.
+            .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
         }
         .frame(width: size)
         .modifier(CardHover())
@@ -288,9 +292,31 @@ extension Shelf {
         return id
     }
 
-    /// The page of every album or single (`MPAD…`) an artist's shelf has the first ten of: See all unfolds it in
-    /// place. Other pages (Home's, Explore's, an artist's Live performances) aren't loaded: theirs unfolds what's here.
-    var discography: SeeAll? { seeAll.flatMap { $0.browseID.hasPrefix("MPAD") ? $0 : nil } }
+    /// The page of everything an artist's or a channel's shelf has the first ten of: every album or single (`MPAD…`),
+    /// or a channel's videos, playlists or episodes (its own `UC…`, with params). See all unfolds it in place. Other
+    /// pages (Home's, Explore's) aren't loaded: theirs unfolds what's here.
+    var discography: SeeAll? {
+        seeAll.flatMap { page in
+            page.browseID.hasPrefix("MPAD") || page.browseID.hasPrefix("UC") && page.params != nil ? page : nil
+        }
+    }
+
+    /// Adds the rest of the `discography` to `items`, showing each page as it comes. What's in `items` already isn't
+    /// added twice.
+    @MainActor func loadRest(onto items: [ShelfItem], show: ([ShelfItem]) -> Void) async throws {
+        guard let discography else { return }
+        var items = items, token: String?
+        // ponytail: up to 50 pages of a hundred, one after another, as LibraryView; load on scroll if an artist
+        // has more (Bach's singles are 34).
+        for _ in 0..<50 {
+            let page = try await ytm.discography(discography, continuation: token)
+            try Task.checkCancellation()
+            items = (items + page.items).uniqued(by: \.id)
+            show(items)
+            token = page.continuation
+            if token == nil { break }
+        }
+    }
 
     // ponytail: told by See all, not by each link's playlistId; read the links if a shelf ever disagrees.
     /// Videos that YouTube Music plays one at a time, with their radio after (Autoplay), as their links carry no
@@ -328,13 +354,16 @@ struct ShelfView: View {
 
     private var items: [ShelfItem] { loaded ?? shelf.items }
     private var hasMore: Bool { shelf.discography != nil && !isComplete }
-    private var perRow: Int { wide ? max(2, columns * 2 / 3) : columns }
+    private var perRow: Int { wide ? Self.wideColumns(of: columns) : columns }
 
     /// Cards across a page `width` wide: one per 160 pt, but no more than the 10 a shelf mostly holds,
     /// so on a wide screen they grow instead of leaving the row's end empty.
     nonisolated static func columns(across width: CGFloat) -> Int {
         min(10, max(3, Int((width + 18) / 160)))
     }
+
+    /// 16:9 cards across, where there'd be `columns` square ones.
+    static func wideColumns(of columns: Int) -> Int { max(2, columns * 2 / 3) }
 
     var body: some View {
         let tracks = shelf.items.compactMap(\.track)
@@ -388,18 +417,9 @@ struct ShelfView: View {
     /// Opened out, the rest of the `discography`, each page shown as it comes. Show less, or leaving the page, stops
     /// it; See all then starts it over, as what's here already isn't added twice.
     private func loadRest() async {
-        guard unfolding == .open, hasMore, let discography = shelf.discography else { return }
+        guard unfolding == .open, hasMore else { return }
         do {
-            var token: String?
-            // ponytail: up to 50 pages of a hundred, one after another, as LibraryView; load on scroll if an artist
-            // has more (Bach's singles are 34).
-            for _ in 0..<50 {
-                let page = try await ytm.discography(discography, continuation: token)
-                try Task.checkCancellation()
-                loaded = (items + page.items).uniqued(by: \.id)
-                token = page.continuation
-                if token == nil { break }
-            }
+            try await shelf.loadRest(onto: items) { loaded = $0 }
             isComplete = true
         } catch {
             if !Task.isCancelled { unfolding = .cutShort }

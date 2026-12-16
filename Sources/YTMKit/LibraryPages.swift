@@ -128,13 +128,16 @@ extension Pages {
                            continuation: nextToken(envelope.shelf) ?? itemToken(entries))
     }
 
-    /// The page See all opens on an artist's Albums or Singles & EPs, or more of it: a grid, as the library's.
-    /// Its albums say "Album • 2026", where the artist's page says only "2026": they read as there.
-    static func discography(_ v: JSON) -> (items: [ShelfItem], continuation: String?) {
+    /// The page See all opens on an artist's Albums or Singles & EPs, or on a channel's (`id`) Videos, Playlists or
+    /// Latest episodes; or more of it: a grid or a list, as the library's.
+    /// Its albums say "Album • 2026", where the artist's page says only "2026": they read as there. Its episodes don't
+    /// say whose they are: the channel's, which the page's head names.
+    static func discography(_ v: JSON, of id: String? = nil) -> (items: [ShelfItem], continuation: String?) {
+        let owner = text(v["header"]["musicHeaderRenderer"]["title"]).map { BrowseLink(name: $0, browseID: id) }
         let page = libraryPage(libraryRows(v)) { entry in
             guard let card = item(entry, labelled: false) else { return nil }
-            guard case .album(let album) = card, album.subtitle.hasPrefix("Album • ") else { return card }
-            return libraryAlbum(card)
+            if case .album(let album) = card, album.subtitle.hasPrefix("Album • ") { return libraryAlbum(card) }
+            return owner.map { credited(card, to: $0) } ?? card
         }
         return (page.items, page.continuation)
     }
