@@ -55,8 +55,9 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   only from `/Applications`).
 - **App icon** (`Assets/AppIcon`): `ytms-icon` is the icon; `movingBars`, `stillBars` and `playBadge` are what the Dock
   can show while a song plays (`PlayingIcon`, Settings › Appearance), and `ground` is the icon without its mark, which
-  `DockIcon` moves the bars on. Each PNG is its SVG in headless Chrome at 1024 px on a transparent page. A colour
-  change goes to all of them and to the site's copies (`site/README.md`).
+  `DockIcon` moves the bars on. Those four are the icon's colours a step brighter. Each PNG is its SVG in headless
+  Chrome at 1024 px on a transparent page. A colour change goes to all of them and to the site's copies
+  (`site/README.md`).
 - **Widgets** (`Sources/ytmsWidgets`): a SwiftPM executable linked with `-e _NSExtensionMain` that package.sh
   wraps as `Contents/PlugIns/ytmsWidgets.appex` (sandboxed, signed before the app). The app's `DesktopWidgets`
   writes a `WidgetSnapshot` plus small covers to `~/Library/Application Support/ytms/Widgets`, which the extension

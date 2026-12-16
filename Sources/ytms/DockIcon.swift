@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The Dock icon while a song plays, as picked in Settings › Appearance (`PlayingIcon`): a play badge on the mark,
 /// moving bars in place of it, or the mark with still bars beside its stem. Moving bars become the still ones with
-/// Reduce Motion or Low Power Mode on. Paused, the app's own icon is back.
+/// Reduce Motion or Low Power Mode on. All are a step brighter than the app's own icon, which is back when paused.
 @MainActor
 enum DockIcon {
     /// Watches the player for as long as the app runs. Unbundled (`swift run`) there's no icon to change.
