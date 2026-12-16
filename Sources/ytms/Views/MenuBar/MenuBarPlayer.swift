@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The menu bar item's panel, as in the design: the song with its like, the controls, the next
-/// three songs, then Crossfade, the sleep timer and Open ytms, and a new version when there is one.
+/// three songs, then Crossfade, the sleep timer, Open ytms, a new version when there is one, and Quit.
 /// Opening it shows that version, so the dot on the menu bar icon goes.
 struct MenuBarPlayer: View {
     @Environment(Player.self) private var player
@@ -35,6 +35,10 @@ struct MenuBarPlayer: View {
                     }
                     .disabled(installing)
                 }
+                Button(action: quit) {
+                    MenuRowLabel(title: "Quit ytms") { Text("⌘Q") }
+                }
+                .keyboardShortcut("q")
             }
             .buttonStyle(MenuRowStyle())
         }
@@ -47,4 +51,6 @@ struct MenuBarPlayer: View {
     private func openMain() { MainWindow.show(openWindow) }
 
     private func openUpdate() { UpdateWindow.show(openWindow) }
+
+    private func quit() { NSApp.terminate(nil) }
 }
