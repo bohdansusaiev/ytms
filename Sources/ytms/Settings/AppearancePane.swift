@@ -7,6 +7,7 @@ struct AppearancePane: View {
     @AppStorage("liquidGlass") private var liquidGlass = true
     @AppStorage("livingArtwork") private var livingArtwork = true
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
+    @AppStorage(DockIcon.key) private var animatedDockIcon = true
 
     var body: some View {
         Form {
@@ -57,10 +58,15 @@ struct AppearancePane: View {
                      + "System Settings › Accessibility › Display.")
                     .foregroundStyle(.secondary)
             }
-            Section("Sidebar") {
+            Section("Sidebar and Dock") {
                 Toggle(isOn: $sidebarHoverReveal) {
                     Text("Show sidebar on hover")
                     Text("When the sidebar is hidden, move the pointer to the left edge of the window to peek at it.")
+                }
+                Toggle(isOn: $animatedDockIcon) {
+                    Text("Animated Dock icon")
+                    Text("While a song plays, bars move in place of the Y. "
+                         + "Off: the Y stays, with still bars beside it.")
                 }
             }
         }

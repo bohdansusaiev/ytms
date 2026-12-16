@@ -182,6 +182,7 @@ crossfade screen is interactive.
 | Menu bar extra (now playing, Up Next, crossfade, sleep timer) | `MenuBarExtra(.window)` |
 | Mini player, square or strip, floats on top, ⌥⌘M | `NSPanel` |
 | Dock menu (Pause, Next, Like, Start radio, Crossfade) | `applicationDockMenu` |
+| Dock icon: bars in place of the mark while a song plays | `NSDockTile.contentView` |
 | Menus and shortcuts: Space, ⌘→/⌘←, ⌘↑/⌘↓, ⌘L (go to current), ⌘R (repeat), ⌘F | SwiftUI `Commands` |
 | Global hotkeys | `RegisterEventHotKey` |
 | Song-change banner, only when ytms is in the background | `UserNotifications` |
