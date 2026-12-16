@@ -30,6 +30,7 @@ message="$(gh release view "$tag" --repo kasvith/ytms --json tagName,url,publish
       description: (notes | cut(3800)),
       fields: [
         { name: "Download", value: ([download("Apple silicon"; "-apple-silicon.dmg"), download("Intel"; "-intel.dmg"), "[Release notes](\(.url))"] | join(" · ")) },
+        { name: "Or install from Terminal", value: "```sh\ncurl -fsSL https://ytms.kasvith.me/install.sh | sh\n```" },
         { name: "Already have ytms?", value: "It offers the update by itself." }
       ],
       footer: { text: "ytms.kasvith.me" },
