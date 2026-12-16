@@ -104,6 +104,9 @@ html { background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialia
 .ic { width: 1.6em; height: 1.6em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ic.fill { fill: currentColor; stroke: none; }
 
+/* A replica's loops run only while it's on screen (Site.astro): off it, they kept a phone's processor half busy. */
+[data-away] *, [data-away] *::before { animation-play-state: paused !important; }
+
 /* Motion: the playing row's bars bounce, Now Playing's artwork drifts. Reduced motion stops both (above). */
 .eq { display: inline-flex; align-items: flex-end; gap: 0.2em; height: 1.2em; }
 .eq i { width: 0.3em; height: 0.4em; border-radius: 0.1em; background: var(--ac); animation: eq 0.8s ease-in-out infinite alternate; }

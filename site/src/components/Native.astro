@@ -66,13 +66,6 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
   ))}
 </ul>
 
-<script>
-  // Run the loops only while the grid is on screen.
-  for (const el of document.querySelectorAll<HTMLElement>('.bento')) {
-    new IntersectionObserver(([e]) => el.toggleAttribute('data-on', e.isIntersecting)).observe(el);
-  }
-</script>
-
 <style>
 /* The tile is the container; --k = this picture's width over its width on the board (288 a tile, 592 the big
    one, 323 the picture half of a wide one). */
@@ -93,7 +86,6 @@ const accents = ['#ff3b30', '#ff9500', '#ffcc00', '#30d158', '#0a84ff', '#bf5af2
   .big p { max-width: 28rem; font-size: 1rem; }
   .big .txt { padding: 0 1.9rem 1.75rem; }
 }
-.bento:not([data-on]) *, .bento:not([data-on]) *::before { animation-play-state: paused; }
 .mac { font-size: calc(var(--k) * 12.5); }
 
 /* 1 · Liquid Glass, or not */

@@ -91,8 +91,8 @@ const link = 'rounded-md hover:text-fg';
 
 <script>
   // Shared by every page: segmented controls (`data-set="key=value"` sets `data-key` on `data-target`),
-  // switches (`data-switch="key"` flips `data-key` between on and off on `data-target`) and Copy buttons
-  // (`data-copy`).
+  // switches (`data-switch="key"` flips `data-key` between on and off on `data-target`), Copy buttons
+  // (`data-copy`) and the replicas' motion.
   // A segmented control's pill sits under its pressed button (global.css): placed at once, then it slides.
   const pill = (seg: HTMLElement) => {
     const on = seg.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -103,6 +103,10 @@ const link = 'rounded-md hover:text-fg';
   };
   const sized = new ResizeObserver((entries) => entries.forEach((e) => pill(e.target as HTMLElement)));
   document.querySelectorAll<HTMLElement>('.seg:has([data-set])').forEach((seg) => sized.observe(seg));
+
+  // The app replicas' loops stop while they're off screen (global.css).
+  const away = new IntersectionObserver((entries) => entries.forEach((e) => e.target.toggleAttribute('data-away', !e.isIntersecting)));
+  document.querySelectorAll('.mac').forEach((replica) => away.observe(replica));
 
   document.addEventListener('click', (event) => {
     const target = event.target as Element;
