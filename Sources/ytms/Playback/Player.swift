@@ -150,7 +150,8 @@ extension Player {
         editQueue { $0.remove(atOffsets: IndexSet(offsets.filter { $0 != index })) }
     }
 
-    /// Applies a queue edit, then finds the playing song again and reloads what's next.
+    /// Applies a queue edit, then finds the playing song again and reloads what's next. A crossfade finishes first, so
+    /// it's in `edit` that `index` is the playing song's: before, it may still be the one going out.
     private func editQueue(_ edit: (inout [QueueItem]) -> Void) {
         if fade != nil { finishFade() }
         let playing = current?.id
@@ -160,10 +161,13 @@ extension Player {
     }
 
     private func reshuffle() {
-        guard let i = index else { return }
+        guard index != nil else { return }
         if isShuffled {
             unshuffled = queue
-            editQueue { $0 = Array($0[...i]) + $0[(i + 1)...].shuffled() }
+            editQueue { queue in
+                let next = (index ?? -1) + 1
+                queue = Array(queue[..<next]) + queue[next...].shuffled()
+            }
         } else {
             // The original order, minus songs removed since; songs added since keep their place at the end.
             let now = Set(queue.map(\.id)), before = Set(unshuffled.map(\.id))
@@ -590,6 +594,7 @@ extension Player {
     /// Keeps the current song, with `items` after it in place of what was coming (a radio started
     /// mid-song); with no song, `items` start now. `recording` goes into Recently played.
     func playAfterCurrent(_ items: [QueueItem], from source: String, recording played: ShelfItem? = nil) {
+        if fade != nil { finishFade() }   // the song coming in is the one to keep
         guard let current else { return play(items, from: source, recording: played) }
         if let played { recent.add(played) }
         forgetTopUp()
@@ -645,8 +650,8 @@ extension Player {
     /// Autoplay off: the songs it added and that haven't played go.
     func dropAutoplay() {
         forgetTopUp()
-        let now = index ?? -1
         editQueue { queue in
+            let now = index ?? -1
             queue = queue.enumerated().filter { !$0.element.isAutoplay || $0.offset <= now }.map(\.element)
         }
     }
@@ -712,12 +717,13 @@ extension Player {
 
     /// Inserts songs right after the current one.
     func playNext(_ items: [QueueItem]) {
-        queue.insert(contentsOf: items, at: index.map { $0 + 1 } ?? 0)
-        if index == nil { start(0) } else { prepareNext() }
+        editQueue { $0.insert(contentsOf: items, at: (index ?? -1) + 1) }
+        if index == nil { start(0) }
     }
 
     /// Adds songs after the queued ones, ahead of any Autoplay added.
     func addToQueue(_ items: [QueueItem]) {
+        if fade != nil { finishFade() }
         let after = (index ?? -1) + 1
         let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
         queue.insert(contentsOf: items, at: at)

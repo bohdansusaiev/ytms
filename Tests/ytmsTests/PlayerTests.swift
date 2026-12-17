@@ -1,0 +1,109 @@
+import AVFoundation
+import os
+import Testing
+import YTMKit
+@testable import ytms
+
+/// What the player's fuzz test found, each on its own. Silent songs on real decks.
+@MainActor
+struct PlayerTests {
+    /// The song coming in was stopped, its deck taken for what's next, or lost from the queue.
+    @Test(arguments: ["Play Next", "Add to Queue", "Shuffle", "Autoplay off", "an artist's radio"])
+    func aQueueEditMidFadeKeepsTheSongComingIn(edit: String) async throws {
+        let player = try await makePlayer(["a": 9, "b": 8, "c": 7])
+        var items = (["a", "b"] + Array(repeating: "c", count: 30)).map(song)
+        items[1].isAutoplay = true
+        player.play(items)
+        try await ready(player)
+        player.next()
+        #expect(player.fade != nil)
+        switch edit {
+        case "Play Next": player.playNext([song("c")])
+        case "Add to Queue": player.addToQueue([song("c")])
+        case "Shuffle": player.isShuffled = true
+        case "Autoplay off": keepingDefaults { player.autoplay = false }
+        default: player.playAfterCurrent([song("c")], from: "Radio")
+        }
+        #expect(player.current?.id == items[1].id)
+        #expect(player.index == (edit == "an artist's radio" ? 0 : 1), "nothing's been passed over")
+        try await hears("b", player)
+    }
+
+    // MARK: - Helpers
+
+    /// The song plays: it's the one shown, its deck's the only one that runs, and the playhead moves.
+    private func hears(_ id: String, _ player: Player) async throws {
+        var last = Double.infinity, runs = false
+        try await wait {
+            defer { last = player.position }
+            runs = player.current?.videoID == id && player.fade == nil && player.isPlaying && player.position > last
+                && player.decks.filter { $0.rate > 0 }.map { $0.currentTime().seconds }
+                    .allSatisfy { abs($0 - player.position) < 0.5 }
+            return runs
+        }
+        #expect(runs, "\(player.current?.videoID ?? "nothing") at \(player.position), playing: \(player.isPlaying)")
+    }
+
+    /// Both decks have their song: a fade can start.
+    private func ready(_ player: Player) async throws {
+        try await wait { player.decks.allSatisfy { $0.currentItem != nil } }
+    }
+
+    private func wait(for done: () -> Bool) async throws {
+        for _ in 0..<200 {
+            if done() { return }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+    }
+
+    /// Songs by their length (nil for one that won't load), and how long some take to be found, in milliseconds.
+    private func makePlayer(_ lengths: [String: Double?], wait: [String: Int] = [:],
+                            radio: Player.Radio? = nil) async throws -> Player {
+        var streams: [String: ResolvedStream] = [:]
+        for (id, seconds) in lengths {
+            let file = if let seconds { try await silence(seconds: seconds) } else { URL(filePath: "/none.mov") }
+            streams[id] = .local(file, duration: seconds, loudnessDb: nil)
+        }
+        let songs = streams
+        let player = Player(resolve: { id in
+            try await Task.sleep(for: .milliseconds(wait[id] ?? 0))
+            return songs[id]!
+        }, radio: radio)
+        player.volume = 0
+        return player
+    }
+}
+
+private func song(_ id: String) -> QueueItem { QueueItem(videoID: id, title: id, artist: "") }
+
+/// A song's file with no sound in it: one black picture, shown for `seconds`. It plays by the Mac's own clock, so a Mac
+/// without a sound output (CI's) plays it too, and players don't wait for each other as they do for the output.
+func silence(seconds: Double) async throws -> URL {
+    let file = URL.temporaryDirectory.appending(path: "ytms-silence-\(seconds).mov")
+    if FileManager.default.fileExists(atPath: file.path) { return file }
+    let made = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
+    let writer = try AVAssetWriter(outputURL: made, fileType: .mov)
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.jpeg, AVVideoWidthKey: 16, AVVideoHeightKey: 16
+    ])
+    let pictures = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input)
+    writer.add(input)
+    writer.startWriting()
+    writer.startSession(atSourceTime: .zero)
+    var black: CVPixelBuffer?
+    CVPixelBufferCreate(nil, 16, 16, kCVPixelFormatType_32BGRA, nil, &black)
+    pictures.append(try #require(black), withPresentationTime: .zero)
+    writer.endSession(atSourceTime: CMTime(seconds: seconds, preferredTimescale: 600))
+    input.markAsFinished()
+    await writer.finishWriting()
+    try #require(writer.status == .completed)
+    _ = try? FileManager.default.replaceItemAt(file, withItemAt: made)   // another test may have made it meanwhile
+    return file
+}
+
+/// The player saves its settings as they change: these are put back, for the other tests' players.
+@MainActor func keepingDefaults(_ change: () -> Void) {
+    let keys = ["autoplay", "crossfade"], saved = keys.map { UserDefaults.standard.object(forKey: $0) }
+    change()
+    for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) }
+}
