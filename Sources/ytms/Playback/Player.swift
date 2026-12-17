@@ -330,9 +330,11 @@ extension Player {
         }
     }
 
-    /// Loads the next song onto the idle deck, silent and paused.
+    /// Loads the next song onto the idle deck, silent and paused. Not in a crossfade, which has both decks: its end
+    /// does it.
     private func prepareNext() {
         topUp()
+        guard fade == nil else { return }
         preparing?.cancel()
         resolvingPrevious = nil
         ready = nil

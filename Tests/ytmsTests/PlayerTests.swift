@@ -29,6 +29,21 @@ struct PlayerTests {
         try await hears("b", player)
     }
 
+    /// Autoplay's songs came while one song faded into the next, whose deck was taken for what's after it.
+    @Test func autoplaysSongsComeMidFade() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8, "c": 7], radio: { _ in
+            try await Task.sleep(for: .milliseconds(300))
+            return Player.RadioSongs(items: [song("c")], more: nil)
+        })
+        keepingDefaults { player.autoplay = true }
+        player.play(["a", "b"].map(song))
+        try await ready(player)
+        player.next()
+        try await wait { player.queue.count == 3 }
+        #expect(player.fade != nil)
+        try await hears("b", player)
+    }
+
     // MARK: - Helpers
 
     /// The song plays: it's the one shown, its deck's the only one that runs, and the playhead moves.
