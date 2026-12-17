@@ -14,6 +14,7 @@ final class E2E: URLProtocol, @unchecked Sendable {
     private static let server = ProcessInfo.processInfo.environment["YTMS_E2E"].flatMap(URL.init(string:))
     private static let session = URLSession(configuration: .ephemeral)
     private var sending: URLSessionDataTask?
+    nonisolated(unsafe) private static var awake: (any NSObjectProtocol)?   // set once, as the app starts
 
     /// Before the app opens any of its files. Opened by hand it would have this Mac's real ones, so it doesn't open.
     static func start() {
@@ -29,6 +30,22 @@ final class E2E: URLProtocol, @unchecked Sendable {
                                                queue: nil) { _ in
             FileManager.default.createFile(atPath: NSHomeDirectory() + "/came-to-the-front", contents: nil)
             exit(1)
+        }
+        stayAwake()
+    }
+
+    /// macOS holds back the timers of an app that nobody sees or hears (App Nap): songs didn't start, and fades stood
+    /// still. The log says so if it happens all the same.
+    private static func stayAwake() {
+        awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
+                                                      reason: "End-to-end tests")
+        Task {
+            while true {
+                let asked = ContinuousClock.now
+                try? await Task.sleep(for: .milliseconds(500))
+                let took = ContinuousClock.now - asked
+                if took > .seconds(2) { await devLog("asleep: a wait of 0.5 s took \(took)") }
+            }
         }
     }
 

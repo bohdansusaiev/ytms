@@ -53,13 +53,8 @@ jobs:
         timeout-minutes: 20
       # Here, not in a job of its own: Mac runners are scarce, and this one has what they're built from.
       - name: Give the runner an audio output
-        # It has none, and a song's clock only runs on one. For most of a minute a fresh Mac then plays nothing: the sound
-        # waits that out, heard by nobody.
-        run: |
-          brew install blackhole-2ch
-          sudo killall -9 coreaudiod
-          time until afplay /System/Library/Sounds/Ping.aiff; do sleep 2; done
-        timeout-minutes: 5
+        # It has none, and a song's clock only runs on one.
+        run: brew install blackhole-2ch && sudo killall -9 coreaudiod
       - name: End-to-end tests
         run: ./scripts/e2e.sh
         timeout-minutes: 15
