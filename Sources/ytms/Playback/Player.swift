@@ -99,8 +99,9 @@ final class Player {
     @ObservationIgnored private var ready: (index: Int, deck: Int)?
     @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var fading: Task<Void, Never>?
-    /// Bumped on every jump, so a stream that resolves late for an old song is dropped.
-    @ObservationIgnored private var generation = 0
+    /// Bumped on every jump, so a stream that resolves late for an old song is dropped, and Autoplay's songs don't
+    /// bring another jump.
+    @ObservationIgnored private var generation = 0 { didSet { resumeAfterTopUp = false } }
     @ObservationIgnored private var unshuffled: [QueueItem] = []
     /// When the current song was asked for, until it's heard (for the dev log's timings).
     @ObservationIgnored private var askedAt: Date?

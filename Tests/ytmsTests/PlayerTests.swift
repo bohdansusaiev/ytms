@@ -173,6 +173,21 @@ struct PlayerTests {
         try await hears("a", player)
     }
 
+    /// Next at the queue's end waits for Autoplay's songs: they cut off a song picked meanwhile.
+    @Test func autoplaysSongsDontCutOffASongPickedMeanwhile() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8, "c": 7], radio: { _ in
+            try await Task.sleep(for: .milliseconds(600))
+            return Player.RadioSongs(items: [song("c")], more: nil)
+        })
+        keepingDefaults { player.autoplay = true }
+        player.play(["a", "b"].map(song), startingAt: 1)
+        try await hears("b", player)
+        player.next()
+        player.start(0)
+        try await wait { player.queue.count == 3 }
+        try await hears("a", player)
+    }
+
     // MARK: - Helpers
 
     /// The song plays: it's the one shown, its deck's the only one that runs, and the playhead moves.
