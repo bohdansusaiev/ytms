@@ -95,6 +95,22 @@ extension WindowTests {
         }
     }
 
+    /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
+    @Test func repeatGoesRoundItsThreeStates() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.press("Song 1", on: "songs")
+            for nowPlaying in [false, true] {
+                if nowPlaying { try await ytms.press("Open Now Playing") }
+                #expect(try await ytms.elements.control("Repeat").value == "Off")
+                for repeats in [Repeat.all, .one, .off] {
+                    try await ytms.press("Repeat")
+                    #expect(ytms.player.repeats == repeats)
+                    #expect(try await ytms.elements.control("Repeat").value == repeats.name)
+                }
+            }
+        }
+    }
+
     @Test func likeFillsAtOnceAndReachesYouTube() async throws {
         try await TestWindow.with(Self.small) { ytms in
             try await ytms.press("Song 1", on: "songs")   // not among the liked ones

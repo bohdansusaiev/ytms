@@ -24,7 +24,7 @@ struct PlayerCommands: Commands {
             Button("Previous", action: player.previous).keyboardShortcut(.leftArrow)
             Divider()
             Toggle("Shuffle", isOn: $player.isShuffled)
-            Toggle("Repeat", isOn: $player.repeatAll)
+            RepeatPicker(player: player).labelStyle(.titleOnly)
             Divider()
             Button(nowPlaying?.wrappedValue == true ? "Close Now Playing" : "Now Playing") {
                 nowPlaying?.wrappedValue.toggle()

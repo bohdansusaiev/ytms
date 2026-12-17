@@ -22,7 +22,7 @@ struct TransportButtons: View {
         }
         Button("Next", systemImage: "forward.fill", action: player.next)
         if !compact {
-            Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
+            RepeatButton()
         }
     }
 
@@ -157,7 +157,7 @@ struct PlayerExtras: View {
         Menu {
             Group {
                 Toggle("Shuffle", systemImage: "shuffle", isOn: $player.isShuffled)
-                Toggle("Repeat", systemImage: "repeat", isOn: $player.repeatAll)
+                RepeatPicker(player: player)
                 Divider()
                 LyricsButton()
                 MiniPlayerButton()
@@ -166,7 +166,7 @@ struct PlayerExtras: View {
             .toggleStyle(.automatic)
         } label: {
             Label("More", systemImage: "ellipsis")
-                .foregroundStyle(player.isShuffled || player.repeatAll
+                .foregroundStyle(player.isShuffled || player.repeats != .off
                                  ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
         }
         .menuStyle(.button)

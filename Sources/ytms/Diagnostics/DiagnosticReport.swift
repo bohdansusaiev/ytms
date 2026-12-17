@@ -82,7 +82,7 @@ enum DiagnosticReport {
                 "live": .bool(player.isLive),
                 "queue": .int(player.queue.count),
                 "shuffle": .bool(player.isShuffled),
-                "repeat": .bool(player.repeatAll),
+                "repeat": .string(player.repeats.name.lowercased()),
                 "lastError": player.lastError.map { .string(DiagnosticLog.redact($0, secrets: [])) } ?? .null
             ])
         ]

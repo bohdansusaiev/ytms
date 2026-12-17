@@ -48,18 +48,19 @@ struct NowPlayingTransport: View {
                     .frame(width: skipBtn, height: skipBtn)
                     .contentShape(.circle)
             }
-            Toggle(isOn: $player.repeatAll) {
-                Label("Repeat", systemImage: "repeat")
+            Button { player.repeats = player.repeats.next } label: {
+                Label("Repeat", systemImage: player.repeats.symbol)
                     .font(.system(size: (18 * scale).rounded()))
                     .frame(width: smallBtn, height: smallBtn)
                     .overlay(alignment: .bottom) {
-                        if differentiateWithoutColor && player.repeatAll {
+                        if differentiateWithoutColor && player.repeats != .off {
                             Circle().frame(width: 4, height: 4).offset(y: -3)
                         }
                     }
                     .contentShape(.circle)
             }
-            .foregroundStyle(player.repeatAll ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
+            .foregroundStyle(player.repeats == .off ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+            .repeatDescribed(player.repeats)
         }
         .toggleStyle(.button)
         .labelStyle(.iconOnly)

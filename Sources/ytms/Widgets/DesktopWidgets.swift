@@ -82,7 +82,7 @@ enum DesktopWidgets {
             song: entries[0], isPlaying: player.isPlaying, position: player.position, duration: player.duration,
             isLive: player.isLive, date: now,
             isLiked: account.isSignedIn ? account.likedIDs.contains(songs[0].videoID) : nil,
-            upNext: Array(entries.dropFirst()))
+            upNext: Array(entries.dropFirst()), repeatsSong: player.repeats == .one ? true : nil)
         return (snapshot, (i > 0 ? [player.queue[i - 1]] : []) + songs)
     }
 

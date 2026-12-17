@@ -5,7 +5,7 @@ CheckBox "Shuffle" = 0
 Button "Previous"
 Button "Play"
 Button "Next"
-CheckBox "Repeat" = 0
+Button "Repeat" = Off
 Button "Open Now Playing"
 Button "ytms, Nothing playing"
 Button "Save to Playlist"

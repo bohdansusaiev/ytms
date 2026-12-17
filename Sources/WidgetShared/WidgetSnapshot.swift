@@ -34,12 +34,15 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var isLiked: Bool?
     /// The next few songs, at most four.
     public var upNext: [Song]
+    /// The song starts again at its end, rather than the next. Nil, as older snapshots have it, means no.
+    public var repeatsSong: Bool?
 
     public init(song: Song? = nil, isPlaying: Bool = false, position: Double = 0, duration: Double = 0,
-                isLive: Bool? = nil, date: Date = .now, isLiked: Bool? = nil, upNext: [Song] = []) {
+                isLive: Bool? = nil, date: Date = .now, isLiked: Bool? = nil, upNext: [Song] = [],
+                repeatsSong: Bool? = nil) {
         (self.song, self.isPlaying, self.position, self.duration) = (song, isPlaying, position, duration)
         self.isLive = isLive
-        (self.date, self.isLiked, self.upNext) = (date, isLiked, upNext)
+        (self.date, self.isLiked, self.upNext, self.repeatsSong) = (date, isLiked, upNext, repeatsSong)
     }
 
     /// This, then each Up Next song from when the one before it ends, as the queue plays on: the widget's
@@ -48,6 +51,13 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public func upcoming() -> [WidgetSnapshot] {
         var entries = [self], current = self
         guard isPlaying else { return entries }
+        if repeatsSong == true, duration > 0 {   // a few rounds: each tells ytms's next snapshot
+            return entries + (1...4).map { round in
+                var again = self
+                (again.position, again.date) = (0, start.addingTimeInterval(duration * Double(round)))
+                return again
+            }
+        }
         while let next = current.upNext.first, current.duration > 0 {
             let starts = current.start.addingTimeInterval(current.duration)
             current = WidgetSnapshot(song: next, isPlaying: true, position: 0, duration: next.duration ?? 0,

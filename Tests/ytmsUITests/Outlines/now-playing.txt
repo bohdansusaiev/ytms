@@ -20,7 +20,7 @@ CheckBox "Shuffle" = 0
 Button "Previous"
 Button "Play"
 Button "Next"
-CheckBox "Repeat" = 0
+Button "Repeat" = Off
 Slider "Volume" = 1
 Heading "Up Next"
 Button "Song 2, Artist 0"

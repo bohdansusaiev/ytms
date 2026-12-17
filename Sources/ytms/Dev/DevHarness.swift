@@ -365,7 +365,7 @@ extension DevHarness {
                 "duration": player.duration,
                 "volume": player.volume,
                 "shuffle": player.isShuffled,
-                "repeat": player.repeatAll,
+                "repeat": player.repeats.name.lowercased(),
                 "lastError": player.lastError ?? NSNull(),
                 "fade": player.fade.map { ["to": $0.to, "length": $0.length] } ?? NSNull(),
                 "queue": player.queue.enumerated().map { n, item in

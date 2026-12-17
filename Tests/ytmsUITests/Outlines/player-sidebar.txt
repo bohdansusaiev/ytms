@@ -32,7 +32,7 @@ CheckBox "Shuffle" = 0
 Button "Previous"
 Button "Play"
 Button "Next"
-CheckBox "Repeat" = 0
+Button "Repeat" = Off
 Button "Lyrics"
 CheckBox "Up Next" = 0
 Button "Switch to Mini Player"

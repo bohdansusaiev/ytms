@@ -136,7 +136,10 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             player.togglePlay()
             skips = skips || ends
             try rule(player.isPlaying != was, "Play and Pause do as they say")
-        case 17: turn("repeat", !player.repeatAll) { player.repeatAll = $0 }
+        case 17:
+            let repeats = fuzz.pick(Repeat.allCases)
+            note("repeat \(repeats)")
+            player.repeats = repeats
         case 18: crossfade()
         case 19: await playRadio()
         case 20:
@@ -360,14 +363,16 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
                  "the queue changes only as people say")
         let since = Date.now.timeIntervalSince(seen.at)
         if seen.isPlaying, !player.isPlaying, songs[current.videoID]!.kind == .plays {
-            try rule(index == queue.count - 1 && !player.repeatAll
+            try rule(index == queue.count - 1 && player.repeats == .off
                      && (skips || seen.clock + since + 0.6 > length(current)),
                      "the music stops only at the queue's end")
         } else if current.id == before.id {
-            let loops = player.repeatAll && queue.count == 1, ended = skips && player.position == 0
-            try rule(player.position > seen.position - 0.05 || loops || ended, "the playhead doesn't jump back")
+            let loops = player.repeats == .all && queue.count == 1, ended = skips && player.position == 0
+            let again = player.repeats == .one && (skips || seen.clock + since + 0.6 > length(current))
+            try rule(player.position > seen.position - 0.05 || loops || again || ended, "the playhead doesn't jump back")
         } else if current.id != wanted {
-            try rule(index == was + 1 || index == 0 && was == seen.queue.count - 1 && player.repeatAll,
+            try rule(player.repeats != .one || skips, "a song that repeats isn't followed by another")
+            try rule(index == was + 1 || index == 0 && was == seen.queue.count - 1 && player.repeats == .all,
                      "a song is followed by the next (\(was) by \(index))")
             // One that's running keeps its length when the setting changes.
             let fade = max(player.settings.enabled ? player.settings.length : 0, player.fade?.length ?? 0)

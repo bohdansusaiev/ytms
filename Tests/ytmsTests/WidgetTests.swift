@@ -59,5 +59,10 @@ struct WidgetTests {
         var paused = playing
         paused.isPlaying = false
         #expect(paused.upcoming() == [paused])
+        var repeating = playing
+        repeating.repeatsSong = true
+        let again = repeating.upcoming()
+        #expect(again.allSatisfy { $0.song?.id == "a" && $0.upNext == [next, last] }, "Repeat One: the same song, from its start")
+        #expect(again.map { $0.date.timeIntervalSince(now) } == [0, 40, 140, 240, 340] && again[1].position == 0)
     }
 }

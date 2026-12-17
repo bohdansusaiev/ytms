@@ -24,6 +24,8 @@ final class Player {
         let length: Double
         let fromDeck: Int
         let toDeck: Int
+        /// The song before comes to its end, rather than being skipped.
+        let isNatural: Bool
     }
 
     private(set) var queue: [QueueItem] = []
@@ -49,8 +51,15 @@ final class Player {
     let recent = RecentlyPlayed()
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var sound = SoundSettings.saved { didSet { sound.save(); applySound() } }
-    /// On the last song it changes what's next.
-    var repeatAll = false { didSet { if index == queue.count - 1 { prepareNext() } } }
+    var repeats = Repeat.off {
+        didSet {
+            if repeats == .one, let fade, fade.isNatural, active == fade.fromDeck {
+                leaveFade()   // it was ending: it's the one to repeat
+            } else if index == queue.count - 1 {
+                prepareNext()   // on the last song it changes what's next
+            }
+        }
+    }
     /// Shuffle reorders what's after the current song; turning it off puts the original order back.
     var isShuffled = false { didSet { if isShuffled != oldValue { reshuffle() } } }
     var volume: Float = 1 { didSet { applyGains() } }
@@ -69,8 +78,9 @@ final class Player {
     @ObservationIgnored private let musicEdge: MusicEdge?
     @ObservationIgnored private let radio: Radio?
     @ObservationIgnored private let report: Report?
-    /// Each deck's song's stats URLs, until its play is reported.
+    /// Each deck's song's stats URLs, and whether this play of it has been reported.
     @ObservationIgnored private var tracking: [PlaybackTracking?] = [nil, nil]
+    @ObservationIgnored private var reported = [false, false]
     /// Autoplay fetching more songs, and what it fetched them from (so it asks once for each).
     @ObservationIgnored private var toppingUp: Task<Void, Never>?
     @ObservationIgnored private var toppedUpFrom: RadioFrom?
@@ -277,7 +287,7 @@ extension Player {
                 devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
                 self.load(stream, on: deck)
                 // Past the mark, it went into History when it got there last time.
-                if seconds > 0, seconds >= min(30, self.duration / 2) { self.tracking[deck] = nil }
+                if seconds > 0, seconds >= min(30, self.duration / 2) { self.reported[deck] = true }
                 let from = self.position   // `seconds`, or where a seek has put the playhead since
                 if from > 0, !stream.isLive {   // there before it's heard
                     self.seeking[deck] += 1
@@ -318,7 +328,7 @@ extension Player {
         // Smart: the fade ends where the music does, not after a silent outro.
         let musicEnd = settings.start == .smart ? min(duration, musicEnds[n] ?? duration) : duration
         let left = (musicEnd - position) / Double(sound.speed)   // seconds, at this speed
-        guard fade == nil, isPlaying, let ready, let i = index, duration > 0 else { return }
+        guard fade == nil, repeats != .one, isPlaying, let ready, let i = index, duration > 0 else { return }
         let sameAlbum = sameAlbum(i, ready.index)
         // At most half the song coming in, or a short one would be over before it's shown. That, and whether AirPlay
         // rules the fade out (`fadeSettings` asks each deck), only once one could start.
@@ -326,7 +336,7 @@ extension Player {
               left <= (self.length(of: decks[ready.deck].currentItem) ?? .infinity) / 2 / Double(sound.speed),
               Crossfade.length(reason: .natural, settings: fadeSettings, sameAlbum: sameAlbum) != nil
         else { return }
-        crossfade(to: ready, length: max(0.1, left))
+        crossfade(to: ready, length: max(0.1, left), isNatural: true)
     }
 
     /// Nil until it's known.
@@ -342,6 +352,9 @@ extension Player {
         guard holds(item, on: active), fade == nil else { return }
         if let previous = previousIndex {
             start(previous)
+        } else if repeats == .one, !isLive {   // a live stream has no start to go back to
+            reported[active] = false   // each time is a play of its own
+            seek(to: 0)                // and plays on from there
         } else if let ready {
             cut(to: ready)   // gapless: the next song is already loaded
         } else if let n = nextIndex() {
@@ -402,6 +415,7 @@ extension Player {
         if deck == active { isLive = stream.isLive }
         item.audioTimePitchAlgorithm = .spectral   // keeps the pitch at other speeds; the best for music
         tracking[deck] = stream.tracking
+        reported[deck] = false
         let id = ObjectIdentifier(item)
         failures[deck] = item.observe(\.status) { [weak self] item, _ in
             guard item.status == .failed else { return }
@@ -466,12 +480,12 @@ extension Player {
 
     // ponytail: the ramp steps `volume` at 30 Hz from the main actor. Smooth enough to hear as a fade;
     // move to AVAudioMix volume ramps or the tap if it ever stutters under load.
-    private func crossfade(to target: (index: Int, deck: Int), length: Double) {
+    private func crossfade(to target: (index: Int, deck: Int), length: Double, isNatural: Bool = false) {
         let from = active
         generation += 1
         ready = nil
         devLog(String(format: "crossfade %.1fs into ", length) + queue[target.index].logged)
-        fade = Fade(to: target.index, length: length, fromDeck: from, toDeck: target.deck)
+        fade = Fade(to: target.index, length: length, fromDeck: from, toDeck: target.deck, isNatural: isNatural)
         decks[target.deck].play()
         let began = Date.now
         fading = Task { [weak self] in
@@ -529,10 +543,11 @@ extension Player {
         }
     }
 
+    /// Where Next goes. A song that repeats goes back to its own start instead (`itemEnded`).
     private func nextIndex() -> Int? {
         guard let i = index else { return nil }
         if i + 1 < queue.count { return i + 1 }
-        return repeatAll && !queue.isEmpty ? 0 : nil
+        return repeats == .all && !queue.isEmpty ? 0 : nil
     }
 
     /// Consecutive tracks of one album play gapless instead of crossfading.
@@ -661,7 +676,7 @@ extension Player {
     /// as Autoplay's: the next page of the radio it's on, or else the radio of the last song. A thin page
     /// (a DJ set's radio can start with three songs) brings the next ones too, as YouTube Music's does.
     func topUp() {
-        guard autoplay, !repeatAll, toppingUp == nil, let radio, let i = index, queue.count - i <= 2,
+        guard autoplay, repeats != .all, toppingUp == nil, let radio, let i = index, queue.count - i <= 2,
               let last = queue.last?.videoID else { return }
         let from = station.map(RadioFrom.more) ?? .song(last)
         guard from != toppedUpFrom else { return }
@@ -721,8 +736,9 @@ extension Player {
     /// A song heard for 30 s, or half of a short one, is reported once: as on YouTube Music, it
     /// goes into the account's History.
     private func reportIfDue(deck n: Int) {
-        guard let report, let tracking = tracking[n], duration > 0, position >= min(30, duration / 2) else { return }
-        self.tracking[n] = nil
+        guard let report, let tracking = tracking[n], !reported[n], duration > 0, position >= min(30, duration / 2)
+        else { return }
+        reported[n] = true
         let played = position
         Task { await report(tracking, played) }
     }

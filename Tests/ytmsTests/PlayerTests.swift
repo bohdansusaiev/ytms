@@ -1,7 +1,7 @@
 import AVFoundation
 import os
 import Testing
-import YTMKit
+@testable import YTMKit
 @testable import ytms
 
 /// What the player's fuzz test found, each on its own. Silent songs on real decks.
@@ -208,10 +208,10 @@ struct PlayerTests {
     @Test(arguments: [false, true]) func theLastSongOfARepeatingQueue(adds: Bool) async throws {
         let player = try await makePlayer(["a": 9, "b": 2, "c": 8])
         keepingDefaults { player.settings.enabled = false }
-        player.repeatAll = true
+        player.repeats = .all
         player.play(["a", "b"].map(song), startingAt: 1)
         try await ready(player)
-        if adds { player.addToQueue([song("c")]) } else { player.repeatAll = false }
+        if adds { player.addToQueue([song("c")]) } else { player.repeats = .off }
         try await wait { player.current?.videoID != "b" || !player.isPlaying }
         #expect(player.current?.videoID == (adds ? "c" : "b"))
         #expect(player.isPlaying == adds)
@@ -241,6 +241,56 @@ struct PlayerTests {
         player.start(0)
         try await wait { player.queue.count == 3 }
         try await hears("a", player)
+    }
+
+    // MARK: - Repeat
+
+    /// It plays again each time it ends, a play of its own in History each time. Next still goes on, and that one repeats.
+    @Test func repeatsOneSong() async throws {
+        let plays = OSAllocatedUnfairLock(initialState: 0)
+        let player = try await makePlayer(["a": 1, "b": 1.5, "c": 8], report: { _, _ in plays.withLock { $0 += 1 } })
+        player.repeats = .one
+        player.play(["a", "b", "c"].map(song))
+        try await wait { plays.withLock { $0 } == 3 }
+        #expect(plays.withLock { $0 } == 3 && player.current?.videoID == "a" && player.isPlaying)
+        try await ready(player)
+        player.next()
+        try await wait { plays.withLock { $0 } == 5 }
+        #expect(plays.withLock { $0 } == 5 && player.current?.videoID == "b" && player.isPlaying)
+        player.repeats = .off
+        try await hears("c", player)
+    }
+
+    /// With nothing after it, too, where the music would stop.
+    @Test func repeatsTheLastSong() async throws {
+        let player = try await makePlayer(["a": 1])
+        player.repeats = .one
+        player.play([song("a")])
+        var rounds = 0, last = 0.0
+        try await wait {
+            if player.position < last { rounds += 1 }
+            last = player.position
+            return rounds == 2
+        }
+        #expect(rounds == 2 && player.isPlaying)
+        try await hears("a", player)
+    }
+
+    /// It's the song shown that repeats: one that was fading out at its end comes back, one skipped doesn't.
+    @Test(arguments: [false, true]) func repeatsTheSongShownMidFade(skipped: Bool) async throws {
+        let player = try await makePlayer(["a": 4, "b": 8])
+        keepingDefaults { player.settings.length = 3 }
+        player.play(["a", "b"].map(song))
+        try await ready(player)
+        if skipped { player.next() } else { try await wait { player.fade != nil } }
+        #expect(player.fade != nil && player.current?.videoID == "a")
+        player.repeats = .one
+        try await hears(skipped ? "b" : "a", player)
+        if !skipped {
+            let before = player.position
+            try await wait { player.position < before }
+            try await hears("a", player)
+        }
     }
 
     // MARK: - Helpers
@@ -274,17 +324,19 @@ struct PlayerTests {
 
     /// Songs by their length (nil for one that won't load), and how long some take to be found, in milliseconds.
     private func makePlayer(_ lengths: [String: Double?], wait: [String: Int] = [:],
-                            radio: Player.Radio? = nil) async throws -> Player {
+                            radio: Player.Radio? = nil, report: Player.Report? = nil) async throws -> Player {
         var streams: [String: ResolvedStream] = [:]
         for (id, seconds) in lengths {
             let file = if let seconds { try await silence(seconds: seconds) } else { URL(filePath: "/none.mov") }
-            streams[id] = .local(file, duration: seconds, loudnessDb: nil)
+            var stream = ResolvedStream.local(file, duration: seconds, loudnessDb: nil)
+            if report != nil { stream.tracking = PlaybackTracking(playback: file, watchtime: nil) }
+            streams[id] = stream
         }
         let songs = streams
         let player = Player(resolve: { id in
             try await Task.sleep(for: .milliseconds(wait[id] ?? 0))
             return songs[id]!
-        }, radio: radio)
+        }, radio: radio, report: report)
         return player   // at full volume: the files are silent
     }
 }
