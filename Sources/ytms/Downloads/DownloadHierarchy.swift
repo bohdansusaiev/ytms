@@ -98,7 +98,7 @@ enum DownloadHierarchy {
     static func songs(in index: DownloadIndex, videoIDs: [String]? = nil, sort: DownloadSort) -> [DownloadedSong] {
         let ordered: [DownloadedSong]
         if let videoIDs {
-            ordered = videoIDs.compactMap { index.songs[$0] }
+            ordered = videoIDs.uniqued(by: \.self).compactMap { index.songs[$0] }
         } else {
             var seen = Set<String>()
             var list: [DownloadedSong] = []
@@ -141,7 +141,7 @@ enum DownloadHierarchy {
                     names[id] = link.name
                 }
                 if art[id] == nil, let url = song.artworkURL { art[id] = url }
-                if !(tracks[id]?.contains(song.videoID) ?? false) {
+                if tracks[id]?.last != song.videoID {   // each song comes once, but can name an artist twice
                     tracks[id, default: []].append(song.videoID)
                     sizes[id, default: 0] += song.size ?? 0
                 }
@@ -198,9 +198,7 @@ enum DownloadHierarchy {
                 idByTitle[albumName.lowercased()] = id
             }
             if art[id] == nil, let url = song.artworkURL { art[id] = url }
-            if !(tracks[id]?.contains(song.videoID) ?? false) {
-                tracks[id, default: []].append(song.videoID)
-            }
+            tracks[id, default: []].append(song.videoID)
         }
 
         let groups = order.map { id in
