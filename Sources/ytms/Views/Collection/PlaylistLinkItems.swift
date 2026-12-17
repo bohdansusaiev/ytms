@@ -15,6 +15,9 @@ struct PlaylistLinkItems: View {
 }
 
 extension PlaylistCard {
-    /// The playlist on YouTube Music.
-    var link: URL? { URL(string: "https://music.youtube.com/playlist?list=\(browseID.trimmingPrefix("VL"))") }
+    /// The playlist on YouTube Music; none for Liked Songs, which is private.
+    var link: URL? {
+        browseID == "VLLM" ? nil
+            : URL(string: "https://music.youtube.com/playlist?list=\(browseID.trimmingPrefix("VL"))")
+    }
 }

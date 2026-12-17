@@ -11,6 +11,14 @@ import Testing
                      isExplicit: false))
     }
 
+    @Test func likedSongsHasNoLinkToShare() {
+        func link(_ id: String) -> String? {
+            PlaylistCard(browseID: id, title: "", subtitle: "", thumbnails: []).link?.absoluteString
+        }
+        #expect(link("VLPL1") == "https://music.youtube.com/playlist?list=PL1")
+        #expect(link("VLLM") == nil)
+    }
+
     @Test func outAndBackWhereItWas() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let index = LibraryIndex(root: folder), me = Identity(account: "a")
