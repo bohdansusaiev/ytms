@@ -106,6 +106,29 @@ struct DownloadTests {
         #expect(try JSONDecoder().decode(DownloadItem.self, from: saved) == item)
     }
 
+    /// ytms 0.0.11 and older saved an album row's plays and length as who it's by.
+    @Test func wrongArtistsAreRepaired() throws {
+        for (artist, isWrong) in [("1 play, 4:13", true), ("3:39", true), ("Queen, 2.7B plays, 1:05:55", true),
+                                  ("Queen", false), ("Blink-182", false), ("Polo & Pan, 1:1", false), ("", false)] {
+            let song = DownloadedSong(videoID: "a", title: "A", artist: artist)
+            #expect(song.hasWrongArtist == isWrong, "\(artist)")
+        }
+        var index = DownloadIndex()
+        for id in ["a", "b"] {
+            index.songs[id] = DownloadedSong(videoID: id, title: id, artist: id == "a" ? "1 play, 4:13" : "Marsh")
+            index.items.append(DownloadItem(id: id, kind: .song, title: id, subtitle: index.songs[id]?.artist ?? "",
+                                            videoIDs: [id]))
+        }
+        #expect(index.wrongArtists.map(\.item.id) == ["a"], "a right one isn't asked for")
+        #expect(index.wrongArtists.first?.songs == ["a"])
+        index.setArtists(["a": [BrowseLink(name: "kiskadee", browseID: "UC1"),
+                                BrowseLink(name: "Ren Ocean", browseID: "UC2")]])
+        #expect(index.songs["a"]?.artist == "kiskadee, Ren Ocean")
+        #expect(index.songs["a"]?.artists?.map(\.browseID) == ["UC1", "UC2"])
+        #expect(index.wrongArtists.isEmpty, "asked for once")
+        #expect(index.items.map(\.subtitle) == ["kiskadee, Ren Ocean", "Marsh"], "a right one stays")
+    }
+
     @Test func anIndexThatCantBeReadIsKept() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

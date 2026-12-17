@@ -25,6 +25,9 @@ struct DownloadedSong: Codable, Hashable, Sendable {
 }
 
 extension DownloadedSong {
+    /// Saved by ytms 0.0.11 or older, which took an album row's plays and length for who it's by ("1 play, 4:13").
+    var hasWrongArtist: Bool { artists == nil && artist.contains(/(^|, )\d+(:\d\d){1,2}$/) }
+
     init(_ track: Track) {
         self.init(videoID: track.videoID, title: track.title,
                   artist: track.artists.map(\.name).joined(separator: ", "), album: track.album?.name,

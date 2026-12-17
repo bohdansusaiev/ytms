@@ -270,7 +270,7 @@ final class Downloads {
         }
     }
 
-    /// A playlist's songs, every page, as its page loads them.
+    /// An album's or a playlist's songs, every page, as its page loads them.
     private static func tracks(of browseID: String) async throws -> [Track] {
         let first = try await ytm.collection(browseID)
         var tracks = first.tracks, token = first.continuation
@@ -306,5 +306,43 @@ final class Downloads {
     private static func unique(_ ids: [String]) -> [String] {
         var seen = Set<String>()
         return ids.filter { seen.insert($0).inserted }
+    }
+}
+
+// Songs saved by ytms 0.0.11 or older.
+extension Downloads {
+    /// Asks who songs saved with a wrong artist are by: once, a request for each row that has some. Their files keep
+    /// the names they have. Only the names found are set on the main thread.
+    func repairArtists() async {
+        let rows = await Self.wrongArtists(in: index)
+        guard !rows.isEmpty else { return }
+        devLog("downloads: wrong artists, rows to repair: \(rows.count)")
+        var repaired = 0, failed = 0
+        for row in rows where row.songs.contains(where: { index.songs[$0]?.hasWrongArtist == true }) {
+            guard let artists = await Self.artists(of: row.songs, in: row.item) else {
+                failed += 1
+                continue
+            }
+            if !artists.isEmpty { index.setArtists(artists) }
+            repaired += artists.count
+        }
+        devLog("downloads: wrong artists, songs repaired: \(repaired), rows failed: \(failed)")
+    }
+
+    @concurrent nonisolated private static func wrongArtists(
+        in index: DownloadIndex
+    ) async -> [(item: DownloadItem, songs: Set<String>)] {
+        index.wrongArtists
+    }
+
+    /// Who `songs` of a row are by; nil when YouTube Music can't be asked.
+    @concurrent nonisolated private static func artists(of songs: Set<String>,
+                                                        in item: DownloadItem) async -> [String: [BrowseLink]]? {
+        let tracks = item.kind == .song ? try? await ytm.radio(videoID: item.id).tracks   // the song itself first
+            : try? await tracks(of: item.id)
+        return tracks.map { tracks in
+            Dictionary(tracks.filter { songs.contains($0.videoID) && !$0.artists.isEmpty }
+                .map { ($0.videoID, $0.artists) }, uniquingKeysWith: { first, _ in first })
+        }
     }
 }
