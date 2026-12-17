@@ -31,8 +31,11 @@ struct SongTableRow: View {
     @Environment(\.playOrigin) private var origin
     @Environment(\.page) private var page
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage("accent") private var accent = AccentChoice.red
     @State private var hovering = false
+    /// Its "…" stays once shown: its menu can be open with the pointer gone from the row.
+    @State private var wasHovered = false
 
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
@@ -76,18 +79,23 @@ struct SongTableRow: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .lineLimit(1)
-            Menu {
-                menu.environment(\.playlistRowShaping, shaping)
-            } label: {
-                Label("More", systemImage: "ellipsis")
+            // An AppKit button, a good part of what a row costs to build: only once the row needs it.
+            if wasHovered || isCurrent || voiceOver {
+                Menu {
+                    menu.environment(\.playlistRowShaping, shaping)
+                } label: {
+                    Label("More", systemImage: "ellipsis")
+                }
+                .labelStyle(.iconOnly)
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .foregroundStyle(.secondary)
+                .frame(width: 24)
+                .opacity(hovering || isCurrent ? 1 : 0)
+            } else {
+                Color.clear.frame(width: 24)
             }
-            .labelStyle(.iconOnly)
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
-            .menuIndicator(.hidden)
-            .foregroundStyle(.secondary)
-            .frame(width: 24)
-            .opacity(hovering || isCurrent ? 1 : 0)
         }
         .padding(.horizontal, 10)
         .frame(height: number == nil ? 46 : 38)
@@ -95,7 +103,10 @@ struct SongTableRow: View {
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
         .onTapGesture(perform: click)
-        .onHover { hovering = $0 }
+        .onHover {
+            hovering = $0
+            if $0 { wasHovered = true }
+        }
         .contextMenu { menu.environment(\.playlistRowShaping, shaping.map { PlaylistRowShaping(songs: $0.songs,
                                                                                               chosen: $0.chosen,
                                                                                               showsKeys: true) }) }
