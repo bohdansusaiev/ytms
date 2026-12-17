@@ -89,6 +89,18 @@ struct PlayerTests {
         try await hears("a", player)
     }
 
+    /// The end of a song shorter than the fade into it went unnoticed, and the music stopped there.
+    @Test(arguments: [false, true]) func aSongShorterThanItsFade(skips: Bool) async throws {
+        let player = try await makePlayer(["a": 4, "b": skips ? 0.5 : 1, "c": 8])
+        keepingDefaults { player.settings.length = 3 }
+        player.play(["a", "b", "c"].map(song))
+        try await ready(player)
+        if skips { player.next() }   // 0.8 s
+        try await wait { player.current?.videoID != "a" }
+        #expect(player.current?.videoID == "b", "it's heard, not over before it's shown")
+        try await hears("c", player)
+    }
+
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
     @Test(arguments: [false, true]) func previousStillComes(atTheEnd: Bool) async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])

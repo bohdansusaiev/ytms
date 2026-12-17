@@ -306,9 +306,7 @@ extension Player {
             self.askedAt = nil
             if let was = OutputBuffer.lengthen() { devLog("audio cycle \(was) → \(OutputBuffer.frames) frames") }
         }
-        let end = item.forwardPlaybackEndTime
-        let total = end.isNumeric ? end.seconds : item.duration.seconds
-        if total.isFinite, total > 0, total != duration {
+        if let total = length(of: item), total != duration {
             duration = total
             publishNowPlaying()
         }
@@ -317,16 +315,26 @@ extension Player {
         let left = (musicEnd - position) / Double(sound.speed)   // seconds, at this speed
         guard fade == nil, isPlaying, let ready, let i = index, duration > 0 else { return }
         let sameAlbum = sameAlbum(i, ready.index)
-        // Whether AirPlay rules the fade out (`fadeSettings` asks each deck) only once one could start.
-        guard let length = Crossfade.length(reason: .natural, settings: settings, sameAlbum: sameAlbum),
-              left <= length, Crossfade.length(reason: .natural, settings: fadeSettings, sameAlbum: sameAlbum) != nil
+        // At most half the song coming in, or a short one would be over before it's shown. That, and whether AirPlay
+        // rules the fade out (`fadeSettings` asks each deck), only once one could start.
+        guard let length = Crossfade.length(reason: .natural, settings: settings, sameAlbum: sameAlbum), left <= length,
+              left <= (self.length(of: decks[ready.deck].currentItem) ?? .infinity) / 2 / Double(sound.speed),
+              Crossfade.length(reason: .natural, settings: fadeSettings, sameAlbum: sameAlbum) != nil
         else { return }
         crossfade(to: ready, length: max(0.1, left))
     }
 
+    /// Nil until it's known.
+    private func length(of item: AVPlayerItem?) -> Double? {
+        guard let item else { return nil }
+        let end = item.forwardPlaybackEndTime, seconds = end.isNumeric ? end.seconds : item.duration.seconds
+        return seconds.isFinite && seconds > 0 ? seconds : nil
+    }
+
     private func itemEnded(_ item: ObjectIdentifier) {
-        guard let current = decks[active].currentItem, ObjectIdentifier(current) == item, fade == nil,
-              resolvingPrevious == nil else { return }
+        // A song can be shorter than the fade into it.
+        if let fade, holds(item, on: fade.toDeck) { finishFade() }
+        guard holds(item, on: active), fade == nil, resolvingPrevious == nil else { return }
         if let ready {
             cut(to: ready)   // gapless: the next song is already loaded
         } else if let n = nextIndex() {
