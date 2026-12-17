@@ -45,6 +45,20 @@ jobs:
           xcode-version: latest-stable
       - name: Test
         run: swift test
+      # Here, not in a job of its own: Mac runners are scarce, and this one has what they're built from.
+      - name: Give the runner an audio output
+        # It has none, and a song's clock only runs on one.
+        run: brew install blackhole-2ch && sudo killall -9 coreaudiod
+      - name: End-to-end tests
+        run: ./scripts/e2e.sh
+        timeout-minutes: 15
+      - name: Keep the app's logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-logs
+          path: dist/e2e-logs
+          if-no-files-found: ignore
 
   lint:
     name: Lint
