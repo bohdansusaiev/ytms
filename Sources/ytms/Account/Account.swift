@@ -36,6 +36,8 @@ final class Account {
         didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist), asOf: nil) }
     }
     private var changedPlaylists = ChangedPlaylists()
+    /// The order YouTube Music lists them in, by its Sort menu's name; nil until they've loaded.
+    private(set) var playlistOrder: String?
     let library = LibraryIndex()
     /// How old the library index may be at launch before it's read again.
     private static let libraryAge: TimeInterval = 6 * 60 * 60
@@ -330,10 +332,12 @@ extension Account {
         let (cards, sort) = try await ytm.playlists()
         try Task.checkCancellation()   // another account since
         guard session === owner, restrictedMode == mode else { throw CancellationError() }
-        changedPlaylists.listedByChange = sort?.title == "Recently saved"
+        playlistOrder = sort?.title
+        changedPlaylists.listedByChange = playlistOrder == "Recently saved"
         let lists = cards.filter { $0.browseID != "VLLM" }
         saver.listed(lists, after: playlists)
         playlists = changedPlaylists.first(in: lists)
+        devLog("read \(playlists.count) playlists")
     }
 
     /// The sidebar's Refresh, for changes made on a phone or the web. The playlists stay listed meanwhile.
@@ -344,7 +348,6 @@ extension Account {
         let owner = session
         do {
             try await loadPlaylists()
-            devLog("refreshed \(playlists.count) playlists")
         } catch {
             if session === owner, !(error is CancellationError) { fail("refresh playlists", error) }
         }

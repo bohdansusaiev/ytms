@@ -97,7 +97,7 @@ struct LibraryView: View {
     private var controls: some View {
         HStack(spacing: 16) {
             if let sorts = page?.sorts, !sorts.isEmpty {
-                LibrarySortPicker(sorts: sorts, selection: $sort)
+                LibrarySortPicker(sorts: sorts, title: \.title, selection: $sort)
             }
             if section == .artists {
                 Toggle("Subscribed", isOn: $filterSubscribed)

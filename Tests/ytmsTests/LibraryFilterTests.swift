@@ -44,6 +44,7 @@ struct LibraryFilterTests {
         #expect(LibraryFilter.allowsDateGrouping(for: "Recently saved"))
         #expect(!LibraryFilter.allowsDateGrouping(for: "A to Z"))
         #expect(SearchContext(for: .allSongs) == SearchContext(scope: .library, filter: .songs))
+        #expect(SearchContext(for: .playlists) == SearchContext(scope: .library, filter: .playlists))
     }
 
     @Test func sortingTakesInWhatIsntSaved() {

@@ -46,8 +46,9 @@ struct Sidebar: View {
                     row(.home, "Home", "house")
                     row(.explore, "Explore", "safari")
                     if account.isSignedIn {
+                        row(.playlists, "Playlists", "square.grid.2x2")
                         heading("Library")
-                        row(.allSongs, "All Songs", "music.note")
+                        row(.allSongs, "Songs", "music.note")
                         row(.liked, "Liked Songs", "hand.thumbsup")
                         row(.albums, "Albums", "opticaldisc")
                         row(.artists, "Artists", "person")

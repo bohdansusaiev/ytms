@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SidebarItem: Hashable, Codable {
-    case home, explore, allSongs, liked, albums, artists, history, downloads, search
+    case home, explore, playlists, allSongs, liked, albums, artists, history, downloads, search
     /// An album (`MPREb_…`) or a playlist (`VL…`).
     case collection(String)
     /// An artist (`UC…`).
@@ -350,6 +350,8 @@ private extension RootView {
             // Signing in or out, or another account, reloads Home, as does Restricted Mode.
             let owner = account.homeOwner
             HomeView(owner: owner, feed: account.library.homeFeed(of: owner)).id(owner)
+        case .playlists:
+            PlaylistsView()
         case .allSongs:
             AllSongsView()
         case .liked:

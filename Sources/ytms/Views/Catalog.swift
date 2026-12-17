@@ -169,6 +169,8 @@ struct CardView: View {
     var alignment: HorizontalAlignment = .leading
     /// Hides the subtitle line (used for Library Artists when not sorted by Most songs).
     var hidesSubtitle = false
+    /// Off where something over the card lifts with it: then the two go in one `CardHover`.
+    var lifts = true
 
     var body: some View {
         VStack(alignment: alignment, spacing: 5) {
@@ -187,7 +189,7 @@ struct CardView: View {
             .frame(minHeight: aspectRatio > 1 ? 49 : nil, alignment: .top)
         }
         .frame(width: size)
-        .modifier(CardHover())
+        .modifier(CardHover(isOn: lifts))
     }
 
     @ViewBuilder private var art: some View {
@@ -221,6 +223,8 @@ struct CardView: View {
                         .padding(6)
                 }
             }
+        } else if url == nil, item.page == .liked {
+            LikedSongsCover()
         } else {
             // A row's artist picture (the Library's) is at most 120 px: ask for the card's size.
             ArtworkView(url: item.isArtist ? url?.artwork(size: 400) : url)
@@ -230,16 +234,18 @@ struct CardView: View {
 
 /// Lifts a card a little under the pointer, with a springy settle.
 struct CardHover: ViewModifier {
+    var isOn = true
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let lifted = isOn && hovering && !reduceMotion
         content
             // Only the card's own frame takes the pointer (and clicks): its filled picture runs past
             // it, invisibly once clipped, and stole the hover from the card before.
             .contentShape(.rect)
-            .scaleEffect(hovering && !reduceMotion ? 1.025 : 1)
-            .offset(y: hovering && !reduceMotion ? -3 : 0)
+            .scaleEffect(lifted ? 1.025 : 1)
+            .offset(y: lifted ? -3 : 0)
             .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
             .onHover { hovering = $0 }
     }

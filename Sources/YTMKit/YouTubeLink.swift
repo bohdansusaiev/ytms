@@ -115,10 +115,7 @@ extension YTMClient {
             guard let first = queue.first else { throw YTMError.badResponse("no mix at \(id)") }
             return LinkTarget(item: .track(first), start: nil, queue: queue)
         case .playlist(let id):
-            let page = try await collection("VL" + id)
-            let card = PlaylistCard(browseID: "VL" + id, title: page.title, subtitle: page.subtitle,
-                                    thumbnails: page.thumbnails)
-            return LinkTarget(item: .playlist(card), start: nil, queue: page.tracks, continuation: page.continuation)
+            return try await open(playlist: "VL" + id)
         case .album(let id):
             let page = try await collection(id)
             let card = AlbumCard(browseID: id, title: page.title, subtitle: page.subtitle, artists: page.artists,
@@ -131,6 +128,14 @@ extension YTMClient {
         case .handle(let handle):
             return try await open(.artist(try await browseID(at: "https://music.youtube.com/@" + handle)))
         }
+    }
+
+    /// A playlist (`VL…`), ready to play.
+    public func open(playlist browseID: String) async throws -> LinkTarget {
+        let page = try await collection(browseID)
+        let card = PlaylistCard(browseID: browseID, title: page.title, subtitle: page.subtitle,
+                                thumbnails: page.thumbnails)
+        return LinkTarget(item: .playlist(card), start: nil, queue: page.tracks, continuation: page.continuation)
     }
 
     /// The page (`browseId`) YouTube Music opens for `url`: an `@handle`'s channel, an album's list's album.

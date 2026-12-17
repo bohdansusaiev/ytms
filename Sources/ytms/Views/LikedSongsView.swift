@@ -74,7 +74,7 @@ struct CollectionHeader: View {
     /// The account's own playlist: who sees it, a pencil for Edit Details beside "…" (whose menu has it too, with
     /// Copy Link and Share), and YouTube Music's Sort menu at the row's end.
     var own: PlaylistSongs?
-    /// All Songs: the Group menu at the row's end, by date or not.
+    /// Songs: the Group menu at the row's end, by date or not.
     var groupsByDate: Binding<Bool>?
     /// The account's own playlist: Add Songs goes to the search under its songs.
     var addSongs: (() -> Void)?

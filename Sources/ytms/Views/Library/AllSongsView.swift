@@ -1,6 +1,7 @@
 import SwiftUI
 import YTMKit
 
+/// Library › Songs: the songs saved to the library, which YouTube Music calls just Songs.
 struct AllSongsView: View {
     @Environment(Account.self) private var account
     @AppStorage("groupsSongsByDate") private var groupByDate = false
@@ -18,12 +19,20 @@ struct AllSongsView: View {
         let hasSnapshot = account.library.sections[.songs] != nil
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                CollectionHeader(kicker: "Library", title: "All Songs",
+                CollectionHeader(kicker: "Library", title: "Songs",
                                  art: tracks.first?.thumbnails.url(atLeast: 400),
-                                 summary: tracks.summary, tracks: tracks, source: "All Songs",
+                                 summary: tracks.summary, tracks: tracks, source: "Songs",
                                  groupsByDate: $groupByDate)
                     .padding(.bottom, 16)
-                SongTable(tracks: tracks, source: "All Songs", selection: $selection, dateHeadings: headings)
+                if !tracks.isEmpty {
+                    Text("""
+                        Songs you’ve saved to your library. Songs you’ve only liked or put in a playlist are in \
+                        Liked Songs and Playlists.
+                        """)
+                        .foregroundStyle(.secondary)
+                        .padding(.bottom, 12)
+                }
+                SongTable(tracks: tracks, source: "Songs", selection: $selection, dateHeadings: headings)
             }
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
@@ -36,7 +45,7 @@ struct AllSongsView: View {
                 ContentUnavailableView("Sign in to see your library", systemImage: "music.note",
                                        description: Text("Use the account button in the toolbar."))
             } else if let error, !hasSnapshot {
-                ContentUnavailableView("Couldn't load All Songs", systemImage: "wifi.exclamationmark",
+                ContentUnavailableView("Couldn't load Songs", systemImage: "wifi.exclamationmark",
                                        description: Text(error))
             } else if !hasSnapshot && loading {
                 ProgressView()
@@ -44,7 +53,7 @@ struct AllSongsView: View {
                 ContentUnavailableView("No songs in your library yet", systemImage: "music.note")
             }
         }
-        .navigationTitle("All Songs")
+        .navigationTitle("Songs")
         .task(id: account.identity) {
             error = nil
             guard account.isSignedIn else { return }

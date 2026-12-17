@@ -266,7 +266,7 @@ enum LibraryFilter {
 
     /// YouTube Music sorted only what's saved, so A to Z is done again over the lot. What the other orders go by (when
     /// it was saved, how many songs) only it knows: there the rest comes after.
-    private static func sorted(_ items: [ShelfItem], by sortTitle: String?) -> [ShelfItem] {
+    static func sorted(_ items: [ShelfItem], by sortTitle: String?) -> [ShelfItem] {
         let order: ComparisonResult
         switch sortTitle?.lowercased() {
         case "a to z": order = .orderedAscending

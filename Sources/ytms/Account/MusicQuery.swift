@@ -31,6 +31,7 @@ struct SearchContext: Hashable, Sendable {
         switch page {
         case .history: self.init(scope: .history)
         case .allSongs: self.init(scope: .library, filter: .songs)
+        case .playlists: self.init(scope: .library, filter: .playlists)
         case .artists: self.init(scope: .library, filter: .artists)
         case .albums: self.init(scope: .library, filter: .albums)
         case .downloads: self.init(scope: .downloads)
@@ -47,6 +48,7 @@ struct SearchContext: Hashable, Sendable {
         case (.library, .artists): String(localized: "Search Library Artists")
         case (.library, .albums): String(localized: "Search Library Albums")
         case (.library, .songs): String(localized: "Search Library Songs")
+        case (.library, .playlists): String(localized: "Search Library Playlists")
         case (.library, _): String(localized: "Search My Library")
         case (.everywhere, _): String(localized: "Songs, albums, artists")
         }
