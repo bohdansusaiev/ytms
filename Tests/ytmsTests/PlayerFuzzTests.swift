@@ -79,7 +79,6 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
         }, musicEdge: { stream, atEnd in
             silentEdges ? (atEnd ? stream.duration.map { $0 - 0.3 } : 0.3) : nil
         })
-        player.volume = 0
         self.fuzz = fuzz
         keepingDefaults { player.autoplay = self.fuzz.chance(50) }
     }
@@ -325,6 +324,8 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
                 "the clock runs"
             } else if abs(heard[0].currentTime().seconds - player.position) > 0.5 {
                 "the clock is the song's"
+            } else if heard[0].volume != 1 {   // the files are silent: nobody hears it
+                "the song is at full volume"
             } else if player.duration != length(player.current) {
                 "the length is the song's"
             } else { "" }

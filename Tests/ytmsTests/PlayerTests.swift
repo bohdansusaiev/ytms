@@ -73,6 +73,16 @@ struct PlayerTests {
         #expect(player.lastError == nil)
     }
 
+    /// Next twice, onto the last song: nothing comes after it to put its volume right.
+    @Test func aFadeCutShortEndsAtFullVolume() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8])
+        player.play(["a", "b"].map(song))
+        try await ready(player)
+        player.next()
+        player.next()
+        try await hears("b", player)
+    }
+
     /// It started at the beginning all the same.
     @Test func aSeekWhileTheSongIsLoadingIsKept() async throws {
         let player = try await makePlayer(["a": 9], wait: ["a": 300])
@@ -168,7 +178,6 @@ struct PlayerTests {
             guard online.withLock(\.self) else { throw YTMError.unplayable("offline") }
             return .local(file, duration: 8, loudnessDb: nil)
         })
-        player.volume = 0
         player.play([song("a")])
         try await wait { player.lastError != nil }
         online.withLock { $0 = true }
@@ -182,7 +191,7 @@ struct PlayerTests {
         let player = try await makePlayer(["a": 1])
         player.play([song("a")])
         try await wait { !player.isPlaying }
-        #expect(player.position == 0)
+        #expect(!player.isPlaying && player.position == 0)
         player.togglePlay()
         try await hears("a", player)
     }
@@ -197,6 +206,7 @@ struct PlayerTests {
         if adds { player.addToQueue([song("c")]) } else { player.repeatAll = false }
         try await wait { player.current?.videoID != "b" || !player.isPlaying }
         #expect(player.current?.videoID == (adds ? "c" : "b"))
+        #expect(player.isPlaying == adds)
     }
 
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
@@ -227,17 +237,19 @@ struct PlayerTests {
 
     // MARK: - Helpers
 
-    /// The song plays: it's the one shown, its deck's the only one that runs, and the playhead moves.
+    /// The song plays: it's the one shown, its deck's the only one that runs, at full volume, and the playhead moves.
     private func hears(_ id: String, _ player: Player) async throws {
         var last = Double.infinity, runs = false
         try await wait {
             defer { last = player.position }
+            let heard = player.decks.filter { $0.rate > 0 }
             runs = player.current?.videoID == id && player.fade == nil && player.isPlaying && player.position > last
-                && player.decks.filter { $0.rate > 0 }.map { $0.currentTime().seconds }
-                    .allSatisfy { abs($0 - player.position) < 0.5 }
+                && heard.count == 1 && heard[0].volume == 1
+                && abs(heard[0].currentTime().seconds - player.position) < 0.5
             return runs
         }
-        #expect(runs, "\(player.current?.videoID ?? "nothing") at \(player.position), playing: \(player.isPlaying)")
+        let decks = player.decks.map { "rate \($0.rate) volume \($0.volume) at \($0.currentTime().seconds)" }
+        #expect(runs, "\(player.current?.videoID ?? "nothing") at \(player.position), playing: \(player.isPlaying), \(decks)")
     }
 
     /// Both decks have their song: a fade can start.
@@ -265,8 +277,7 @@ struct PlayerTests {
             try await Task.sleep(for: .milliseconds(wait[id] ?? 0))
             return songs[id]!
         }, radio: radio)
-        player.volume = 0
-        return player
+        return player   // at full volume: the files are silent
     }
 }
 
