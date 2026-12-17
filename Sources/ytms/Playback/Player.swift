@@ -413,6 +413,7 @@ extension Player {
 
     /// Starts the ready deck at once, no fade.
     private func cut(to target: (index: Int, deck: Int)) {
+        generation += 1
         clear(deck: active)
         show(target.index, on: target.deck)
         ready = nil
@@ -435,6 +436,7 @@ extension Player {
     // move to AVAudioMix volume ramps or the tap if it ever stutters under load.
     private func crossfade(to target: (index: Int, deck: Int), length: Double) {
         let from = active
+        generation += 1
         ready = nil
         devLog(String(format: "crossfade %.1fs into ", length) + queue[target.index].logged)
         fade = Fade(to: target.index, length: length, fromDeck: from, toDeck: target.deck)

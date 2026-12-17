@@ -44,6 +44,16 @@ struct PlayerTests {
         try await hears("b", player)
     }
 
+    /// A song that came late took the deck of the one skipped to meanwhile.
+    @Test func nextWhileASongIsLoading() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])
+        player.play(["a", "b"].map(song))
+        player.addToQueue([song("c")])   // b is ready before a
+        try await wait { player.decks.contains { $0.currentItem != nil } }
+        player.next()
+        try await hears("b", player)
+    }
+
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
     @Test(arguments: [false, true]) func previousStillComes(atTheEnd: Bool) async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])
