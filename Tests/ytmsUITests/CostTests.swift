@@ -18,7 +18,7 @@ extension WindowTests {
     /// same: it was a quarter of the time Liked Songs took to open.
     @Test(arguments: ["songs", "liked"]) func rowsHoldNoHiddenControls(page: String) async throws {
         try await TestWindow.with(Self.library(of: 60)) { ytms in
-            func views(_ view: NSView) -> Int { view.subviews.reduce(1) { $0 + views($1) } }
+            @MainActor func views(_ view: NSView) -> Int { view.subviews.reduce(1) { $0 + views($1) } }
             try await ytms.open(page)
             let rows = try await ytms.pageElements.all.filter { $0.label.hasPrefix("Song ") && $0.role == "Button" }.count
             #expect(rows > 8)
