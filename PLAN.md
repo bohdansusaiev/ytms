@@ -159,6 +159,7 @@ How it should look and behave, and the checks for a change, are in [`DESIGN.md`]
 | Mini player, square or strip, floats on top, ⌥⌘M | `NSPanel` |
 | Dock menu (Pause, Next, Like, Start radio, Crossfade) | `applicationDockMenu` |
 | Dock icon while a song plays: a play badge, moving bars or the Y with bars | `NSDockTile.contentView` |
+| Menu bar icon while a song plays: the Y with a play triangle | `AppMark`, a template `NSImage` |
 | Menus and shortcuts: Space, ⌘→/⌘←, ⌘↑/⌘↓, ⌘L (go to current), ⌘R (repeat), ⌘F | SwiftUI `Commands` |
 | Global hotkeys | `RegisterEventHotKey` |
 | Song-change banner, only when ytms is in the background | `UserNotifications` |
