@@ -14,6 +14,8 @@ struct LibraryView: View {
     @State private var sort: LibrarySort?
     /// The order to load; nil for YouTube Music's.
     @State private var requested: LibrarySort?
+    /// An order was picked on this visit: what's kept is in another one.
+    @State private var resorted = false
     @State private var error: String?
     @State private var filterSubscribed = false
     /// On for Albums: without it, every album one of the library's songs is from shows too.
@@ -148,6 +150,7 @@ struct LibraryView: View {
     private func resort() {
         guard let sort, sort != (requested ?? page?.sort) else { return }
         picked = sort.title
+        resorted = true
         requested = sort
     }
 
@@ -173,7 +176,11 @@ struct LibraryView: View {
         page = first
         sort = first.sort
         guard account.library.edits[section] == edits else { return }
-        items = first.items
+        // What's kept from last time shows until all of it has come: cut to its first page, a page that's scrolled down
+        // would jump up.
+        let showsKept = !resorted && account.library.sections[section]?.isEmpty == false
+        var all = first.items
+        if !showsKept { items = all }
         var token = first.continuation
         // ponytail: up to 50 more pages, one after another, as CollectionView; load on scroll if
         // bigger libraries show up. One failing leaves what came.
@@ -181,12 +188,13 @@ struct LibraryView: View {
             guard let next = token, let more = try? await ytm.library(continuation: next), !Task.isCancelled
             else { break }
             guard account.library.edits[section] == edits else { return }
-            items = (items + more.items).uniqued(by: \.id)   // one can come on two pages: a blank card
+            all = (all + more.items).uniqued(by: \.id)   // one can come on two pages: a blank card
+            if !showsKept { items = all }
             token = more.continuation
         }
         // Only a whole library goes in the index: what a short one lacks would count as newly saved the next time.
         if token == nil, !Task.isCancelled {
-            account.library.replace(section, with: items, asOf: edits)
+            account.library.replace(section, with: all, asOf: edits)
             items = []
         }
     }
