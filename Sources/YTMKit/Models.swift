@@ -128,12 +128,22 @@ public struct BrowseButton: Sendable, Hashable, Codable {
     public let icon: String?
 }
 
-public enum ShelfItem: Sendable, Hashable, Codable {
+public enum ShelfItem: Sendable, Hashable, Identifiable, Codable {
     case track(Track)
     case album(AlbumCard)
     case playlist(PlaylistCard)
     case artist(ArtistCard)
     case button(BrowseButton)
+
+    public var id: String {
+        switch self {
+        case .track(let t): "t" + t.videoID
+        case .album(let a): "a" + a.browseID
+        case .playlist(let p): "p" + p.browseID
+        case .artist(let a): "r" + a.browseID
+        case .button(let b): "b" + b.browseID + (b.params ?? "")
+        }
+    }
 }
 
 public struct Shelf: Sendable, Hashable, Identifiable, Codable {
@@ -152,7 +162,8 @@ public struct Shelf: Sendable, Hashable, Identifiable, Codable {
 
     public init(title: String?, items: [ShelfItem], seeAll: SeeAll? = nil) {
         self.title = title
-        self.items = items
+        // Each once, as a page's lists go by `id`: YouTube Music can list one twice, which left a blank card.
+        self.items = items.uniqued(by: \.id)
         self.seeAll = seeAll
     }
 }

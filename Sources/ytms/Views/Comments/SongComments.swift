@@ -142,7 +142,8 @@ final class SongComments {
         let videoID = videoID
         let page = try? await ytm.comments(token)
         guard videoID == self.videoID else { return }
-        threads[commentID]?.replies += page?.comments ?? []
+        // Each once: a reply just posted here can be among YouTube's next ones too.
+        threads[commentID]?.replies = ((threads[commentID]?.replies ?? []) + (page?.comments ?? [])).uniqued(by: \.id)
         threads[commentID]?.continuation = page?.continuation ?? (page == nil ? token : nil)   // failed: offer it again
         threads[commentID]?.isLoading = false
     }

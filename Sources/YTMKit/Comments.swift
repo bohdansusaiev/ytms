@@ -170,7 +170,7 @@ extension Pages {
             sorts: sorts,
             createParams: header["createRenderer"].first("createCommentParams")?.string,
             emojis: emojis,
-            comments: items.compactMap { comment($0["commentThreadRenderer"], entities) },
+            comments: items.compactMap { comment($0["commentThreadRenderer"], entities) }.uniqued(by: \.id),
             continuation: items.lazy.compactMap { continuationToken($0["continuationItemRenderer"]) }.first)
     }
 

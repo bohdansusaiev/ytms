@@ -180,7 +180,7 @@ extension Pages {
         let shelf = first.isNull ? v["continuationContents"]["musicShelfContinuation"] : first
         let tracks = shelf["contents"].array.compactMap { row -> Track? in
             if case .track(let track)? = item(row, labelled: false) { track } else { nil }
-        }
+        }.uniqued(by: \.videoID)
         return PlaylistSuggestions(tracks: tracks,
                                    refresh: shelf["continuations"][0]["reloadContinuationData"]["continuation"].string)
     }

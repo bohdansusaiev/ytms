@@ -13,7 +13,7 @@ enum Pages {
             guard let title = text(r["text"]), let params = r["navigationEndpoint"]["browseEndpoint"]["params"].string
             else { return nil }
             return MoodChip(title: title, params: params)
-        }
+        }.uniqued(by: \.params)
         return HomePage(chips: chips, shelves: shelves(list["contents"]), continuation: nextToken(list))
     }
 
@@ -59,7 +59,8 @@ enum Pages {
         let queries = rows.compactMap { row in
             text(row["searchSuggestionRenderer"]["suggestion"]) ?? text(row["historySuggestionRenderer"]["suggestion"])
         }
-        return SearchSuggestions(queries: queries, hits: rows.compactMap { item($0, labelled: true) })
+        return SearchSuggestions(queries: queries.uniqued(by: \.self),
+                                 hits: rows.compactMap { item($0, labelled: true) }.uniqued(by: \.id))
     }
 
     /// A `search` answer to a filtered search's continuation token: its rows as one untitled

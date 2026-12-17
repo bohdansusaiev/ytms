@@ -118,7 +118,7 @@ extension Pages {
     private static func libraryPage(_ envelope: LibraryEnvelope,
                                     item: (JSON) -> ShelfItem? = libraryItem) -> LibraryPage {
         let entries = envelope.shelf["items"].array + envelope.shelf["contents"].array + envelope.appended
-        let items = entries.compactMap(item)
+        let items = entries.compactMap(item).uniqued(by: \.id)
         let button = envelope.list["header"]["musicSideAlignedItemRenderer"]["endItems"][0][
             "musicSortFilterButtonRenderer"
         ]

@@ -27,7 +27,7 @@ extension Pages {
             let items = shelf["contents"].array.compactMap { row -> HistoryItem? in
                 guard case .track(let track)? = item(row, labelled: false) else { return nil }
                 return HistoryItem(track: track, feedbackToken: removalToken(row["musicResponsiveListItemRenderer"]))
-            }
+            }.uniqued(by: \.id)
             return items.isEmpty ? nil : HistorySection(title: text(shelf["title"]) ?? "", items: items)
         }
     }

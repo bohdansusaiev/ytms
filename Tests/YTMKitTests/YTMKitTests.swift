@@ -131,6 +131,32 @@ func fixture(_ name: String) throws -> JSON {
         #expect(["nan min", "-1 hr"].compactMap(Pages.parseSpokenDuration).isEmpty)
         #expect(JSON.string("nan").double == nil)
     }
+
+    /// The app's lists go by what a thing is: one listed twice left a blank card, row or comment.
+    @Test func whatIsListedTwiceIsShownOnce() throws {
+        func twice(_ v: JSON) -> JSON {
+            switch v {
+            case .array(let list): .array(list.flatMap { [twice($0), twice($0)] })
+            case .object(let object): .object(object.mapValues(twice))
+            default: v
+            }
+        }
+        func items(_ shelves: [Shelf]) -> [String]? { shelves.first?.items.map(\.id) }
+
+        let home = try fixture("home"), search = try fixture("search"), albums = try fixture("library_albums")
+        #expect(Pages.home(twice(home)).chips.map(\.params) == Pages.home(home).chips.map(\.params))
+        #expect(items(Pages.home(twice(home)).shelves) == items(Pages.home(home).shelves))
+        #expect(items(Pages.search(twice(search), filtered: false).sections)
+            == items(Pages.search(search, filtered: false).sections))
+        #expect(Pages.library(twice(albums)).items.map(\.id) == Pages.library(albums).items.map(\.id))
+
+        let comments = try fixture("comments"), history = try fixture("history")
+        let suggestions = try fixture("playlist_suggestions")
+        #expect(Pages.comments(twice(comments)).comments.map(\.id) == Pages.comments(comments).comments.map(\.id))
+        #expect(Pages.history(twice(history))[0].items.map(\.id) == Pages.history(history)[0].items.map(\.id))
+        #expect(Pages.suggestions(twice(suggestions)).tracks.map(\.id)
+            == Pages.suggestions(suggestions).tracks.map(\.id))
+    }
 }
 
 @Suite struct StreamParsing {
