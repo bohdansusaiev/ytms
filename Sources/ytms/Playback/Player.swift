@@ -408,6 +408,8 @@ extension Player {
         devLog("deck \(deck) couldn't load: \(current.error?.localizedDescription ?? "no reason given")")
         if ready?.deck == deck {
             ready = nil
+        } else if let fade, deck == fade.toDeck {
+            start(fade.to)   // it's due now
         } else if deck == active, fade == nil {
             lastError = current.error?.localizedDescription ?? "This stream won't play."
             isPlaying = false

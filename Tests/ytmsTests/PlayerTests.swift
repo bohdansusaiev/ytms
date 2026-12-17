@@ -101,6 +101,17 @@ struct PlayerTests {
         try await hears("c", player)
     }
 
+    /// The next song's stream broke off as it faded in: it stood at 0:00, as if it played.
+    @Test func aSongThatWontPlayMidFade() async throws {
+        let player = try await makePlayer(["a": 9, "b": nil])
+        player.play(["a", "b"].map(song))
+        try await wait { player.decks[1].currentItem != nil }
+        player.next()   // before it's known not to play
+        #expect(player.fade != nil)
+        try await wait { player.lastError != nil }
+        #expect(player.current?.videoID == "b" && !player.isPlaying && player.lastError != nil)
+    }
+
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
     @Test(arguments: [false, true]) func previousStillComes(atTheEnd: Bool) async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])
