@@ -27,7 +27,7 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 ./scripts/lint.sh          # CI's lint: the SwiftLint .swiftlint.yml pins, strict (a warning fails)
 ```
 
-- **Layout:** `Sources/YTMKit` (protocol, no UI), `Sources/ytms` (the app), `Tests/YTMKitTests`;
+- **Layout:** `Sources/YTMKit` (protocol, no UI), `Sources/ytms` (the app), `Tests/` (what each target is for: Tests);
   `Sources/ytmsWidgets` (desktop widgets) and `Sources/WidgetShared` (shared with the app), below.
 - **Site** (ytms.kasvith.me) is a self-contained Astro + pnpm project in `site/` (see
   `site/README.md`); never add JS tooling to the repo root. `site/public/install.sh` is the
@@ -78,6 +78,23 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   `file_length`: splitting it would undo the queue's `private(set)`).
 - **Tests never hit the network.** Parsers run against real responses saved under
   `Tests/YTMKitTests/Fixtures/`; live checks are opt-in (`YTMS_LIVE=1 swift test`).
+
+## Tests
+
+`swift test` runs all but the last of these, here and on CI:
+
+| | What it does | When it fails |
+|---|---|---|
+| `YTMKitTests`, `ytmsTests` | Parsers, player and saved data, piece by piece | |
+| `ytmsUITests` | The real main window, off screen, on a pretend YouTube Music (`FakeYouTube`): what every page says (`OutlineTests`), what its controls do (`JourneyTests`), what it costs to open (`CostTests`) | An outline that was meant to change: `YTMS_RECORD=1 swift test --filter outline`, and commit the changed `Outlines/` |
+| `…FuzzTests` in all three | Made-up libraries, window sizes, moves, queues and responses, against rules that hold for all of them | `YTMS_FUZZ_SEED=<the seed it names> swift test --filter <the test>` runs that case again |
+
+- CI runs the same few seeds every time. After changing a page, a list or the player, try new ones:
+  `YTMS_FUZZ_ROUNDS=200 swift test --filter '[Ff]uzz'`.
+- A bug fixed gets a test that fails without the fix: take the fix out, see it fail, put it back. A test that was never
+  seen failing may not be able to: the first page fuzz test passed with the old freeze put back.
+- `TestWindow.settle()` is the wait in a window test: until the app has nothing left to do. Never sleep for a guess.
+- The in-process outline can't tell a SwiftUI `Menu`'s name, nor what's in the menu bar, the Dock or a menu that's open.
 
 ## Design
 

@@ -2,9 +2,9 @@ import Foundation
 
 /// Made-up cases that can be made again: a test takes a seed as its argument, so a failure names it.
 ///
-///     swift test --filter Fuzz                              # the same few cases every time, as in CI
-///     YTMS_FUZZ_ROUNDS=500 swift test --filter Fuzz         # 500 new ones for each test
-///     YTMS_FUZZ_SEED=1234 swift test --filter Fuzz          # the one a failure named
+///     swift test --filter '[Ff]uzz'       # the same few cases every time, as in CI
+///     YTMS_FUZZ_ROUNDS=500 swift test --filter '[Ff]uzz'       # 500 new ones for each test
+///     YTMS_FUZZ_SEED=1234 swift test --filter '[Ff]uzz'       # the one a failure named
 struct Fuzz: RandomNumberGenerator {
     private var state: UInt64
 
