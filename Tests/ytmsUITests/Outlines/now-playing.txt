@@ -1,0 +1,30 @@
+Button "Up Next"
+Button "Lyrics"
+Button "Comments"
+Button "Related"
+Button "AirPlay"
+  Button (no name)
+Button "Switch to Mini Player"
+StaticText = Playing from Songs
+MenuButton
+Button "Track Info"
+StaticText = Song 1
+Button "Artist 1"
+Button "Save to Playlist"
+Button "Like"
+MenuButton
+Unknown "Playback position"
+StaticText = 0:00
+StaticText = −3:01
+CheckBox "Shuffle" = 0
+Button "Previous"
+Button "Play"
+Button "Next"
+CheckBox "Repeat" = 0
+Slider "Volume" = 1
+Heading "Up Next"
+Button "Song 2, Artist 0"
+Button "Song 3, Artist 1"
+Button "Song 4, Artist 0"
+Button "Song 5, Artist 1"
+CheckBox "Autoplay" = 1

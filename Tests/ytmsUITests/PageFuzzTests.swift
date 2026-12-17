@@ -8,12 +8,24 @@ extension WindowTests {
     nonisolated static let libraryPages = ["playlists", "albums", "artists", "songs", "liked"]
     nonisolated static let otherPages = ["home", "explore", "history", "downloads", "VLPL1", "MPREb_1", "UC1"]
 
-    @Test(arguments: Fuzz.seeds(10)) func fuzzPages(seed: UInt64) async throws {
+    /// On every page, so that none waits for a seed to pick it.
+    @Test(arguments: libraryPages + otherPages + ["search"]) func noPageIsShorterWithAScrollBar(page: String) async throws {
+        try await TestWindow.with(Self.library(of: 40)) { ytms in
+            try await unlessStuck(page) {
+                if page == "search" { try await ytms.ask(["query": "1"]) } else { try await ytms.open(page) }
+                var fuzz = Fuzz(seed: 1)
+                #expect(try await expectSteadyHeight(try #require(ytms.page), of: page, ytms, &fuzz), "too tall to tell")
+            }
+        }
+    }
+
+    @Test(arguments: Fuzz.seeds(8)) func fuzzPages(seed: UInt64) async throws {
         var fuzz = Fuzz(seed: seed)
         let library = FakeYouTube.Library(&fuzz)
         let bars = fuzz.chance(75) ? NSScroller.Style.legacy : .overlay
         let size = NSSize(width: fuzz.int(980...1900), height: fuzz.int(600...1200))
-        try await TestWindow.with(library, size: size, scrollBars: bars, animates: fuzz.chance(50)) { ytms in
+        try await TestWindow.with(library, size: size, scrollBars: bars, animates: fuzz.chance(50),
+                                  player: fuzz.pick(PlayerStyle.allCases)) { ytms in
             if fuzz.chance(30) { try await ytms.ask(["upNext": true]) }
             for name in [fuzz.pick(Self.libraryPages), fuzz.pick(Self.libraryPages + Self.otherPages)] {
                 try await unlessStuck("seed \(seed), \(name), \(library.summary), \(size)") {
@@ -32,21 +44,25 @@ extension WindowTests {
         }
     }
 
-    /// A page is as tall in a short window, with a scroll bar, as in a tall one without. Where it isn't, some window
-    /// just between the two has a bar come and go without end (`SteadyScrollView`).
-    private func expectSteadyHeight(_ page: NSScrollView, of name: String, _ ytms: TestWindow, _ fuzz: inout Fuzz) async throws {
+    /// A page is as tall in a short window, with a scroll bar, as in a tall one without. Where it's shorter, as smaller
+    /// covers make it, a window just between the two has a bar come and go without end (`SteadyScrollView`). Taller,
+    /// as text that wraps makes it, the bar stays.
+    @discardableResult
+    private func expectSteadyHeight(_ page: NSScrollView, of name: String, _ ytms: TestWindow,
+                                    _ fuzz: inout Fuzz) async throws -> Bool {
         let size = ytms.window.contentLayoutRect.size
         func height() -> CGFloat { page.documentView?.frame.height ?? 0 }
         // As tall as the page and what's above it. Past a few screens it's a list, whose bar is always there.
         let whole = size.height - page.contentView.bounds.height + page.contentInsets.top + height()
-        guard whole < 3500 else { return }
+        guard whole < 3500 else { return false }
         try await ytms.resize(NSSize(width: size.width, height: whole + 60))
         let without = height()
         try await ytms.resize(NSSize(width: size.width, height: max(400, whole - 60)))
-        #expect(height() == without, "\(name) is another height with a scroll bar")
+        #expect(height() >= without, "\(name) is shorter with a scroll bar")
         // And the sizes in between, where it only just fits.
         try await ytms.resize(NSSize(width: size.width, height: whole + CGFloat(fuzz.int(-12...12))))
         try await ytms.resize(size)
+        return true
     }
 
     /// Scrolled to the end, the end stays where it is.

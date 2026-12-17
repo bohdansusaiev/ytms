@@ -26,6 +26,26 @@ extension WindowTests {
         }
     }
 
+    /// The player in each of its places, with a song in it: its controls, in a wide window and a narrow one.
+    @Test(arguments: PlayerStyle.allCases) func outlineOfThePlayer(style: PlayerStyle) async throws {
+        try await TestWindow.with(Self.small, player: style) { ytms in
+            try await ytms.open("songs")
+            try await ytms.pageElements.control("Song 1").press()
+            try await ytms.open("albums")
+            expectOutline("player-\(style)", try await ytms.elements)
+            try await ytms.resize(NSSize(width: 980, height: 700))
+            expectOutline("player-\(style)-narrow", try await ytms.elements)
+        }
+    }
+
+    @Test func outlineOfNowPlaying() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.press("Song 1", on: "songs")
+            try await ytms.press("Open Now Playing")
+            expectOutline("now-playing", try await ytms.elements)
+        }
+    }
+
     @Test(arguments: libraryPages + otherPages) func outline(page: String) async throws {
         try await TestWindow.with(Self.small) { ytms in
             try await ytms.open(page)

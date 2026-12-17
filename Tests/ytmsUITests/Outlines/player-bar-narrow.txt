@@ -1,0 +1,48 @@
+Button "Hide Sidebar"
+Button "Back"
+Button "Forward"
+Button "Settings"
+Button "Account" = Test Listener
+TextField "Search Library Albums"
+Button "Home"
+Button "Explore"
+Button "Playlists"
+Heading "Library"
+Button "Songs"
+Button "Liked Songs"
+Button "Albums"
+Button "Artists"
+Button "History"
+Button "Downloads"
+Heading "Playlists"
+Button "Playlist 1"
+Button "Playlist 2"
+Button "Playlist 3"
+Button "Playlist 4"
+Button "Playlist 5"
+Button "Playlist 6"
+Heading "Albums"
+CheckBox "Saved to library" = 1
+Button "Album 1, 2001"
+Button "Album 2, 2002"
+Button "Album 3, 2003"
+Button "Album 4, 2004"
+Button "Open Now Playing"
+StaticText = Song 1
+StaticText = Artist 1
+Button "Save to Playlist"
+Button "Like"
+CheckBox "Shuffle" = 0
+Button "Previous"
+Button "Play"
+Button "Next"
+CheckBox "Repeat" = 0
+Button "Lyrics"
+CheckBox "Up Next" = 0
+Button "Switch to Mini Player"
+Button "AirPlay"
+  Button (no name)
+Button "Volume"
+StaticText = 0:00
+Unknown "Playback position"
+StaticText = −3:01

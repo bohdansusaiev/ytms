@@ -21,9 +21,10 @@ import Testing
     /// Without `animates`, every change is there at once: half a second less for each page opened.
     static func with(_ library: FakeYouTube.Library, size: NSSize = NSSize(width: 1280, height: 800),
                      scrollBars: NSScroller.Style = .legacy, signedIn: Bool = true,
-                     animates: Bool = false, _ body: (TestWindow) async throws -> Void) async throws {
+                     animates: Bool = false, player: PlayerStyle = .toolbar,
+                     _ body: (TestWindow) async throws -> Void) async throws {
         ScrollBars.use(scrollBars)
-        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates)
+        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates, style: player)
         do { try await body(window) } catch {
             window.close()
             throw error
@@ -31,12 +32,14 @@ import Testing
         window.close()
     }
 
-    private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool) async throws {
+    private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool,
+                 style: PlayerStyle) async throws {
         URLProtocol.registerClass(FakeYouTube.self)
         FakeYouTube.library = library
         let defaults = UserDefaults.standard
         savedSettings = defaults.persistentDomain(forName: Self.settings) ?? [:]
         defaults.removePersistentDomain(forName: Self.settings)
+        defaults.set(style.rawValue, forKey: "playerStyle")
         let saved = SavedAccount(id: "ytms-ui-tests", name: "Test Listener")
         defaults.setVolatileDomain(signedIn ? ["accounts": try JSONEncoder().encode([saved])] : [:],
                                    forName: UserDefaults.argumentDomain)
