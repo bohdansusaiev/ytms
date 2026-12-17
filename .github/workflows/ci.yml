@@ -43,8 +43,12 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+      # Apart: in one process, as Xcode 26 has them, the window tests keep the main thread from the player's, which go by
+      # the clock.
       - name: Test
-        run: swift test
+        run: swift test --skip ytmsUITests
+      - name: Window tests
+        run: swift test --filter ytmsUITests
       # Here, not in a job of its own: Mac runners are scarce, and this one has what they're built from.
       - name: Give the runner an audio output
         # It has none, and a song's clock only runs on one.
