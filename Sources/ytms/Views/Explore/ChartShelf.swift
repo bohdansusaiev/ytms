@@ -9,7 +9,9 @@ struct ChartShelf: View {
     var body: some View {
         let tracks = shelf.items.compactMap(\.track)
         VStack(alignment: .leading, spacing: 6) {
-            if let title = shelf.title { Text(title).font(.system(size: 22, weight: .bold)) }
+            if let title = shelf.title {
+                Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
+            }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible())], spacing: 0) {
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { n, track in
                     Button { play(track, in: tracks) } label: {

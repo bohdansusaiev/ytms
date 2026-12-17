@@ -16,7 +16,7 @@ struct LatestVideo: View {
     var body: some View {
         if let video = videos.first {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Latest video").font(heading)
+                Text("Latest video").font(heading).accessibilityAddTraits(.isHeader)
                     .frame(minHeight: 28)   // level with the headings beside it, which have See all
                 Button(action: { play(video) }) { picture(video) }
                 .buttonStyle(.plain)

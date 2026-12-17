@@ -15,7 +15,7 @@ struct ButtonShelf: View {
         VStack(alignment: .leading, spacing: 10) {
             if let title = shelf.title {
                 HStack(alignment: .bottom) {
-                    Text(title).font(.system(size: 22, weight: .bold))
+                    Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     if buttons.count > 8 {
                         Button(action: toggleExpanded) {

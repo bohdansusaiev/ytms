@@ -22,6 +22,7 @@ struct ArtistHero: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Artist").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                     Text(artist.name).font(.system(size: 44, weight: .heavy)).lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 if let stats {
                     Text(stats).foregroundStyle(.secondary).monospacedDigit()

@@ -383,7 +383,7 @@ struct ShelfView: View {
                         Text(eyebrow).font(.callout).textCase(.uppercase).kerning(0.7).foregroundStyle(.secondary)
                     }
                     if let title = shelf.title {
-                        Text(title).font(.system(size: 22, weight: .bold))
+                        Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
                     }
                 }
                 Spacer()

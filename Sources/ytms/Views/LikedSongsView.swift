@@ -98,7 +98,7 @@ struct CollectionHeader: View {
                 if let own {
                     PlaylistDetails(songs: own, summary: summary)
                 } else {
-                    Text(title).font(.system(size: 32, weight: .heavy))
+                    Text(title).font(.system(size: 32, weight: .heavy)).accessibilityAddTraits(.isHeader)
                 }
                 if !by.isEmpty {
                     Button(by.map(\.name).joined(separator: ", "), action: openArtist)

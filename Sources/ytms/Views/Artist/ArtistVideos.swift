@@ -59,7 +59,7 @@ struct ArtistVideos: View {
 
     private func header(_ title: String) -> some View {
         HStack {
-            Text(title).font(.system(size: 22, weight: .bold))
+            Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
             Spacer()
             if shelf.fullList != nil || shelf.discography != nil || shelf.items.count > Self.lead {
                 Button(action: seeAll) {
