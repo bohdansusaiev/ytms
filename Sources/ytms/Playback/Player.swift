@@ -133,6 +133,7 @@ extension Player {
     /// Replaces the queue and starts playing `items[index]`, `seconds` in; `recording` goes into Recently played.
     func play(_ items: [QueueItem], startingAt index: Int = 0, at seconds: Double = 0, from source: String? = nil,
               recording played: ShelfItem? = nil) {
+        guard items.indices.contains(index) else { return }   // a download may have no songs yet
         if let played { recent.add(played) }
         forgetTopUp()
         self.source = source

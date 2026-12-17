@@ -82,6 +82,16 @@ struct PlayerTests {
         #expect(player.position >= 5)
     }
 
+    /// A download with no songs yet: the song shown was looked for in an empty queue, and ytms crashed.
+    @Test func playingNothingChangesNothing() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8])
+        player.play(["a", "b"].map(song), startingAt: 1)
+        try await hears("b", player)
+        player.play([])
+        try await hears("b", player)
+        #expect(player.queue.count == 2)
+    }
+
     /// The song coming in went to that time, though the one going out was still the one shown.
     @Test func aSeekMidFadeIsInTheSongShown() async throws {
         let player = try await makePlayer(["a": 9, "b": 8])
