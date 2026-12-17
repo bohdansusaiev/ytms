@@ -28,6 +28,7 @@ final class Player {
         let isNatural: Bool
     }
 
+    @ObservationIgnored let nowPlayingQueue = NowPlayingQueue(center: .default())
     private(set) var queue: [QueueItem] = []
     private(set) var index: Int?
     private(set) var isPlaying = false
@@ -171,6 +172,7 @@ extension Player {
         let playing = current?.id
         edit(&queue)
         index = queue.firstIndex { $0.id == playing }
+        publishNowPlaying(queueChanged: true)
         prepareNext()
     }
 
@@ -706,6 +708,7 @@ extension Player {
             }())
             guard !more.isEmpty else { return }
             self.queue.append(contentsOf: more)
+            self.publishNowPlaying(queueChanged: true)
             if self.resumeAfterTopUp, let i = self.index {
                 self.resumeAfterTopUp = false
                 self.start(i + 1)
@@ -796,9 +799,9 @@ extension Player {
         let after = (index ?? -1) + 1, next = upNext?.id
         let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
         queue.insert(contentsOf: items, at: at)
-        if index == nil {
-            start(0)
-        } else if ready == nil || upNext?.id != next {
+        if index == nil { return start(0) }
+        publishNowPlaying(queueChanged: true)
+        if ready == nil || upNext?.id != next {
             prepareNext()   // another song is next, or none was ready
         }
     }
