@@ -17,7 +17,6 @@ struct AirPlayButton: View {
     var body: some View {
         RoutePicker(activeColor: accent.tint.map(NSColor.init) ?? .controlAccentColor)
             .frame(width: 20, height: 20)   // the picker fits its glyph to its frame: this size matches the others'
-            .accessibilityLabel("AirPlay")   // the picker's own reads "show external playback menu"
             .frame(width: size, height: size)
             .background(hovering ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear), in: .circle)
             .background {
@@ -31,7 +30,7 @@ struct AirPlayButton: View {
         let activeColor: NSColor
 
         func makeNSView(context: Context) -> AVRoutePickerView {
-            let picker = AVRoutePickerView()
+            let picker = SlotPicker()
             picker.isRoutePickerButtonBordered = false
             return picker
         }
@@ -43,6 +42,22 @@ struct AirPlayButton: View {
             picker.setRoutePickerButtonColor(.secondaryLabelColor, for: .normalHighlighted)
             picker.setRoutePickerButtonColor(activeColor, for: .active)
             picker.setRoutePickerButtonColor(activeColor.withAlphaComponent(0.7), for: .activeHighlighted)
+        }
+    }
+
+    /// The system's picker, kept to its place: it's 40 pt wide whatever its frame, and took the clicks on the edges of
+    /// the buttons beside it. Its own name is "show external playback menu", whatever SwiftUI's label says.
+    private final class SlotPicker: AVRoutePickerView {
+        private var slot: NSRect { bounds.insetBy(dx: max(0, bounds.width - 32) / 2, dy: 0) }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            slot.contains(convert(point, from: superview)) ? super.hitTest(point) : nil
+        }
+
+        override func accessibilityLabel() -> String? { "AirPlay" }
+
+        override func accessibilityFrame() -> NSRect {
+            window?.convertToScreen(convert(slot, to: nil)) ?? super.accessibilityFrame()
         }
     }
 }
