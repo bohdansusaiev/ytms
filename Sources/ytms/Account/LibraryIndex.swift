@@ -313,7 +313,7 @@ struct LibraryDateGroup: Identifiable, Equatable {
 
         dated.sort { $0.day > $1.day }
         var groups = dated.map { entry in
-            LibraryDateGroup(id: entry.day.formatted(.iso8601.year().month().day()),
+            LibraryDateGroup(id: entry.day.ISO8601Format(),   // with its time: two can start on one date in GMT
                              title: dayTitle(entry.day, now: now, calendar: calendar),
                              items: entry.items)
         }

@@ -100,4 +100,16 @@ struct LibraryFilterTests {
         #expect(groups[1].items == [albumYesterday])
         #expect(groups[2].items == [albumOld])
     }
+
+    /// Days went by their date in GMT: in London the Sunday in March the clocks change and the Monday after both start
+    /// on the 29th there, and the second one's albums were drawn blank.
+    @Test func theDaysTheClocksChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        let sunday = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 12)))
+        let dates = [savedAlbum.id: sunday, artistA.id: sunday + 86400]
+        let groups = LibraryDateGroup.grouped([savedAlbum, artistA], dates: dates, now: sunday, calendar: calendar)
+        #expect(groups.map(\.items) == [[artistA], [savedAlbum]])
+        #expect(Set(groups.map(\.id)).count == 2)
+    }
 }
