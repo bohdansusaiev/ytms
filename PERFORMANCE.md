@@ -24,6 +24,10 @@ Each of these has slowed or frozen ytms, or nearly shipped. Look for them in you
 | Disk, JSON or image work on the main thread | A stall each time | Off it: a queue (`LibraryIndex`) or a `@concurrent` function (`DesktopWidgets`) |
 | An animation that goes on in a covered or hidden window | CPU and battery for nothing | Follow the window's occlusion, as `LivingArtwork` does |
 
+Tests catch some of these: hidden menus in rows, a list that creeps, a grid that freezes, a page that slows down with the
+library (`CostTests`, `PageFuzzTests`), hidden glass and an app that never rests (`scripts/e2e.sh`). The others are only
+caught by reading.
+
 ## When it feels slow
 
 1. **Ask what, where and compared with what**: which click, which page, how many songs, and which app is the fast one.
