@@ -1,0 +1,40 @@
+name: Feature request
+description: Something ytms could do, or do better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One idea per issue, please: two that can ship apart are two issues.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's the problem?
+      description: What you were trying to do, and what got in the way.
+      placeholder: When a song's lyrics are in a language I don't read, I can't tell what it says.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like ytms to do?
+      description: What you'd see and click, and where. Pictures and sketches help, and so does a Mac app that does it well.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What else did you consider?
+      description: Other ways to solve it, or how you get by today.
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Links, limits, what it shouldn't do.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the [issues](https://github.com/kasvith/ytms/issues?q=is%3Aissue), and it isn't there yet
+          required: true

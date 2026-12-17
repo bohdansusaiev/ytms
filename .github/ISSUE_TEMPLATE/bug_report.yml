@@ -1,0 +1,76 @@
+name: Bug report
+description: Something in ytms doesn't work, looks wrong or is slow
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One bug per issue, please. This page is public: leave your account and your playlists' names out of text and pictures.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong?
+      description: A screenshot or a short recording says a lot. Drag it in here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      description: Step by step, with the song, album or artist if it's about one. If it only happens sometimes, say how often.
+      placeholder: |
+        1. Open Hans Zimmer's page
+        2. Click See all beside Albums
+        3. Only 10 albums show
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen instead?
+      description: If music.youtube.com gets it right, or an older ytms did, say so.
+    validations:
+      required: true
+  - type: input
+    id: ytms
+    attributes:
+      label: ytms version
+      description: In the menu bar, ytms › About ytms.
+      placeholder: "0.0.25"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu › About This Mac.
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: mac
+    attributes:
+      label: Mac
+      options:
+        - Apple silicon
+        - Intel
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        Settings › Advanced › Copy Diagnostics, soon after it happens, then paste here. It leaves out your name, email,
+        account, searches and playlists' names. It has the titles of songs you played, unless you turn off Include song
+        titles there first.
+      render: json
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the [issues](https://github.com/kasvith/ytms/issues?q=is%3Aissue), and it isn't there yet
+          required: true
+        - label: It happens in the [latest version](https://github.com/kasvith/ytms/releases/latest)
+          required: true

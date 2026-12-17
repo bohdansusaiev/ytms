@@ -97,6 +97,15 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   fails if it comes to the front. Keep it so: anything that needs an app in front runs on CI alone.
 - The in-process outline can't tell a SwiftUI `Menu`'s name, nor what's in the menu bar, the Dock or a menu that's open.
 
+## Issues
+
+The forms in `.github/ISSUE_TEMPLATE` say what a bug report and a feature request need. `gh issue create` skips them:
+use the same headings, and the label (`bug`, `enhancement`).
+
+- One bug or idea each. Parts that can ship apart are issues of their own, linked to each other.
+- A feature that's ready to build also says where it goes in the code, what to keep in mind (design, saved data,
+  privacy), **Done when** as a checklist that can be tested, and what isn't part of it. #35 is an example.
+
 ## Pull requests
 
 Every change goes through a PR to main, docs too: one for each issue, on a branch named for it (`fix/player-edges`).
@@ -125,17 +134,25 @@ ten`, not `fix: pagination in ChannelView`. Commits are written the same way.
   GitHub reads for a PR, and in the PR's title and squash subject, for main. Not with app code, nor with `site/**` (it
   would skip the site's deploy). Never tag a release on such a commit: `release.yml` would be skipped too.
 
-**Text:** short, for someone who hasn't seen the code.
+**Text:** short, for someone who hasn't seen the code. Fill in `.github/PULL_REQUEST_TEMPLATE.md`, its comments taken
+out; `gh pr create --body` doesn't add it, so start from the file. Filled in:
 
 ```markdown
 What changes for the person using ytms, in a sentence or two, and why.
+
+Refs #6
 
 | | Before | After |
 |---|---|---|
 | Next while paused, the next song still loading | The music started | Stays paused |
 | Liked Songs, main thread blocked (1,400 songs, 3 rounds each) | 444–469 ms | 290–402 ms |
 
-**Checked:** tests, lint, E2E 7 of 7, 200 fuzz rounds, and what you tried in the running app.
+**Checked**
+
+- [x] `swift test` and `./scripts/lint.sh` pass
+- [x] `./scripts/e2e.sh`: 7 of 7 tests passed
+- [x] A page, a list or the player: 200 fuzz rounds passed
+- [x] What you tried in the running app
 
 **Not checked:** what you didn't, or couldn't.
 ```
