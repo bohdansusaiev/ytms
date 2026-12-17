@@ -47,8 +47,10 @@ jobs:
       # the clock.
       - name: Test
         run: swift test --skip ytmsUITests
+        timeout-minutes: 15
       - name: Window tests
         run: swift test --filter ytmsUITests
+        timeout-minutes: 20
       # Here, not in a job of its own: Mac runners are scarce, and this one has what they're built from.
       - name: Give the runner an audio output
         # It has none, and a song's clock only runs on one. For most of a minute a fresh Mac then plays nothing: the sound
