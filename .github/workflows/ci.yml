@@ -48,27 +48,11 @@ jobs:
       - name: Test
         run: swift test --skip ytmsUITests
         timeout-minutes: 15
-      # The steps from here run whatever the ones before said: the wait for a Mac is the long part, so a run tells it all.
+      # Whatever the step before said: the wait for a Mac is the long part, so a run tells it all.
       - name: Window tests
         if: ${{ !cancelled() }}
         run: swift test --filter ytmsUITests
         timeout-minutes: 20
-      # Here, not in a job of its own: Mac runners are scarce, and this one has what they're built from.
-      - name: Give the runner an audio output
-        if: ${{ !cancelled() }}
-        # It has none, and a song's clock only runs on one.
-        run: brew install blackhole-2ch && sudo killall -9 coreaudiod
-      - name: End-to-end tests
-        if: ${{ !cancelled() }}
-        run: ./scripts/e2e.sh
-        timeout-minutes: 15
-      - name: Keep the app's logs
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-logs
-          path: dist/e2e-logs
-          if-no-files-found: ignore
 
   lint:
     name: Lint

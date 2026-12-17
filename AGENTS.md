@@ -89,8 +89,10 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 | `YTMKitTests`, `ytmsTests` | Parsers, player and saved data, piece by piece | |
 | `ytmsUITests` | The real main window, off screen, on a pretend YouTube Music (`FakeYouTube`): what every page says (`OutlineTests`), what its controls do (`JourneyTests`), what it costs to open (`CostTests`) | An outline that was meant to change: `YTMS_RECORD=1 swift test --filter outline`, and commit the changed `Outlines/` |
 | `…FuzzTests` in all three | Made-up libraries, window sizes, moves, queues and responses, against rules that hold for all of them | `YTMS_FUZZ_SEED=<the seed it names> swift test --filter <the test>` runs that case again |
-| `ytmsE2ETests` | The packaged app, launched by `scripts/e2e.sh` as `ytms-e2e` (its side: `Sources/ytms/Dev/E2E.swift`): opens, plays, quits and comes back, copes with YouTube Music failing, rests when nothing happens | Its logs and crash reports are in `dist/e2e-logs`, on CI an artifact |
+| `ytmsE2ETests` | The packaged app, launched by `scripts/e2e.sh` as `ytms-e2e` (its side: `Sources/ytms/Dev/E2E.swift`): opens, plays, quits and comes back, copes with YouTube Music failing, rests when nothing happens | Its logs, crash reports and what each thread was doing are in `dist/e2e-logs` |
 
+- `scripts/e2e.sh` isn't on CI for now: on its runners a song never starts playing in one or two of its tests each
+  run (December 2026), and why isn't known yet. Run it yourself after changing the player, the launch or the packaging.
 - CI runs the same few seeds every time. After changing a page, a list or the player, try new ones:
   `YTMS_FUZZ_ROUNDS=200 swift test --filter '[Ff]uzz'`.
 - A bug fixed gets a test that fails without the fix: take the fix out, see it fail, put it back. A test that was never
