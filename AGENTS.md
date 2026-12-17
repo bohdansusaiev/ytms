@@ -40,6 +40,9 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   `site.yml` builds the site when `site/**` changes; on main it then POSTs the same hook.
 - **Commits** are conventional (`feat:`, `fix:`, `perf:` reach the notes; `docs/chore/ci/build/
   refactor/style/test` don't; `*(site)` scopes are left out of app release notes).
+- **Docs-only PRs skip CI** (Mac runners are scarce): put `[skip ci]` in the branch's last commit message, which is
+  what GitHub reads for a PR, and in the PR's title and squash subject, for main. Not with app code, nor with `site/**`
+  (it would skip the site's deploy). Never tag a release on such a commit: `release.yml` would be skipped too.
 - **Discord:** after a release, release.yml calls `discord.yml`, which posts the notes and downloads to the server's
   webhook (the `RELEASE_DISCORD_WEBHOOK` secret). `.github/scripts/discord-release.sh v0.0.24 --dry-run` prints the
   message.
