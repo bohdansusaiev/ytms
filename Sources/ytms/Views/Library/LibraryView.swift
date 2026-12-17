@@ -1,7 +1,7 @@
 import SwiftUI
 import YTMKit
 
-/// Library › Albums or Artists: heading, Sort by, contextual filters, and a grid of cards
+/// Library › Albums or Artists: heading, contextual filters, Sort by at the row's end, and a grid of cards
 /// (round, centred ones for artists). The first page shows while the rest loads in behind it.
 struct LibraryView: View {
     let section: LibrarySection
@@ -96,9 +96,6 @@ struct LibraryView: View {
 
     private var controls: some View {
         HStack(spacing: 16) {
-            if let sorts = page?.sorts, !sorts.isEmpty {
-                LibrarySortPicker(sorts: sorts, title: \.title, selection: $sort)
-            }
             if section == .artists {
                 Toggle("Subscribed", isOn: $filterSubscribed)
                     .toggleStyle(.checkbox)
@@ -111,6 +108,10 @@ struct LibraryView: View {
                     Toggle("Group by date", isOn: $groupByDate)
                         .toggleStyle(.checkbox)
                 }
+            }
+            Spacer(minLength: 0)
+            if let sorts = page?.sorts, !sorts.isEmpty {
+                LibrarySortPicker(sorts: sorts, title: \.title, selection: $sort)
             }
         }
     }
