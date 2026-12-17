@@ -101,6 +101,17 @@ struct PlayerTests {
         try await hears("c", player)
     }
 
+    /// Its own error stayed up for the next song, which waited for Play.
+    @Test func nextAfterASongThatWontPlay() async throws {
+        let player = try await makePlayer(["a": nil, "b": 8])
+        player.play(["a", "b"].map(song))
+        try await wait { player.lastError != nil }
+        try await ready(player)
+        player.next()
+        try await hears("b", player)
+        #expect(player.lastError == nil)
+    }
+
     /// The next song's stream broke off as it faded in: it stood at 0:00, as if it played.
     @Test func aSongThatWontPlayMidFade() async throws {
         let player = try await makePlayer(["a": 9, "b": nil])
@@ -110,6 +121,33 @@ struct PlayerTests {
         #expect(player.fade != nil)
         try await wait { player.lastError != nil }
         #expect(player.current?.videoID == "b" && !player.isPlaying && player.lastError != nil)
+    }
+
+    /// Play did nothing for a song that wouldn't load, nor did a click on it.
+    @Test func playTriesAgain() async throws {
+        let online = OSAllocatedUnfairLock(initialState: false)
+        let file = try await silence(seconds: 8)
+        let player = Player(resolve: { _ in
+            guard online.withLock(\.self) else { throw YTMError.unplayable("offline") }
+            return .local(file, duration: 8, loudnessDb: nil)
+        })
+        player.volume = 0
+        player.play([song("a")])
+        try await wait { player.lastError != nil }
+        online.withLock { $0 = true }
+        player.togglePlay()
+        try await hears("a", player)
+        #expect(player.lastError == nil)
+    }
+
+    /// Play did nothing once the queue had played to its end.
+    @Test func playAfterTheEndStartsTheSongOver() async throws {
+        let player = try await makePlayer(["a": 1])
+        player.play([song("a")])
+        try await wait { !player.isPlaying }
+        #expect(player.position == 0)
+        player.togglePlay()
+        try await hears("a", player)
     }
 
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.

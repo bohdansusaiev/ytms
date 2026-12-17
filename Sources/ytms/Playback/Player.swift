@@ -103,8 +103,9 @@ final class Player {
     @ObservationIgnored private var unshuffled: [QueueItem] = []
     /// When the current song was asked for, until it's heard (for the dev log's timings).
     @ObservationIgnored private var askedAt: Date?
-    /// Restored from the last launch and not loaded yet: Play loads it, from where it was.
-    @ObservationIgnored private var restored = false
+    /// The current song isn't loaded (it's from the last launch, the queue ended on it, or it wouldn't load): Play
+    /// loads it, from where the playhead is.
+    @ObservationIgnored private var needsLoad = false
 
     init(resolve: @escaping Resolver, radio: Radio? = nil, report: Report? = nil, musicEdge: MusicEdge? = nil) {
         self.resolve = resolve
@@ -177,7 +178,7 @@ extension Player {
 
     func togglePlay() {
         guard let i = index else { return }
-        if restored { return start(i, at: position) }
+        if needsLoad { return start(i, at: position) }
         if fade != nil { finishFade() }
         isPlaying.toggle()
         if isPlaying { decks[active].play() } else { decks[active].pause() }
@@ -186,7 +187,7 @@ extension Player {
 
     func next() {
         if fade != nil { return finishFade() }   // a skip mid-fade lands on the incoming song
-        if let ready {
+        if let ready, !needsLoad {
             if isPlaying, let length = Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false) {
                 crossfade(to: ready, length: length)
             } else {
@@ -239,7 +240,7 @@ extension Player {
     /// A time in a comment: the song from there, playing (as YouTube does), even before anything's loaded.
     func play(at seconds: Double) {
         guard let i = index else { return }
-        if restored { return start(i, at: seconds) }
+        if needsLoad { return start(i, at: seconds) }
         seek(to: seconds)
         if !isPlaying { togglePlay() }
     }
@@ -247,7 +248,7 @@ extension Player {
     /// Jumps to a queue index with a straight cut, `seconds` into it.
     func start(_ i: Int, at seconds: Double = 0) {
         guard queue.indices.contains(i) else { return }
-        restored = false
+        needsLoad = false
         generation += 1
         let gen = generation, deck = active, videoID = queue[i].videoID
         cancelFade()
@@ -290,6 +291,7 @@ extension Player {
                 devLog("couldn't play \(song): \(error)")
                 self.lastError = error.localizedDescription
                 self.isPlaying = false
+                self.needsLoad = true
                 self.publishNowPlaying()
             }
         }
@@ -341,6 +343,9 @@ extension Player {
             start(n)
         } else {
             isPlaying = false
+            clear(deck: active)   // played to its end: it would stay there
+            position = 0
+            needsLoad = true
             resumeAfterTopUp = toppingUp != nil
             publishNowPlaying()
         }
@@ -413,6 +418,7 @@ extension Player {
         } else if deck == active, fade == nil {
             lastError = current.error?.localizedDescription ?? "This stream won't play."
             isPlaying = false
+            needsLoad = true
             publishNowPlaying()
         }
     }
@@ -423,7 +429,7 @@ extension Player {
     private func streamRefused(on deck: Int) {
         if fade != nil { finishFade() }
         if deck == active, let i = index {
-            if isPlaying { start(i, at: position) } else { restored = true }
+            if isPlaying { start(i, at: position) } else { needsLoad = true }
         } else if ready?.deck == deck {
             prepareNext()
         }
@@ -728,7 +734,7 @@ extension Player {
         duration = saved.items[saved.index].duration ?? 0
         isLive = saved.items[saved.index].isLive == true
         source = saved.source
-        restored = true
+        needsLoad = true
         publishNowPlaying()
     }
 }
