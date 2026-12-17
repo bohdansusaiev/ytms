@@ -44,6 +44,17 @@ struct PlayerTests {
         try await hears("b", player)
     }
 
+    /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
+    @Test(arguments: [false, true]) func previousStillComes(atTheEnd: Bool) async throws {
+        let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])
+        player.play(["a", "b", "c"].map(song), startingAt: 1)
+        try await hears("b", player)
+        if atTheEnd { player.seek(to: 7.9) }
+        player.skipToPreviousTrack()
+        if !atTheEnd { player.move(fromOffsets: [0], toOffset: 2) }
+        try await hears("a", player)
+    }
+
     // MARK: - Helpers
 
     /// The song plays: it's the one shown, its deck's the only one that runs, and the playhead moves.

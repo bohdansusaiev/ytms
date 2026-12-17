@@ -318,7 +318,8 @@ extension Player {
     }
 
     private func itemEnded(_ item: ObjectIdentifier) {
-        guard let current = decks[active].currentItem, ObjectIdentifier(current) == item, fade == nil else { return }
+        guard let current = decks[active].currentItem, ObjectIdentifier(current) == item, fade == nil,
+              resolvingPrevious == nil else { return }
         if let ready {
             cut(to: ready)   // gapless: the next song is already loaded
         } else if let n = nextIndex() {
@@ -330,13 +331,12 @@ extension Player {
         }
     }
 
-    /// Loads the next song onto the idle deck, silent and paused. Not in a crossfade, which has both decks: its end
-    /// does it.
+    /// Loads the next song onto the idle deck, silent and paused. Not in a crossfade, which has both decks, nor while
+    /// Previous waits for one: their end does it.
     private func prepareNext() {
         topUp()
-        guard fade == nil else { return }
+        guard fade == nil, resolvingPrevious == nil else { return }
         preparing?.cancel()
-        resolvingPrevious = nil
         ready = nil
         guard let n = nextIndex() else { return }
         let deck = 1 - active, gen = generation, videoID = queue[n].videoID
@@ -553,15 +553,17 @@ extension Player {
             return start(i)
         }
         generation += 1
-        let gen = generation, deck = 1 - active, videoID = queue[i].videoID
+        let gen = generation, deck = 1 - active, item = queue[i]
         preparing?.cancel()
         ready = nil
         clear(deck: deck)
-        resolvingPrevious = queue[i]
+        resolvingPrevious = item
         preparing = Task { [weak self] in
-            let stream = try? await self?.resolve(videoID)
+            let stream = try? await self?.resolve(item.videoID)
             guard let self, gen == self.generation, !Task.isCancelled else { return }
             self.resolvingPrevious = nil
+            // Where it is by now: the queue may have changed, or lost it.
+            guard let i = self.queue.firstIndex(where: { $0.id == item.id }) else { return self.prepareNext() }
             guard let stream else { return self.start(i) }   // start says why it won't play
             self.load(stream, on: deck)
             self.setGains(deck: deck, to: 0)
