@@ -46,7 +46,8 @@ caught by reading.
    it and the busiest functions. For more, `sample <pid> 5 1 -file out.txt` while the pages switch.
 4. **Take the suspect out and time it again**, one at a time. A function high in a sample is a hint, not a cause: the
    rows' column layout was 15% of the samples of a page opening, and leaving its work out saved nothing.
-5. **Keep only what helped**, and put the numbers in the PR: both builds, how many songs, how many rounds, the range.
+5. **Keep only what helped**, and put before and after in the PR (`AGENTS.md`, Pull requests): both builds, how many
+   songs, how many rounds, the range.
 
 | In a stack | It usually means |
 |---|---|

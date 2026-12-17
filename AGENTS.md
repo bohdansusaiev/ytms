@@ -39,11 +39,6 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   GitHub Release (a DMG for each, plus the stable `ytms.zip` and `ytms-intel.zip` with their `.sha256`), commits
   `CHANGELOG.md` (`[skip ci]`) and POSTs the `CF_DEPLOY_HOOK` secret so the site rebuilds.
   `site.yml` builds the site when `site/**` changes; on main it then POSTs the same hook.
-- **Commits** are conventional (`feat:`, `fix:`, `perf:` reach the notes; `docs/chore/ci/build/
-  refactor/style/test` don't; `*(site)` scopes are left out of app release notes).
-- **Docs-only PRs skip CI** (Mac runners are scarce): put `[skip ci]` in the branch's last commit message, which is
-  what GitHub reads for a PR, and in the PR's title and squash subject, for main. Not with app code, nor with `site/**`
-  (it would skip the site's deploy). Never tag a release on such a commit: `release.yml` would be skipped too.
 - **Discord:** after a release, release.yml calls `discord.yml`, which posts the notes and downloads to the server's
   webhook (the `RELEASE_DISCORD_WEBHOOK` secret). `.github/scripts/discord-release.sh v0.0.24 --dry-run` prints the
   message.
@@ -92,7 +87,7 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 | `ytmsE2ETests` | The packaged app, launched by `scripts/e2e.sh` as `ytms-e2e` (its side: `Sources/ytms/Dev/E2E.swift`): opens, plays, quits and comes back, copes with YouTube Music failing, rests when nothing happens | Its logs, crash reports and what each thread was doing are in `dist/e2e-logs` |
 
 - `scripts/e2e.sh` isn't on CI for now: on its runners a song never starts playing in one or two of its tests each
-  run (December 2026), and why isn't known yet. Run it yourself after changing the player, the launch or the packaging.
+  run (December 2026), and why isn't known yet. So run it here, for every PR that changes the app (Pull requests).
 - CI runs the same few seeds every time. After changing a page, a list or the player, try new ones:
   `YTMS_FUZZ_ROUNDS=200 swift test --filter '[Ff]uzz'`.
 - A bug fixed gets a test that fails without the fix: take the fix out, see it fail, put it back. A test that was never
@@ -101,6 +96,60 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 - **No test takes the focus** of whoever is at this Mac. `ytms-e2e` is a background app behind every window, and a run
   fails if it comes to the front. Keep it so: anything that needs an app in front runs on CI alone.
 - The in-process outline can't tell a SwiftUI `Menu`'s name, nor what's in the menu bar, the Dock or a menu that's open.
+
+## Pull requests
+
+Every change goes through a PR to main, docs too: one for each issue, on a branch named for it (`fix/player-edges`).
+Only `release.yml` pushes to main. A PR is merged once CI is green and the maintainer has said so.
+
+**Before you open it**, run what the change calls for. CI does the first row only:
+
+| The PR changes | Run | Put in the PR |
+|---|---|---|
+| Anything in the app | `swift test`, `./scripts/lint.sh` | That they pass |
+| Anything in the app | `./scripts/e2e.sh` (2.5 minutes; silent, behind other windows) | How many of its tests passed |
+| A page, list, row or card, or the launch | `./scripts/measure-pages.py` on main and on the branch, in turn, twice or more (`PERFORMANCE.md`); for the launch, `app_state`'s `hangs` | Before and after, in numbers |
+| A page, a list or the player | `YTMS_FUZZ_ROUNDS=200 swift test --filter '[Ff]uzz'` | How many rounds passed |
+| Anything people see | Both builds side by side, through `DESIGN.md`'s checklist | Before and after, in words or pictures; the canvas board it follows |
+
+If a page got slower, or a test fails, fix it before opening the PR. If a step can't be done (not signed in, say), open
+it and say so. Run it all again after a change made in review.
+
+**Title:** a conventional commit, as the line someone reads in the release notes: what they get or what no longer goes
+wrong, in plain words, not what the code does. `fix: See all on a channel's Videos shows every one, not just the first
+ten`, not `fix: pagination in ChannelView`. Commits are written the same way.
+
+- `feat:`, `fix:` and `perf:` reach the notes; `docs/chore/ci/build/refactor/style/test` don't, and `*(site)` scopes are
+  left out of the app's.
+- **Docs-only PRs skip CI** (Mac runners are scarce): put `[skip ci]` in the branch's last commit message, which is what
+  GitHub reads for a PR, and in the PR's title and squash subject, for main. Not with app code, nor with `site/**` (it
+  would skip the site's deploy). Never tag a release on such a commit: `release.yml` would be skipped too.
+
+**Text:** short, for someone who hasn't seen the code.
+
+```markdown
+What changes for the person using ytms, in a sentence or two, and why.
+
+| | Before | After |
+|---|---|---|
+| Next while paused, the next song still loading | The music started | Stays paused |
+| Liked Songs, main thread blocked (1,400 songs, 3 rounds each) | 444–469 ms | 290–402 ms |
+
+**Checked:** tests, lint, E2E 7 of 7, 200 fuzz rounds, and what you tried in the running app.
+
+**Not checked:** what you didn't, or couldn't.
+```
+
+- **Before and after are both measured or seen**, on main and on the branch: the same Mac, kind of build, window and
+  library. Give the range over the rounds and how many songs, not the best one. No change is a result too: post it.
+- A change to speed, a bug or a page always has the table. One with nothing to compare (docs, a refactor) says so.
+- Where they apply, say which of Apple's guidelines it follows, what it does to saved data, and what it leaves alone.
+- "Closes #6" closes the issue on merging, even in "this doesn't close #6". Write "Refs #6" unless it should.
+- The repo is public: no account, playlist names or pictures of someone's library.
+- No "Generated with" or co-author lines for tools.
+
+**Merging:** squash, its subject the PR's title with `(#N)`, so that fix-ups stay out of the notes; rebase if each
+commit deserves a line there. Then check main's own CI run.
 
 ## Design
 
