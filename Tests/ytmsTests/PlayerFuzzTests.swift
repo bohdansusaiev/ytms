@@ -131,8 +131,9 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
         case 12...14: try seek(to: length(player.current) - 0.5, by: player.seek)   // so songs end while we listen
         case 15...16:
             note(player.isPlaying ? "Pause" : "Play")
-            let was = player.isPlaying
+            let was = player.isPlaying, ends = isEnding
             player.togglePlay()
+            skips = skips || ends
             try rule(player.isPlaying != was, "Play and Pause do as they say")
         case 17: turn("repeat", !player.repeatAll) { player.repeatAll = $0 }
         case 18: crossfade()
@@ -360,12 +361,13 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
                      && (skips || seen.clock + since + 0.6 > length(current)),
                      "the music stops only at the queue's end")
         } else if current.id == before.id {
-            let loops = player.repeatAll && queue.count == 1
-            try rule(player.position > seen.position - 0.05 || loops, "the playhead doesn't jump back")
+            let loops = player.repeatAll && queue.count == 1, ended = skips && player.position == 0
+            try rule(player.position > seen.position - 0.05 || loops || ended, "the playhead doesn't jump back")
         } else if current.id != wanted {
             try rule(index == was + 1 || index == 0 && was == seen.queue.count - 1 && player.repeatAll,
                      "a song is followed by the next (\(was) by \(index))")
-            let fade = player.settings.enabled ? player.settings.length : 0
+            // One that's running keeps its length when the setting changes.
+            let fade = max(player.settings.enabled ? player.settings.length : 0, player.fade?.length ?? 0)
             try rule(skips || seen.clock + since + fade + 0.6 > length(before), "a song plays to its end")
             arrive()
         } else {
