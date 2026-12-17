@@ -2,6 +2,50 @@
 
 All notable changes to ytms are documented here.
 
+## [0.0.26] - 2026-12-17
+
+### Features
+
+- Your library from any menu with Undo, grouped search, playlists by Most liked and All Songs by date (#18)
+- A Playlists page with every playlist, under Explore
+- Sort by is at the right on Albums and Artists, as on Playlists
+- The menu bar icon shows a play triangle while a song plays
+- Repeat can repeat one song
+- *(playback)* Publish Up Next and artwork through the native Now Playing queue (#31)
+
+### Bug Fixes
+
+- *(downloads)* Songs downloaded before 0.0.12 show who they're by again, not "1 play, 4:13" (#22)
+- Liked Songs has no Copy Link or Share, as it's a private list (#25)
+- AirPlay no longer takes clicks on the edges of Mini Player and Volume, and VoiceOver says its name
+- Albums and Artists stay where you scrolled to while they reload
+- VoiceOver reads every page's and shelf's title as a heading
+- VoiceOver no longer reads the page behind Now Playing
+- Play Next, Add to Queue, Shuffle, a radio or Autoplay off during a crossfade no longer stops or skips a song
+- The music no longer stops when Autoplay's songs arrive during a crossfade
+- Previous still goes back when the queue changes, or the song ends, while the song before is loading
+- Next while a song is still loading no longer brings that song back, or stops the one skipped to
+- A seek while the song is still loading is kept, where it used to start from the beginning all the same
+- A seek as one song starts to fade into the next stays in the song shown, where it jumped into the next one
+- The music no longer stops at a song that's shorter than the crossfade into it
+- A song that won't load as it fades in says why, where it stood at 0:00 as if it were playing
+- Play works again after the queue has ended or a song wouldn't load, and Next after an error plays the next song
+- On the last song with Repeat on, turning Repeat off stops the music at its end, and a song added then comes next
+- Next on the last song, then picking another, no longer cuts that one off when Autoplay's songs arrive
+- Previous from a song that's still loading, or that won't load, goes straight to the song before
+- "Couldn't start … Radio" and other errors go away when the next song plays
+- Comments, lengths and lyrics with a time that makes no sense no longer crash ytms
+- No blank card, row or comment where YouTube Music lists something twice
+- In Britain, Ireland and Portugal, Group by date shows both days when the clocks go forward
+- Clicking a song in Downloads that's still waiting no longer crashes ytms
+- A song no longer stays silent when Previous is called off just as it starts
+- Paused music stays paused on Next and Previous, and a seek back as a song ends stays in that song (#33)
+
+### Performance
+
+- All Songs, Liked Songs and playlists open with about a quarter less work (#23)
+- Downloads' Artists and Albums open at once with thousands of songs by one artist or on one album
+
 ## [0.0.25] - 2026-12-16
 
 ### Bug Fixes
