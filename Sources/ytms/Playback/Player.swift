@@ -586,9 +586,9 @@ extension Player {
         publishNowPlaying()
     }
 
-    /// Seconds to fade on a skip, or nil for a straight cut: while a song's still loading, there's nothing to fade.
+    /// Seconds to fade on a skip, or nil for a straight cut: until a song is heard, there's nothing to fade.
     private var skipFade: Double? {
-        guard isPlaying, decks[active].currentItem != nil else { return nil }
+        guard isPlaying, decks[active].rate > 0 else { return nil }
         return Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false)
     }
 
