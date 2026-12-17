@@ -49,6 +49,8 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
     private var skips = false
     /// The song that was playing when a radio wouldn't start, which says so.
     private var complained: QueueItem.ID?
+    /// Pause was pressed, and nothing since that plays: Play, a song picked, a time in a comment.
+    private var isPaused = false
     /// Since when a deck has run though the music's paused.
     private var runsOn: Date?
     /// The queue before Shuffle.
@@ -123,6 +125,7 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             let n = fuzz.int(0...count - 1), item = player.queue[n]
             note("picked \(n)")
             player.start(n)
+            isPaused = false
             arrive()
             try rule(player.current?.id == item.id, "the song picked plays")
         case 3...6: try next()
@@ -135,6 +138,7 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             let was = player.isPlaying, ends = isEnding
             player.togglePlay()
             skips = skips || ends
+            isPaused = was
             try rule(player.isPlaying != was, "Play and Pause do as they say")
         case 17:
             let repeats = fuzz.pick(Repeat.allCases)
@@ -144,6 +148,7 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
         case 19: await playRadio()
         case 20:
             try seek(to: Double(fuzz.int(0...4)) / 4 * length(player.current), by: player.play(at:))
+            isPaused = false
             try rule(player.isPlaying, "a time in a comment plays")
         default: try editQueue(count)
         }
@@ -154,6 +159,7 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
         note("play \(names(items)) from \(n)")
         ordered = items.map(\.id)
         player.play(items, startingAt: n)
+        isPaused = false
         arrive()
     }
 
@@ -205,12 +211,14 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
     private func playRadio() async {
         let seed = fuzz.chance(50) ? player.current ?? item("s3") : item("s3")
         note("\(seed.videoID)'s radio")
+        let goesOn = player.current?.videoID == seed.videoID && player.resolvingPrevious == nil
         await player.playRadio(from: seed)
         if noRadio {
             complained = player.current?.id
             if player.current?.id == wanted { arrive() }
         } else {
             ordered = []   // its songs come in a page at a time
+            if !goesOn { isPaused = false }   // a new queue plays
             arrive()
         }
     }
@@ -355,6 +363,7 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
         try rule(player.position >= 0 && player.position <= length(current) + 0.2, "the playhead is in the song")
         try rule(player.lastError == nil || songs[current.videoID]!.kind != .plays || complained == current.id,
                  "the error is this song's")
+        try rule(!isPaused || !player.isPlaying, "paused, the music stays so")
         try lookAtDecks()
         guard !acted, let before = seen.current, let was = seen.index else { return }
 

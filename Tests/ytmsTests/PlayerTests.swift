@@ -243,6 +243,84 @@ struct PlayerTests {
         try await hears("a", player)
     }
 
+    // MARK: - Paused, and at a song's end
+
+    /// Next while paused stayed paused, unless the next song was still loading: then the music started. Previous
+    /// always started it.
+    @Test(arguments: ["next", "next, still loading", "previous"]) func aSkipWhilePausedStaysPaused(_ skip: String) async throws {
+        let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["c": skip == "next" ? 0 : 300])
+        player.play(["a", "b", "c"].map(song), startingAt: 1)
+        try await hears("b", player)
+        if skip == "next" { try await ready(player) }
+        player.togglePlay()
+        if skip == "previous" { player.skipToPreviousTrack() } else { player.next() }
+        try await staysSilent(on: skip == "previous" ? "a" : "c", player)
+        player.togglePlay()
+        try await hears(skip == "previous" ? "a" : "c", player)
+    }
+
+    /// Next at the queue's end waits for Autoplay's songs: they started the music, though it had been paused since.
+    @Test func autoplaysSongsComeWhilePaused() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8], radio: { _ in
+            try await Task.sleep(for: .milliseconds(600))
+            return Player.RadioSongs(items: [song("b")], more: nil)
+        })
+        keepingDefaults { player.autoplay = true }
+        player.play([song("a")])
+        try await hears("a", player)
+        player.next()
+        player.togglePlay()
+        try await wait { player.queue.count == 2 }
+        try await staysSilent(on: "b", player)
+    }
+
+    /// Previous, then Pause while its song was loading: if that failed, the second try started the music.
+    @Test func previousTriesAgainWhilePaused() async throws {
+        let tries = OSAllocatedUnfairLock(initialState: 0)
+        let file = try await silence(seconds: 9)
+        let player = Player(resolve: { id in
+            if id == "a", tries.withLock({ $0 += 1; return $0 }) == 1 {
+                try await Task.sleep(for: .milliseconds(300))
+                throw YTMError.unplayable("offline")
+            }
+            return .local(file, duration: 9, loudnessDb: nil)
+        })
+        player.play(["a", "b"].map(song), startingAt: 1)
+        try await hears("b", player)
+        player.skipToPreviousTrack()
+        player.togglePlay()
+        try await wait { tries.withLock { $0 } == 2 }
+        #expect(tries.withLock { $0 } == 2)
+        try await staysSilent(on: "a", player)
+    }
+
+    /// The news that a song had ended came just after a seek back from there, and the next one played.
+    @Test func aSeekBackAsTheSongEnds() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8])
+        keepingDefaults { player.settings.enabled = false }
+        player.play(["a", "b"].map(song))
+        try await hears("a", player)
+        player.seek(to: 2)
+        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: player.decks[0].currentItem)
+        try await hears("a", player)
+        #expect(player.position >= 2)
+    }
+
+    /// A song's radio starts with the song. From the one fading out, that played it a second time.
+    @Test(arguments: [false, true]) func theRadioOfTheSongFadingOut(skipped: Bool) async throws {
+        let player = try await makePlayer(["a": 4, "b": 8, "c": 7], radio: { _ in
+            Player.RadioSongs(items: ["a", "c"].map(song), more: nil)
+        })
+        keepingDefaults { player.settings.length = 3 }
+        player.play(["a", "b"].map(song))
+        try await ready(player)
+        if skipped { player.next() } else { try await wait { player.fade != nil } }
+        #expect(player.fade != nil && player.current?.videoID == "a")
+        await player.playRadio(from: song("a"))
+        #expect(player.queue.map(\.videoID) == [skipped ? "b" : "a", "c"] && player.index == 0 && player.isPlaying)
+        try await hears(skipped ? "b" : "c", player)   // a, near its end, fades into it
+    }
+
     // MARK: - Repeat
 
     /// It plays again each time it ends, a play of its own in History each time. Next still goes on, and that one repeats.
@@ -294,6 +372,14 @@ struct PlayerTests {
     }
 
     // MARK: - Helpers
+
+    /// The song shown is this one, loaded, and nothing plays.
+    private func staysSilent(on id: String, _ player: Player) async throws {
+        try await wait { player.current?.videoID == id && player.decks.contains { $0.currentItem != nil } }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(player.current?.videoID == id && !player.isPlaying)
+        #expect(player.decks.allSatisfy { $0.rate == 0 })
+    }
 
     /// The song plays: it's the one shown, its deck's the only one that runs, at full volume, and the playhead moves.
     private func hears(_ id: String, _ player: Player) async throws {
