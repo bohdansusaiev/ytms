@@ -49,7 +49,8 @@ final class Player {
     let recent = RecentlyPlayed()
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var sound = SoundSettings.saved { didSet { sound.save(); applySound() } }
-    var repeatAll = false
+    /// On the last song it changes what's next.
+    var repeatAll = false { didSet { if index == queue.count - 1 { prepareNext() } } }
     /// Shuffle reorders what's after the current song; turning it off puts the original order back.
     var isShuffled = false { didSet { if isShuffled != oldValue { reshuffle() } } }
     var volume: Float = 1 { didSet { applyGains() } }
@@ -678,7 +679,7 @@ extension Player {
             if self.resumeAfterTopUp, let i = self.index {
                 self.resumeAfterTopUp = false
                 self.start(i + 1)
-            } else if self.ready == nil {
+            } else if self.ready?.index != self.nextIndex() {
                 self.prepareNext()
             }
         }
@@ -761,13 +762,13 @@ extension Player {
     /// Adds songs after the queued ones, ahead of any Autoplay added.
     func addToQueue(_ items: [QueueItem]) {
         if fade != nil { finishFade() }
-        let after = (index ?? -1) + 1
+        let after = (index ?? -1) + 1, next = upNext?.id
         let at = queue[after...].firstIndex(where: \.isAutoplay) ?? queue.endIndex
         queue.insert(contentsOf: items, at: at)
         if index == nil {
             start(0)
-        } else if ready.map({ at <= $0.index }) ?? true {
-            prepareNext()   // the ready song moved, or there wasn't one
+        } else if ready == nil || upNext?.id != next {
+            prepareNext()   // another song is next, or none was ready
         }
     }
 }

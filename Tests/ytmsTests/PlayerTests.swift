@@ -150,6 +150,18 @@ struct PlayerTests {
         try await hears("a", player)
     }
 
+    /// The song held ready was still the first one, once Repeat was off or another had been added.
+    @Test(arguments: [false, true]) func theLastSongOfARepeatingQueue(adds: Bool) async throws {
+        let player = try await makePlayer(["a": 9, "b": 2, "c": 8])
+        keepingDefaults { player.settings.enabled = false }
+        player.repeatAll = true
+        player.play(["a", "b"].map(song), startingAt: 1)
+        try await ready(player)
+        if adds { player.addToQueue([song("c")]) } else { player.repeatAll = false }
+        try await wait { player.current?.videoID != "b" || !player.isPlaying }
+        #expect(player.current?.videoID == (adds ? "c" : "b"))
+    }
+
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
     @Test(arguments: [false, true]) func previousStillComes(atTheEnd: Bool) async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])
