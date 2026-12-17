@@ -131,6 +131,16 @@ struct PlayerTests {
         #expect(player.lastError == nil)
     }
 
+    /// "Couldn't start … Radio" stayed up in place of the artist, for every song that followed.
+    @Test func anErrorGoesWithItsSong() async throws {
+        let player = try await makePlayer(["a": 1, "b": 8], radio: { _ in throw YTMError.unplayable("offline") })
+        player.play(["a", "b"].map(song))
+        await player.playRadio(from: song("c"))
+        #expect(player.lastError != nil)
+        try await hears("b", player)
+        #expect(player.lastError == nil)
+    }
+
     /// The next song's stream broke off as it faded in: it stood at 0:00, as if it played.
     @Test func aSongThatWontPlayMidFade() async throws {
         let player = try await makePlayer(["a": 9, "b": nil])

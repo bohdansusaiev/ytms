@@ -458,6 +458,7 @@ extension Player {
     private func show(_ i: Int, on deck: Int) {
         active = deck
         index = i
+        lastError = nil
         position = decks[deck].currentTime().seconds
         duration = queue[i].duration ?? 0
     }
