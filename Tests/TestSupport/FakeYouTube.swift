@@ -120,15 +120,20 @@ extension FakeYouTube {
         // A continuation is the list's own name and where to go on from: "FEmusic_liked_albums#100".
         let parts = what.split(separator: "#")
         let start = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
-        let id = String(parts.first ?? "")
+        let name = String(parts.first ?? ""), id = name.replacing("~", with: "")
+        var library = library
+        if name.hasSuffix("~") {   // the order picked under Sort by
+            library.albums.reverse()
+            library.artists.reverse()
+        }
         let end = { (count: Int) in min(count, start + library.pageSize) }
         func slice<T>(_ list: [T]) -> ArraySlice<T> { list[min(start, list.count)..<end(list.count)] }
         func next(_ count: Int) -> Object {
-            end(count) < count ? ["continuations": [["nextContinuationData": ["continuation": "\(id)#\(end(count))"]]]] : [:]
+            end(count) < count ? ["continuations": [["nextContinuationData": ["continuation": "\(name)#\(end(count))"]]]] : [:]
         }
         func grid(_ cards: [Card], _ type: String) -> Object {
             let shelf = ["items": slice(cards).map { card($0, type) }].merging(next(cards.count)) { $1 }
-            return start > 0 ? ["continuationContents": ["gridContinuation": shelf]] : single(["gridRenderer": shelf])
+            return start > 0 ? ["continuationContents": ["gridContinuation": shelf]] : single(["gridRenderer": shelf], name)
         }
         func rows(_ rows: [Object], of count: Int, _ wrap: (Object) -> Object, _ more: String) -> Object {
             let shelf = (["contents": rows] as Object).merging(next(count)) { $1 }
@@ -143,10 +148,10 @@ extension FakeYouTube {
         case "FEmusic_liked_albums": return grid(library.albums, "ALBUM")
         case "FEmusic_library_corpus_track_artists", "FEmusic_library_corpus_artists":
             return rows(slice(library.artists).map(artist), of: library.artists.count,
-                        { single(["musicShelfRenderer": $0]) }, "musicShelfContinuation")
+                        { single(["musicShelfRenderer": $0], name) }, "musicShelfContinuation")
         case "FEmusic_liked_videos":
             return rows(slice(library.songs).map(song), of: library.songs.count,
-                        { single(["musicShelfRenderer": $0]) }, "musicShelfContinuation")
+                        { single(["musicShelfRenderer": $0], name) }, "musicShelfContinuation")
         case "VLLM":
             return rows(slice(library.liked).map(song), of: library.liked.count, {
                 ["contents": ["twoColumnBrowseResultsRenderer": ["secondaryContents": [
@@ -183,15 +188,22 @@ extension FakeYouTube {
                                      "videostatsWatchtimeUrl": stats("watchtime")]]
     }
 
-    private static func single(_ block: Object) -> Object {
+    private static func single(_ block: Object, _ name: String) -> Object {
         ["contents": ["singleColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": [
             "sectionListRenderer": ["contents": [block],
                                     "header": ["musicSideAlignedItemRenderer": ["endItems": [[
-                                        "musicSortFilterButtonRenderer": sortButton]]]]]]]]]]]]
+                                        "musicSortFilterButtonRenderer": sortButton(name)]]]]]]]]]]]]
     }
 
-    private static var sortButton: Object {
-        ["title": text("Recently saved"), "menu": ["musicMultiSelectMenuRenderer": ["options": []]]]
+    private static func sortButton(_ name: String) -> Object {
+        let id = name.replacing("~", with: "")
+        func option(_ title: String, _ token: String) -> Object {
+            ["musicMultiSelectMenuItemRenderer": ["title": text(title), "selectedCommand": ["commandExecutorCommand": [
+                "commands": [["browseSectionListReloadEndpoint": ["continuation": [
+                    "reloadContinuationData": ["continuation": token]]]]]]]]]
+        }
+        return ["title": text(name == id ? "Recently saved" : "Z to A"), "menu": ["musicMultiSelectMenuRenderer": [
+            "options": [option("Recently saved", id), option("Z to A", id + "~")]]]]
     }
 
     private static func text(_ string: String) -> Object { ["runs": [["text": string]]] }

@@ -1,6 +1,7 @@
 Heading "Artists"
 CheckBox "Subscribed" = 0
 CheckBox "Saved to library" = 0
+PopUpButton "Sort by" = Recently saved
 Button "Artist 1"
 Button "Artist 2"
 Button "Artist 3"

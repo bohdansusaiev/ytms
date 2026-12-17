@@ -303,16 +303,16 @@ struct RootView: View {
         .overlay {
             if showsNowPlaying {
                 // A quick fade, while the cover flies between the bar and its place here.
-                NowPlayingView(cover: cover)
-                    .ignoresSafeArea()
-                    .accessibilityAddTraits(.isModal)   // VoiceOver would still read the page it covers
-                    .transition(.opacity.animation(.easeOut(duration: 0.2)))
+                ZStack(alignment: .bottom) {
+                    NowPlayingView(cover: cover).ignoresSafeArea()
+                    PlaylistChangeBanner().padding(.bottom, 22)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)   // VoiceOver would still read the page it covers
+                .transition(.opacity.animation(.easeOut(duration: 0.2)))
             }
         }
         .animation(.spring(duration: 0.4, bounce: 0.15), value: showsNowPlaying)
-        .overlay(alignment: .bottom) {
-            if showsNowPlaying { PlaylistChangeBanner().padding(.bottom, 22) }
-        }
         .environment(\.showsNowPlaying, $showsNowPlaying)
         .environment(\.isFullScreen, isFullScreen)
         .environment(reveal)

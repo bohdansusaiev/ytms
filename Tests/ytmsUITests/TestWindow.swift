@@ -6,7 +6,12 @@ import Testing
 @testable import ytms
 
 /// Every test with a window, one after another: they share the process's settings and `FakeYouTube`.
-@MainActor @Suite(.serialized) struct WindowTests {}
+@MainActor @Suite(.serialized) struct WindowTests {
+    /// And one run after another on one Mac, whichever folder it's from: they'd share the settings and the account's files.
+    private static let turn = flock(open(NSTemporaryDirectory() + "ytms-ui-tests.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX)
+
+    init() { _ = Self.turn }
+}
 
 /// ytms's real main window, signed in to `FakeYouTube`'s account: the app's own views, player and requests. It's
 /// never on screen, so it takes nothing from whoever runs the tests.

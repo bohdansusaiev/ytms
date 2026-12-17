@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import YTMKit
 @testable import TestSupport
 @testable import ytms
 
@@ -45,6 +46,38 @@ extension WindowTests {
             UserDefaults.standard.set("Z to A", forKey: "playlistsOrder")
             try await ytms.settle()
             #expect(try await covers() == listed.reversed())
+        }
+    }
+
+    /// In the order picked last time, all of them come, however many pages they're on. (The pick itself is macOS's menu,
+    /// which a test can't open.)
+    @Test(arguments: ["albums", "artists"]) func theLibraryOpensInTheOrderPicked(page: String) async throws {
+        var library = Self.small
+        library.pageSize = 2
+        try await TestWindow.with(library) { ytms in
+            let name = page == "albums" ? "Album " : "Artist "
+            @MainActor func cards() async throws -> [String] {
+                try await ytms.open(page)
+                return try await ytms.pageElements.all.filter { $0.role == "Button" && $0.label.hasPrefix(name) }.map { $0.label }
+            }
+            let saved = try await cards()
+            #expect(saved.count == (page == "albums" ? library.albums : library.artists).count)
+            try await ytms.open("downloads")
+            let section: LibrarySection = page == "albums" ? .albums : .artists
+            UserDefaults.standard.set("Z to A", forKey: "librarySort." + section.rawValue)
+            #expect(try await cards() == saved.reversed())
+        }
+    }
+
+    /// What a save did, with its Undo, is said over Now Playing too.
+    @Test func undoIsThereInNowPlaying() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.press("Song 1", on: "songs")
+            try await ytms.press("Open Now Playing")
+            let song = try #require(ytms.player.current)
+            ytms.account.saver.show(PlaylistChange(kind: .added, songs: [song], playlist: "Playlist 1"))
+            _ = try await ytms.elements.control("Undo")
+            #expect(try await !ytms.elements.all.contains { $0.label == "Liked Songs" }, "the sidebar is behind it")
         }
     }
 
@@ -96,9 +129,11 @@ extension WindowTests {
             NotificationCenter.default.post(name: .devUI, object: nil, userInfo: ["page": page])
             ytms.window.layoutIfNeeded()
             let view = try #require(ytms.page)
-            while (view.documentView?.frame.height ?? 0) < 3000 {
-                try await Task.sleep(for: .milliseconds(1))
-                ytms.window.layoutIfNeeded()
+            try await unlessStuck("\(page) shows what it had") {
+                while (view.documentView?.frame.height ?? 0) < 3000 {
+                    try await Task.sleep(for: .milliseconds(1))
+                    ytms.window.layoutIfNeeded()
+                }
             }
             try await ytms.scroll(view, to: 0.8)
             let hidden = (view.documentView?.frame.height ?? 0) - view.contentView.bounds.height

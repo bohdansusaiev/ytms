@@ -1,5 +1,7 @@
 Heading "Albums"
 CheckBox "Saved to library" = 1
+CheckBox "Group by date" = 0
+PopUpButton "Sort by" = Recently saved
 Button "Album 1, 2001"
 Button "Album 2, 2002"
 Button "Album 3, 2003"
