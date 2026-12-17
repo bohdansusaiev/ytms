@@ -1,0 +1,24 @@
+StaticText = Library
+Heading "Songs"
+StaticText = 5 songs · 15 min
+Button "Play"
+Button "Shuffle"
+MenuButton
+StaticText = Group
+PopUpButton "Group" = None
+StaticText = Songs you’ve saved to your library. Songs you’ve only liked or put in a playlist are in Liked Songs and Pla
+Button "Song 1"
+StaticText = Artist 1
+StaticText = 3:01
+Button "Song 2"
+StaticText = Artist 0
+StaticText = 3:02
+Button "Song 3"
+StaticText = Artist 1
+StaticText = 3:03
+Button "Song 4"
+StaticText = Artist 0
+StaticText = 3:04
+Button "Song 5"
+StaticText = Artist 1
+StaticText = 3:05

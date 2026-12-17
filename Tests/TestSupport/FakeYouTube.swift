@@ -58,7 +58,8 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
         }
         let body = (try? JSONSerialization.jsonObject(with: sent)) as? [String: Any] ?? [:]
         let endpoint = url.path.replacingOccurrences(of: "/youtubei/v1/", with: "")
-        let what = (body["browseId"] ?? body["continuation"] ?? body["query"]) as? String
+        let what = (body["browseId"] ?? body["continuation"] ?? body["query"] ?? body["input"]
+            ?? (body["target"] as? [String: Any])?["videoId"]) as? String
         let name = [endpoint, what].compactMap(\.self).joined(separator: " ")
         let library = state.withLock { state in
             state.asked.append(name)
@@ -77,7 +78,8 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
         let picture = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8, bitsPerSample: 8,
                                        samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        for x in 0..<8 { for y in 0..<8 { picture.setColor(.gray, atX: x, y: y) } }
+        let grey = NSColor(deviceRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+        for x in 0..<8 { for y in 0..<8 { picture.setColor(grey, atX: x, y: y) } }
         return picture.representation(using: .png, properties: [:])!
     }()
 }
@@ -92,7 +94,7 @@ extension FakeYouTube {
         case "account/account_menu":
             return ["activeAccountHeaderRenderer": ["accountName": text("Test Listener"),
                                                     "channelHandle": text("@listener")]]
-        case "account/accounts_list", "RotateCookies", "/RotateCookies": return [:]
+        case "account/accounts_list", "/RotateCookies", "like/like", "like/removelike", "like/dislike": return [:]
         case "browse": return browse(what, library)
         case "search": return recorded("search")
         case "music/get_search_suggestions": return recorded("search_suggestions")

@@ -1,0 +1,11 @@
+Heading "Playlists"
+Button "New Playlist"
+StaticText = 6 playlists
+PopUpButton "Sort by" = Recently saved
+Button "Liked Songs, 7 songs"
+Button "Playlist 1, Owner • 2 songs"
+Button "Playlist 2, Owner • 4 songs"
+Button "Playlist 3, Owner • 6 songs"
+Button "Playlist 4, Owner • 8 songs"
+Button "Playlist 5, Owner • 10 songs"
+Button "Playlist 6, Owner • 12 songs"

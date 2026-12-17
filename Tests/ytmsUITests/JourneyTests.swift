@@ -1,0 +1,108 @@
+import AppKit
+import Testing
+@testable import TestSupport
+@testable import ytms
+
+/// What people do, by clicking the window's own controls.
+extension WindowTests {
+    @Test func theSidebarGoesEverywhereAndBackComesBack() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            let pages = ["Explore", "Playlists", "Songs", "Liked Songs", "Albums", "Artists", "History", "Downloads"]
+            for page in pages {
+                try await ytms.press(page)
+                #expect(try await ytms.title == page)
+            }
+            for page in pages.dropLast().reversed() {
+                try await ytms.press("Back")
+                #expect(try await ytms.title == page, "Back from the page after it")
+            }
+            try await ytms.press("Forward")
+            #expect(try await ytms.title == "Playlists")
+        }
+    }
+
+    @Test func aCardOpensItsPage() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.open("playlists")
+            try await ytms.pageElements.control("Playlist 2").press()
+            try await ytms.settle()
+            #expect(FakeYouTube.asked.contains("browse VLPL2"))
+            #expect(try await ytms.title == "The Hits: '70s")
+            try await ytms.press("Back")
+            #expect(try await ytms.title == "Playlists")
+        }
+    }
+
+    /// The pick reaches the page at once (with a dot in the setting's name, it didn't).
+    @Test func sortingPlaylistsOrdersTheCovers() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.open("playlists")
+            @MainActor func covers() async throws -> [String] {
+                try await ytms.pageElements.all.map { $0.label }.filter { $0.hasPrefix("Playlist ") }
+            }
+            let listed = try await covers()
+            #expect(listed.count == 6)
+            UserDefaults.standard.set("Z to A", forKey: "playlistsOrder")
+            try await ytms.settle()
+            #expect(try await covers() == listed.reversed())
+        }
+    }
+
+    @Test func clickingASongPlaysTheListFromThere() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.press("Song 2", on: "songs")
+            #expect(ytms.player.current?.videoID == "song2")
+            #expect(ytms.player.queue.map(\.videoID) == ["song1", "song2", "song3", "song4", "song5"])
+            try await ytms.press("Next")
+            #expect(ytms.player.current?.videoID == "song3")
+            _ = try await ytms.elements.control("Song 3, Artist 1")   // the bar says what's playing
+            try await ytms.ask(["upNext": true])
+            let upNext = try await ytms.elements.all.map { $0.label }
+            #expect(upNext.contains { $0.hasPrefix("Song 5") })
+        }
+    }
+
+    @Test func likeFillsAtOnceAndReachesYouTube() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.press("Song 1", on: "songs")   // not among the liked ones
+            #expect(!ytms.account.likedIDs.contains("song1"))
+            try await ytms.press("Like")
+            #expect(ytms.account.likedIDs.contains("song1"))
+            #expect(FakeYouTube.asked.contains("like/like song1"))
+            try await ytms.press("Remove from Liked Songs")
+            #expect(!ytms.account.likedIDs.contains("song1"))
+        }
+    }
+
+    /// A playlist YouTube Music lists on two pages shows once: twice, it left a blank row.
+    @Test func aPlaylistListedTwiceShowsOnce() async throws {
+        var library = Self.small
+        library.playlists.append(library.playlists[0])
+        library.pageSize = 3
+        try await TestWindow.with(library) { ytms in
+            let rows = try await ytms.elements.all.filter { $0.role == "Button" && $0.label == "Playlist 1" }
+            #expect(rows.count == 1)
+            #expect(ytms.account.playlists.count == 6)
+        }
+    }
+
+    /// A page opens with what it had last time and loads it again behind it. Scrolled down by then, it stays there.
+    @Test(arguments: libraryPages) func reloadingKeepsThePlace(page: String) async throws {
+        var library = Self.library(of: 300)
+        library.pageSize = 50
+        try await TestWindow.with(library) { ytms in
+            try await ytms.open(page)
+            try await ytms.open("downloads")
+            NotificationCenter.default.post(name: .devUI, object: nil, userInfo: ["page": page])
+            ytms.window.layoutIfNeeded()
+            let view = try #require(ytms.page)
+            while (view.documentView?.frame.height ?? 0) < 3000 {
+                try await Task.sleep(for: .milliseconds(1))
+                ytms.window.layoutIfNeeded()
+            }
+            try await ytms.scroll(view, to: 0.8)
+            let hidden = (view.documentView?.frame.height ?? 0) - view.contentView.bounds.height
+            #expect(view.contentView.bounds.minY > hidden * 0.7, "it jumped up")
+        }
+    }
+}

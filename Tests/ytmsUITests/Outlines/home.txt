@@ -1,0 +1,17 @@
+CheckBox "Energize" = 0
+CheckBox "Relax" = 0
+CheckBox "Feel good" = 0
+CheckBox "Workout" = 0
+CheckBox "Party" = 0
+CheckBox "Commute" = 0
+CheckBox "Romance" = 0
+CheckBox "Sad" = 0
+CheckBox "Focus" = 0
+CheckBox "Sleep" = 0
+StaticText = GOOD EVENING
+Heading "Song mixes"
+Button "Play All"
+Button "All I Want for Christmas Is You, Mariah Carey · Merry Christmas"
+Button "Que No Quede Huella, Fuerza Regida · Pisteando Con La Regida, Vol. 4"
+Button "NEW LIFE (feat. Ye), Don Toliver · NITROUS"
+Button "Snowman, Sia · Everyday Is Christmas (Deluxe Edition)"

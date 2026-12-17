@@ -18,10 +18,12 @@ import Testing
     private static let settings = ProcessInfo.processInfo.processName
 
     /// Runs `body` with a window on `library`, then puts the settings back and deletes what the app kept on disk.
+    /// Without `animates`, every change is there at once: half a second less for each page opened.
     static func with(_ library: FakeYouTube.Library, size: NSSize = NSSize(width: 1280, height: 800),
-                     scrollBars: NSScroller.Style = .legacy, _ body: (TestWindow) async throws -> Void) async throws {
+                     scrollBars: NSScroller.Style = .legacy, signedIn: Bool = true,
+                     animates: Bool = false, _ body: (TestWindow) async throws -> Void) async throws {
         ScrollBars.use(scrollBars)
-        let window = try await TestWindow(library, size: size)
+        let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates)
         do { try await body(window) } catch {
             window.close()
             throw error
@@ -29,28 +31,38 @@ import Testing
         window.close()
     }
 
-    private init(_ library: FakeYouTube.Library, size: NSSize) async throws {
+    private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool) async throws {
         URLProtocol.registerClass(FakeYouTube.self)
         FakeYouTube.library = library
         let defaults = UserDefaults.standard
         savedSettings = defaults.persistentDomain(forName: Self.settings) ?? [:]
         defaults.removePersistentDomain(forName: Self.settings)
         let saved = SavedAccount(id: "ytms-ui-tests", name: "Test Listener")
-        defaults.setVolatileDomain(["accounts": try JSONEncoder().encode([saved])],
+        defaults.setVolatileDomain(signedIn ? ["accounts": try JSONEncoder().encode([saved])] : [:],
                                    forName: UserDefaults.argumentDomain)
         account = Account()
-        player = Player(resolve: { _ in throw CancellationError() })
+        // A song is asked for, and goes on loading: nothing is ever heard.
+        player = Player(resolve: { _ in
+            try await Task.sleep(for: .seconds(3600))
+            throw CancellationError()
+        })
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable],
                           backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let downloads = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         let host = NSHostingView(rootView: RootView().environment(player).environment(account)
-            .environment(Downloads(indexURL: downloads)))
+            .environment(Downloads(indexURL: downloads))
+            .transaction {
+                if !animates { ($0.animation, $0.disablesAnimations) = (nil, true) }
+            })
         host.sizingOptions = []   // the window's size is ours
         window.contentView = host
         window.setContentSize(size)
-        // Given its cookies here, the account never goes to the Keychain.
-        await account.use(Identity(account: saved.id), cookies: "SAPISID=test; __Secure-3PAPISID=test")
+        if signedIn {   // given its cookies here, the account never goes to the Keychain
+            await account.use(Identity(account: saved.id), cookies: "SAPISID=test; __Secure-3PAPISID=test")
+        } else {
+            await ytm.setAuth(nil)
+        }
         try await settle()
     }
 
@@ -78,7 +90,9 @@ import Testing
 
     /// Lays the window out until the app has nothing left to do or to ask for. What freezes ytms on screen (a page that gains and
     /// loses its scroll bar without end, a list that keeps guessing its height) never gets there, and throws.
+    /// A song that's playing is paused first: the bars beside it never stop moving.
     func settle() async throws {
+        if player.isPlaying { player.togglePlay() }
         let limit = Date.now.addingTimeInterval(10)
         var quiet = 0
         while quiet < 8, Date.now < limit {

@@ -1,0 +1,29 @@
+Button "Hide Sidebar"
+Button "Back"
+Button "Forward"
+CheckBox "Shuffle" = 0
+Button "Previous"
+Button "Play"
+Button "Next"
+CheckBox "Repeat" = 0
+Button "Open Now Playing"
+Button "ytms, Nothing playing"
+Button "Like"
+Button "Lyrics"
+CheckBox "Up Next" = 0
+Button "Switch to Mini Player"
+Button "AirPlay"
+  Button (no name)
+Button "Volume"
+Button "Settings"
+Button "Sign In"
+TextField "Search Library Albums"
+Button "Home"
+Button "Explore"
+StaticText = Your library
+StaticText = Sign in to see your playlists, likes and history.
+Button "Sign In…"
+StaticText = Sign in to see your library
+StaticText = Use the account button in the toolbar.
+Heading "Albums"
+CheckBox "Saved to library" = 1

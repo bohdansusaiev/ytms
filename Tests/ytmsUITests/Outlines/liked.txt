@@ -1,0 +1,27 @@
+StaticText = Auto playlist
+Heading "Liked Songs"
+StaticText = 7 songs · 22 min
+Button "Play"
+Button "Shuffle"
+MenuButton
+Button "Song 3"
+StaticText = Artist 1
+StaticText = 3:03
+Button "Song 4"
+StaticText = Artist 0
+StaticText = 3:04
+Button "Song 5"
+StaticText = Artist 1
+StaticText = 3:05
+Button "Song 6"
+StaticText = Artist 0
+StaticText = 3:06
+Button "Song 7"
+StaticText = Artist 1
+StaticText = 3:07
+Button "Song 8"
+StaticText = Artist 0
+StaticText = 3:08
+Button "Song 9"
+StaticText = Artist 1
+StaticText = 3:09

@@ -1,0 +1,19 @@
+StaticText = Album · 2018
+Heading "Bohemian Rhapsody (The Original Soundtrack)"
+Button "Queen"
+StaticText = 22 songs · 1 hour, 20 minutes
+Button "Play"
+Button "Shuffle"
+MenuButton
+StaticText = 1
+Button "20th Century Fox Fanfare"
+StaticText = 0:26
+StaticText = 2
+Button "Somebody To Love"
+StaticText = 4:56
+StaticText = 3
+Button "Doing All Right (...Revisited)"
+StaticText = 3:17
+StaticText = 4
+Button "Keep Yourself Alive (Live At The Rainbow, London / March 1974)"
+StaticText = 3:57

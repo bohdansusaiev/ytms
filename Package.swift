@@ -38,6 +38,7 @@ let package = Package(
         .testTarget(
             name: "ytmsUITests",
             dependencies: ["ytms", "YTMKit", "TestSupport"],
+            exclude: ["Outlines"],
             swiftSettings: strict
         ),
         .testTarget(

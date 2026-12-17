@@ -1,0 +1,76 @@
+Button "Hide Sidebar"
+Button "Back"
+Button "Forward"
+CheckBox "Shuffle" = 0
+Button "Previous"
+Button "Play"
+Button "Next"
+CheckBox "Repeat" = 0
+Button "Open Now Playing"
+Button "Song 1, Artist 1"
+Button "Save to Playlist"
+Button "Like"
+Button "Lyrics"
+CheckBox "Up Next" = 1
+Button "Switch to Mini Player"
+Button "AirPlay"
+  Button (no name)
+Button "Volume"
+Button "Settings"
+Button "Account" = Test Listener
+TextField "Search Library Songs"
+StaticText = Library
+Heading "Songs"
+StaticText = 5 songs · 15 min
+Button "Play"
+Button "Shuffle"
+MenuButton
+StaticText = Group
+PopUpButton "Group" = None
+StaticText = Songs you’ve saved to your library. Songs you’ve only liked or put in a playlist are in Liked Songs and Pla
+Button "Paused, Song 1"
+StaticText = Artist 1
+StaticText = 3:01
+MenuButton "More"
+Button "Song 2"
+StaticText = Artist 0
+StaticText = 3:02
+Button "Song 3"
+StaticText = Artist 1
+StaticText = 3:03
+Button "Song 4"
+StaticText = Artist 0
+StaticText = 3:04
+Button "Song 5"
+StaticText = Artist 1
+StaticText = 3:05
+StaticText = Up Next
+StaticText = Playing from Songs
+MenuButton
+Button "Close Up Next"
+Button "Home"
+Button "Explore"
+Button "Playlists"
+Heading "Library"
+Button "Songs"
+Button "Liked Songs"
+Button "Albums"
+Button "Artists"
+Button "History"
+Button "Downloads"
+Heading "Playlists"
+Button "Playlist 1"
+Button "Playlist 2"
+Button "Playlist 3"
+Button "Playlist 4"
+Button "Playlist 5"
+Button "Playlist 6"
+StaticText = Song 1
+Unknown "Paused"
+StaticText = Artist 1
+Heading "Up Next"
+Button "Song 2, Artist 0"
+Button "Song 3, Artist 1"
+Button "Song 4, Artist 0"
+Button "Song 5, Artist 1"
+CheckBox "Autoplay" = 1

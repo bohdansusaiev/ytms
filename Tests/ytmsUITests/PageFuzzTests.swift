@@ -5,15 +5,15 @@ import Testing
 
 /// Random libraries, window sizes and moves through the real window. Each rule here is one that a freeze broke.
 extension WindowTests {
-    static let libraryPages = ["playlists", "albums", "artists", "songs", "liked"]
-    static let otherPages = ["home", "explore", "history", "downloads", "VLPL1", "MPREb_1", "UC1"]
+    nonisolated static let libraryPages = ["playlists", "albums", "artists", "songs", "liked"]
+    nonisolated static let otherPages = ["home", "explore", "history", "downloads", "VLPL1", "MPREb_1", "UC1"]
 
     @Test(arguments: Fuzz.seeds(10)) func fuzzPages(seed: UInt64) async throws {
         var fuzz = Fuzz(seed: seed)
         let library = FakeYouTube.Library(&fuzz)
         let bars = fuzz.chance(75) ? NSScroller.Style.legacy : .overlay
         let size = NSSize(width: fuzz.int(980...1900), height: fuzz.int(600...1200))
-        try await TestWindow.with(library, size: size, scrollBars: bars) { ytms in
+        try await TestWindow.with(library, size: size, scrollBars: bars, animates: fuzz.chance(50)) { ytms in
             if fuzz.chance(30) { try await ytms.ask(["upNext": true]) }
             for name in [fuzz.pick(Self.libraryPages), fuzz.pick(Self.libraryPages + Self.otherPages)] {
                 try await unlessStuck("seed \(seed), \(name), \(library.summary), \(size)") {
@@ -23,8 +23,12 @@ extension WindowTests {
                     try await expectSteadyEnd(page, of: name, ytms, &fuzz)
                 }
             }
-            let sidebar = try #require(ytms.sidebar)
-            try await expectSteadyEnd(sidebar, of: "the sidebar", ytms, &fuzz)
+            try await expectSteadyEnd(try #require(ytms.sidebar), of: "the sidebar", ytms, &fuzz)
+            try await unlessStuck("seed \(seed), search, \(library.summary), \(size)") {
+                try await ytms.ask(["query": fuzz.pick(["trip", "a", "1", "queen", "🍓", "drive home", "שירים"])])
+                try await expectSteadyHeight(try #require(ytms.page), of: "search", ytms, &fuzz)
+            }
+            try await expectNothingOverlaps(ytms)
         }
     }
 
@@ -52,6 +56,20 @@ extension WindowTests {
         for _ in 0..<3 { try await ytms.settle() }
         #expect(view.documentView?.frame.height == height, "the end of \(name) keeps moving")
         try await ytms.scroll(view, to: 0)
+    }
+
+    /// The bar's controls fit beside each other, in the window, however wide it is.
+    private func expectNothingOverlaps(_ ytms: TestWindow) async throws {
+        let bar = try await ytms.elements.children.filter { $0.role.hasSuffix("Button") || $0.role == "CheckBox" }
+        #expect(bar.count > 12)
+        let window = ytms.window.frame
+        for (n, control) in bar.enumerated() {
+            #expect(window.contains(control.frame), "\(control.label) sticks out of the window: \(control.frame)")
+            for other in bar.dropFirst(n + 1) {
+                let shared = control.frame.intersection(other.frame)
+                #expect(shared.width < 1 || shared.height < 1, "\(control.label) is over \(other.label)")
+            }
+        }
     }
 }
 

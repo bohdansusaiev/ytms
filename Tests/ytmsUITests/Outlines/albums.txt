@@ -1,0 +1,6 @@
+Heading "Albums"
+CheckBox "Saved to library" = 1
+Button "Album 1, 2001"
+Button "Album 2, 2002"
+Button "Album 3, 2003"
+Button "Album 4, 2004"
