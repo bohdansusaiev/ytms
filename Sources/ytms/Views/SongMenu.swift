@@ -42,6 +42,7 @@ struct SongMenu: View {
                     Button("Dislike", systemImage: "hand.thumbsdown", action: dislike)
                 }
             }
+            LibraryMenu(item: .track(track))
             AddToPlaylistMenu(tracks: [track])
         }
         let downloaded = downloads.contains(track.videoID)

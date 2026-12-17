@@ -90,8 +90,8 @@ struct RootView: View {
 
     @State private var selection = SidebarItem.atLaunch
     /// Pages visited before and after this one, for Back and Forward.
-    @State private var back: [SidebarItem] = []
-    @State private var forward: [SidebarItem] = []
+    @State private var back: [Visit] = []
+    @State private var forward: [Visit] = []
     @State private var traveling = false
     @State private var showsSidebar = true
     @State private var showsUpNext = false
@@ -285,7 +285,7 @@ struct RootView: View {
             if traveling {
                 traveling = false
             } else {
-                back.append(old)
+                back.append(Visit(page: old, query: submittedQuery, context: searchContext))
                 forward.removeAll()
             }
         }
@@ -334,6 +334,13 @@ struct RootView: View {
 }
 
 private extension RootView {
+    /// A page as it was left: a search with its words, scope and filter.
+    private struct Visit {
+        let page: SidebarItem
+        let query: String
+        let context: SearchContext
+    }
+
     /// Which page shows, and what builds it anew in place (`page`'s ids).
     var pageIdentity: [AnyHashable] { [selection, account.homeOwner] }
 
@@ -356,7 +363,7 @@ private extension RootView {
         case .downloads:
             DownloadsView()
         case .search:
-            SearchView(query: submittedQuery, context: $searchContext)
+            SearchView(query: submittedQuery, context: $searchContext).id(submittedQuery)
         case .collection(let id):
             CollectionView(browseID: id)
         case .artist(let id):
@@ -380,11 +387,16 @@ private extension RootView {
     }
 
     /// Back or Forward: the page we leave goes on the other list.
-    func travel(from: inout [SidebarItem], to: inout [SidebarItem]) {
+    private func travel(from: inout [Visit], to: inout [Visit]) {
         guard let page = from.popLast() else { return }
-        to.append(selection)
+        to.append(Visit(page: selection, query: submittedQuery, context: searchContext))
+        if page.page == .search {
+            submittedQuery = page.query
+            searchContext = page.context
+            query = page.query
+        }
         traveling = true
-        selection = page
+        selection = page.page
     }
 }
 

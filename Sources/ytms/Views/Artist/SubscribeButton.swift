@@ -4,11 +4,14 @@ import YTMKit
 /// Subscribes the account to an artist's channel, or unsubscribes it: the button changes at once,
 /// and changes back if YouTube says no. Hidden while signed out.
 struct SubscribeButton: View {
+    let artist: ArtistCard
     let channelID: String
     @State private var isSubscribed: Bool
+    @State private var pending = 0
     @Environment(Account.self) private var account
 
-    init(channelID: String, isSubscribed: Bool) {
+    init(artist: ArtistCard, channelID: String, isSubscribed: Bool) {
+        self.artist = artist
         self.channelID = channelID
         _isSubscribed = State(initialValue: isSubscribed)
     }
@@ -22,20 +25,21 @@ struct SubscribeButton: View {
                     Text("Subscribe")
                 }
             }
+            .onChange(of: account.library.subscribedIDs.contains(artist.browseID)) { _, value in
+                isSubscribed = value
+            }
         }
     }
 
     private func toggle() {
         let subscribe = !isSubscribed
         isSubscribed = subscribe
+        pending += 1
         Task {
-            do {
-                try await ytm.subscribe(channelID, subscribe)
-            } catch {
-                isSubscribed = !subscribe
-                devLog("\(subscribe ? "subscribe" : "unsubscribe") \(channelID) failed: \(error.localizedDescription)")
-                account.problem = error.localizedDescription
-            }
+            let ended = await account.setInLibrary(.artist(artist), subscribe, was: !subscribe, channelID: channelID)
+                .value
+            pending -= 1
+            if pending == 0 { isSubscribed = ended }   // clicked twice, the first answer is old news
         }
     }
 }

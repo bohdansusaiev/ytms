@@ -91,6 +91,7 @@ struct LibraryView: View {
         .task(id: requested) { await load() }
         .task(id: account.identity) { await loadSupportingSections() }
         .onChange(of: sort, resort)
+        .onChange(of: account.library.edits[section]) { items = [] }   // the index has the change, these don't
     }
 
     private var controls: some View {
@@ -151,6 +152,8 @@ struct LibraryView: View {
 
     private func load() async {
         guard account.isSignedIn else { return }
+        await account.libraryEditsDone()
+        let edits = account.library.edits[section]
         let first: LibraryPage
         do {
             first = try await ytm.library(section, sort: requested)
@@ -168,6 +171,7 @@ struct LibraryView: View {
         error = nil
         page = first
         sort = first.sort
+        guard account.library.edits[section] == edits else { return }
         items = first.items
         var token = first.continuation
         // ponytail: up to 50 more pages, one after another, as CollectionView; load on scroll if
@@ -175,12 +179,14 @@ struct LibraryView: View {
         for _ in 0..<50 {
             guard let next = token, let more = try? await ytm.library(continuation: next), !Task.isCancelled
             else { break }
+            guard account.library.edits[section] == edits else { return }
             items = (items + more.items).uniqued(by: \.id)   // one can come on two pages: a blank card
             token = more.continuation
         }
         // Only a whole library goes in the index: what a short one lacks would count as newly saved the next time.
         if token == nil, !Task.isCancelled {
-            account.library.replace(section, with: items)
+            account.library.replace(section, with: items, asOf: edits)
+            items = []
         }
     }
 
@@ -193,7 +199,8 @@ struct LibraryView: View {
         default: nil
         }
         guard let companion, account.library.sections[companion] == nil else { return }
+        let edits = account.library.edits[companion]
         guard let loaded = try? await ytm.libraryItems(companion), !Task.isCancelled else { return }
-        account.library.replace(companion, with: loaded)
+        account.library.replace(companion, with: loaded, asOf: edits)
     }
 }

@@ -20,10 +20,13 @@ struct QueueItem: Identifiable, Hashable, Sendable, Codable {
     /// On air when ytms last quit on it, so it opens showing LIVE before its stream loads. Nil otherwise, and in
     /// queues saved before there was such a thing.
     var isLive: Bool?
+    /// A podcast's episode. Nil for anything else, and in queues saved before there was such a thing.
+    var isEpisode: Bool?
 
     /// All but `id`, which is new each launch.
     private enum CodingKeys: String, CodingKey {
-        case videoID, title, artist, artistID, albumID, album, artworkURL, duration, isVideo, isAutoplay, isLive
+        case videoID, title, artist, artistID, albumID, album, artworkURL, duration, isVideo, isAutoplay, isLive,
+             isEpisode
     }
 
     /// A video's own 16:9 picture at 1280×720, whatever crop the list it came from showed.

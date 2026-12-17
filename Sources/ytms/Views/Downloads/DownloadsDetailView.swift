@@ -162,6 +162,9 @@ struct DownloadsArtistRow: View {
             .modifier(RowHighlight(cornerRadius: 7))
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            LibraryMenu(item: .artist(ArtistCard(browseID: artist.id, name: artist.name, subtitle: "", thumbnails: [])))
+        }
     }
 }
 
@@ -203,6 +206,7 @@ struct DownloadsAlbumRow: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            LibraryMenu(item: .downloadedAlbum(album.id, album.title, album.subtitle, album.artworkURL))
             if let explicit = album.explicitItem {
                 Button("Remove Download", systemImage: "trash") { downloads.remove(explicit) }
             }

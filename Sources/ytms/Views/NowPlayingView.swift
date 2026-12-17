@@ -268,6 +268,7 @@ private struct PlayerColumn: View {
                         .font(.system(size: (15 * scale).rounded()))
                         .foregroundStyle(.secondary)
                         .accessibilityHint("Shows the artist")
+                        .contextMenu { if let artist = player.current?.artistItem { LibraryMenu(item: artist) } }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)

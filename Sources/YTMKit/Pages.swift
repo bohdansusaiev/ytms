@@ -250,6 +250,8 @@ enum Pages {
         var result = Track(videoID: videoID, title: title, artists: artists, album: album, duration: duration,
                            thumbnails: thumbnails, isExplicit: explicit,
                            isVideo: type == "MUSIC_VIDEO_TYPE_OMV" || type == "MUSIC_VIDEO_TYPE_UGC")
+        if type == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+            || artists.contains(where: { $0.browseID?.hasPrefix("MPSP") == true }) { result.isEpisode = true }
         result.plays = plays
         return result
     }
@@ -336,6 +338,7 @@ extension Pages {
         var episode = Track(videoID: videoID, title: title, artists: [], album: nil,
                             duration: length.flatMap(parseSpokenDuration), thumbnails: thumbs, isExplicit: false,
                             isVideo: thumbs.last.map { $0.width > $0.height } ?? false)
+        episode.isEpisode = true
         episode.note = text(r["subtitle"])
         return .track(episode)
     }

@@ -101,11 +101,12 @@ struct Sidebar: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             SearchField(text: $query, focusRequest: searchFocusRequest, clearRequest: searchClearRequest,
-                        searchContext: searchContext,
+                        searchContext: searchContext, subscribed: account.library.subscribedIDs,
                         localHits: { typed in
                             await MusicQuery.Input(query: MusicQuery(typed, context: searchContext),
                                                    library: account.library.searchable, downloads: downloads.index,
-                                                   liked: account.liked ?? []).hits()
+                                                   liked: account.liked ?? [],
+                                                   history: account.library.history ?? []).hits()
                         },
                         search: search, open: open,
                         link: { target, action in target.perform(action, on: player) { selection = $0 } },
@@ -203,6 +204,11 @@ struct Sidebar: View {
             Button("Delete Playlist…", systemImage: "trash", role: .destructive) {
                 doomed = playlist
                 confirmingDelete = true
+            }
+        } else if account.isInLibrary(.playlist(playlist)) == true {
+            Divider()
+            Button("Remove from Library", systemImage: "bookmark.slash") {
+                account.setInLibrary(.playlist(playlist), false)
             }
         }
     }

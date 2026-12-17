@@ -15,6 +15,8 @@ struct SongTable: View {
     @Binding var selection: RowSelection<SongRow.ID>
     /// The account's own playlist, its songs ready to move; nil anywhere else.
     var shaping: PlaylistSongs?
+    /// Grouped by date: the heading over each group, by its first song's video id.
+    var dateHeadings: [String: String] = [:]
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @Environment(\.appearsActive) private var appearsActive
@@ -31,11 +33,13 @@ struct SongTable: View {
     /// Where they'd go: the gap above that row.
     @State private var gap: Int?
 
-    /// Without `albums` (no row has one: a podcast's episodes, a playlist of videos) there's no Album column.
-    static func columns(numbered: Bool, handles: Bool = false, albums: Bool = true) -> [Columns.Width] {
-        let cells: [Columns.Width] = numbered ? [.fixed(28), .share(1), .fixed(76)]
-            : albums ? [.share(1.5), .share(1), .share(1), .fixed(76)] : [.share(1.5), .share(1), .fixed(76)]
-        return handles ? [.fixed(14)] + cells : cells
+    /// Without `albums` (no row has one: a podcast's episodes, a playlist of videos) there's no Album column; `likes`
+    /// has one for them.
+    static func columns(numbered: Bool, handles: Bool = false, albums: Bool = true,
+                        likes: Bool = false) -> [Columns.Width] {
+        let cells: [Columns.Width] = numbered ? [.fixed(28), .share(1)]
+            : albums ? [.share(1.5), .share(1), .share(1)] : [.share(1.5), .share(1)]
+        return (handles ? [.fixed(14)] : []) + cells + (likes ? [.fixed(44)] : []) + [.fixed(76)]
     }
 
     private var rowHeight: CGFloat { numbered ? 38 : 46 }
@@ -47,8 +51,11 @@ struct SongTable: View {
         let rows = tracks.enumerated().map { SongRow(index: $0.offset, track: $0.element) }
         let chosen = rows.filter { selection.contains($0.id) }
         let chosenTracks = chosen.map(\.track)
+        // What's on each line down the table: a row, or nil for a date.
+        let lines = rows.flatMap { dateHeadings[$0.track.videoID] == nil ? [$0] : [nil, $0] }
         LazyVStack(spacing: 0) {
             ForEach(rows) { row in
+                if let title = dateHeadings[row.track.videoID] { heading(title) }
                 let isSelected = selection.contains(row.id)
                 let group = isSelected && chosen.count > 1 ? chosenTracks : [row.track]
                 SongTableRow(track: row.track, number: numbered ? row.index + 1 : nil, tracks: tracks, source: source,
@@ -87,25 +94,37 @@ struct SongTable: View {
         .onCommand(#selector(NSResponder.selectAll(_:))) { selection.selectAll(rows.map(\.id)) }
         .focusedValue(\.saveSelectedSongs, selection.isEmpty ? nil : $savesSelection)
         .onChange(of: savesSelection) { _, asked in
-            if asked { save(chosen, of: rows.count) }
+            if asked { save(chosen, in: lines) }
         }
         .popover(isPresented: $showsSaving, attachmentAnchor: .point(savingFrom), arrowEdge: .bottom) {
             SaveToPlaylistPopover(songs: saving)
         }
         .onContinuousHover { phase in
-            guard case .active(let at) = phase, rows.indices.contains(Int(at.y / rowHeight)) else {
+            guard case .active(let at) = phase, lines.indices.contains(Int(at.y / rowHeight)) else {
                 pointer.row = nil
                 return
             }
-            pointer.row = rows[Int(at.y / rowHeight)].id
+            pointer.row = lines[Int(at.y / rowHeight)]?.id
         }
         .onAppear { pointer.start(pick) }
         .onDisappear { pointer.stop() }
     }
 
+    /// A date over its songs, as tall as a row: a lazy stack of uneven heights guesses wrong as it scrolls.
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.bold())
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
+            .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight, alignment: .bottomLeading)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private var header: some View {
-        HStack(spacing: 12) {
-            Columns(widths: Self.columns(numbered: numbered, handles: shaping != nil, albums: albums)) {
+        let likes = shaping?.sortsByLikes == true
+        return HStack(spacing: 12) {
+            Columns(widths: Self.columns(numbered: numbered, handles: shaping != nil, albums: albums, likes: likes)) {
                 if shaping != nil { Color.clear }
                 if numbered {
                     Text("#").frame(maxWidth: .infinity, alignment: .trailing)
@@ -115,6 +134,7 @@ struct SongTable: View {
                     Text("Artist")
                     if albums { Text("Album") }
                 }
+                if likes { Text("Likes").frame(maxWidth: .infinity, alignment: .trailing) }
                 Text("Time").frame(maxWidth: .infinity, alignment: .trailing)
             }
             Color.clear.frame(width: 24)
@@ -195,11 +215,11 @@ struct SongTable: View {
         return .handled
     }
 
-    /// ⇧⌘S: Save to Playlist for the rows chosen, pointing at the first of `count`.
-    private func save(_ chosen: [SongRow], of count: Int) {
+    /// ⇧⌘S: Save to Playlist for the rows chosen, pointing at the first of them among the `lines`.
+    private func save(_ chosen: [SongRow], in lines: [SongRow?]) {
         savesSelection = false
-        guard let first = chosen.first else { return }
-        savingFrom = UnitPoint(x: 0.3, y: (CGFloat(first.index) + 0.5) / CGFloat(count))
+        guard let first = chosen.first, let line = lines.firstIndex(where: { $0?.id == first.id }) else { return }
+        savingFrom = UnitPoint(x: 0.3, y: (CGFloat(line) + 0.5) / CGFloat(lines.count))
         saving = chosen.map { QueueItem($0.track) }
         showsSaving = true
     }

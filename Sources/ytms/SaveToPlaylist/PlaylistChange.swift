@@ -1,21 +1,27 @@
 import Foundation
+import YTMKit
 
 /// Songs saved to a playlist, taken out of one, or found there already, or a queue saved as a new one: what the
 /// main window's banner shows.
 struct PlaylistChange: Identifiable, Equatable {
-    /// `gone`: a page YouTube Music no longer has, named by `playlist`, its cover `art`.
-    enum Kind { case added, removed, alreadyIn, saved, gone }
+    /// `gone`: a page YouTube Music no longer has, named by `playlist`, its cover `art`. `subscribed` and
+    /// `unsubscribed` name the artist there.
+    enum Kind { case added, removed, alreadyIn, saved, gone, subscribed, unsubscribed }
 
     let id = UUID()
     let kind: Kind
-    /// Never empty; the banner shows the first one's cover.
+    /// The banner shows the first one's cover; empty, it shows `art`.
     let songs: [QueueItem]
     let playlist: String
     var art: URL?
 
-    /// Only an add or a remove can be taken back: songs that were there already weren't one, and a saved queue
-    /// is its own playlist.
-    var canUndo: Bool { kind == .added || kind == .removed }
+    /// Songs that were there already weren't a change, and a saved queue is its own playlist.
+    var canUndo: Bool {
+        switch kind {
+        case .added, .removed, .subscribed, .unsubscribed: true
+        case .alreadyIn, .saved, .gone: false
+        }
+    }
 
     /// "4 songs", inflected for the language.
     var count: String {
@@ -32,6 +38,20 @@ struct PlaylistChange: Identifiable, Equatable {
         case .alreadyIn: String(localized: "Already in \(playlist)")
         case .saved: String(localized: "Saved \(count) to \(playlist)")
         case .gone: String(localized: "\(playlist) is no longer on YouTube Music")
+        case .subscribed: String(localized: "Subscribed to \(playlist)")
+        case .unsubscribed: String(localized: "Unsubscribed from \(playlist)")
+        }
+    }
+}
+
+extension PlaylistChange {
+    /// `item` in or out of the library, or an artist subscribed to or not.
+    init(library item: ShelfItem, _ isIn: Bool) {
+        let art = item.thumbnails.url(atLeast: 120)
+        if item.isArtist {
+            self.init(kind: isIn ? .subscribed : .unsubscribed, songs: [], playlist: item.title, art: art)
+        } else {
+            self.init(kind: isIn ? .added : .removed, songs: [], playlist: String(localized: "Library"), art: art)
         }
     }
 }

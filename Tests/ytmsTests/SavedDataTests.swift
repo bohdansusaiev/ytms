@@ -53,6 +53,7 @@ import YTMKit
             """)
         _ = try read([SavedAccount].self, #"[{"id":"a","name":"N","channels":[{"pageID":"1","name":"B"}]}]"#)
         _ = try read(Identity.self, #"{"account":"a"}"#)
+        _ = try read(LikeCountCache.self, #"{"entries":{"v":{"count":5,"fetchedAt":0},"hidden":{"fetchedAt":0}}}"#)
         for page in [#"{"home":{}}"#, #"{"collection":{"_0":"VL1"}}"#] { _ = try read(SidebarItem.self, page) }
     }
 

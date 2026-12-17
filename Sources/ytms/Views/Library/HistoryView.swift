@@ -5,7 +5,7 @@ import YTMKit
 /// in YouTube Music's groups ("Today", "Last week", "November 2026"), a song to a row.
 struct HistoryView: View {
     @Environment(Account.self) private var account
-    @State private var sections: [HistorySection]?
+    private var sections: [HistorySection]? { account.library.history }
     @State private var error: String?
 
     var body: some View {
@@ -37,7 +37,7 @@ struct HistoryView: View {
             if !account.isSignedIn {
                 ContentUnavailableView("Sign in to see your history", systemImage: "clock",
                                        description: Text("Use the account button in the toolbar."))
-            } else if let error {
+            } else if let error, sections == nil {
                 ContentUnavailableView("Couldn't load History", systemImage: "wifi.exclamationmark",
                                        description: Text(error))
             } else if sections == nil {
@@ -48,15 +48,14 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("History")
-        .task(id: account.identity) { await load() }
+        .task(id: [account.identity, account.restrictedMode] as [AnyHashable]) { await load() }
     }
 
     private func load() async {
-        sections = nil
         error = nil
         guard account.isSignedIn else { return }
         do {
-            sections = try await ytm.history()
+            try await account.library.loadHistory(force: true)
         } catch {
             self.error = error.localizedDescription
         }
@@ -65,11 +64,13 @@ struct HistoryView: View {
     /// Takes the song out of History; its row goes once YouTube Music has done it.
     private func remove(_ item: HistoryItem) {
         guard let token = item.feedbackToken else { return }
+        let owner = account.identity
         Task {
             do {
                 try await ytm.removeFromHistory(token)
+                guard owner == account.identity else { return }
                 withAnimation {
-                    sections = sections?.compactMap { section in
+                    account.library.history = sections?.compactMap { section in
                         var section = section
                         section.items.removeAll { $0.id == item.id }
                         return section.items.isEmpty ? nil : section

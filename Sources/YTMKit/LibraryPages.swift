@@ -170,3 +170,85 @@ extension Pages {
                                 thumbnails: a.thumbnails, isExplicit: a.isExplicit))
     }
 }
+
+extension Pages {
+    /// Use only the library bookmark command, never a pin or history token on the same row.
+    static func libraryToken(_ row: JSON, icons: Set<String>) -> String? {
+        for entry in row["menu"]["menuRenderer"]["items"].array {
+            let toggle = entry["toggleMenuServiceItemRenderer"]
+            for state in ["default", "toggled"] {
+                if let icon = toggle[state + "Icon"]["iconType"].string, icons.contains(icon) {
+                    return toggle[state + "ServiceEndpoint"]["feedbackEndpoint"]["feedbackToken"].string
+                }
+            }
+        }
+        return nil
+    }
+
+    static func libraryRemovalToken(_ row: JSON) -> String? {
+        libraryToken(row, icons: ["BOOKMARK", "LIBRARY_SAVED"])
+    }
+
+    static func libraryAddToken(_ row: JSON) -> String? {
+        libraryToken(row, icons: ["BOOKMARK_BORDER", "LIBRARY_ADD"])
+    }
+
+    /// What adds the song to the library, or takes it out, in its watch page (`next`): from its own row, or the first
+    /// one, which is the same song where YouTube Music plays its other version.
+    static func songLibraryToken(_ response: JSON, videoID: String, add: Bool) -> String? {
+        let tabbed = response["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]
+        let tab = tabbed["watchNextTabbedResultsRenderer"]["tabs"][0]["tabRenderer"]
+        let panel = tab["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"]
+        let rows = panel["contents"].array.map { entry in
+            let wrapped = entry["playlistPanelVideoWrapperRenderer"]["primaryRenderer"]["playlistPanelVideoRenderer"]
+            return wrapped == .null ? entry["playlistPanelVideoRenderer"] : wrapped
+        }
+        guard let row = rows.first(where: { $0["videoId"].string == videoID }) ?? rows.first else { return nil }
+        return add ? libraryAddToken(row) : libraryRemovalToken(row)
+    }
+
+    static func albumPlaylistID(_ response: JSON) -> String? {
+        let tab = response["contents"]["twoColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]
+        let header = tab["content"]["sectionListRenderer"]["contents"][0]["musicResponsiveHeaderRenderer"]
+        for button in header["buttons"].array {
+            let play = button["musicPlayButtonRenderer"]["playNavigationEndpoint"]
+            if let id = play["watchPlaylistEndpoint"]["playlistId"].string, id.hasPrefix("OLAK5uy_") {
+                return id
+            }
+        }
+        return nil
+    }
+}
+
+extension YTMClient {
+    /// Adds the song to the library or takes it out, with the command in its watch page: they go stale, so they're
+    /// asked for each time.
+    public func setSongInLibrary(_ videoID: String, _ isIn: Bool) async throws {
+        guard let owner = auth as? YouTubeSession else { throw YTMError.signedOut }
+        let response = try await call("next", ["videoId": .string(videoID), "isAudioOnly": true])
+        guard auth as? YouTubeSession === owner else { throw CancellationError() }
+        guard let token = Pages.songLibraryToken(response, videoID: videoID, add: isIn) else {
+            throw YTMError.badResponse("No library command for this song")
+        }
+        let result = try await call("feedback", ["feedbackTokens": [.string(token)]])
+        guard result["feedbackResponses"][0]["isProcessed"].bool == true else {
+            throw YTMError.badResponse("The change to the library was not confirmed")
+        }
+    }
+
+    public func setAlbumInLibrary(_ browseID: String, _ isIn: Bool) async throws {
+        guard let owner = auth as? YouTubeSession else { throw YTMError.signedOut }
+        let response = try await call("browse", ["browseId": .string(browseID)])
+        guard auth as? YouTubeSession === owner else { throw CancellationError() }
+        guard let id = Pages.albumPlaylistID(response) else {
+            throw YTMError.badResponse("No library command for this album")
+        }
+        try await setPlaylistInLibrary(id, isIn)
+    }
+
+    public func setPlaylistInLibrary(_ browseID: String, _ isIn: Bool) async throws {
+        guard auth != nil else { throw YTMError.signedOut }
+        let id = String(browseID.trimmingPrefix("VL"))
+        _ = try await call(isIn ? "like/like" : "like/removelike", ["target": ["playlistId": .string(id)]])
+    }
+}

@@ -52,6 +52,9 @@ struct DownloadRow: View {
         .contextMenu {
             Button("Play", systemImage: "play.fill", action: play)
             Divider()
+            if item.kind == .album {
+                LibraryMenu(item: .downloadedAlbum(item.id, item.title, item.subtitle, item.artworkURL))
+            }
             Button("Remove Download", systemImage: "trash", action: remove)
             Button("Show in Finder", systemImage: "folder", action: showInFinder)
         }

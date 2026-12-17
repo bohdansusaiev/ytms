@@ -37,7 +37,8 @@ struct ChannelHero: View {
                 Spacer(minLength: 12)
                 HStack(spacing: 8) {
                     if let channelID = artist.channelID {
-                        SubscribeButton(channelID: channelID, isSubscribed: artist.isSubscribed)
+                        SubscribeButton(artist: artist.card(browseID), channelID: channelID,
+                                        isSubscribed: artist.isSubscribed)
                             .id(channelID)   // a fresh one for each channel, as the page is reused
                     }
                     ArtistLinkMenu(browseID: browseID)

@@ -140,6 +140,7 @@ extension ArtworkInfoSheet {
             switch details {
             case .success(let page?)?:
                 Text(page.title).font(.headline)
+                    .contextMenu { if let album = song.flatMap({ Track($0).albumItem }) { LibraryMenu(item: album) } }
                 if !page.subtitle.isEmpty {
                     Text(page.subtitle.replacingOccurrences(of: " • ", with: " · "))
                         .font(.subheadline)
@@ -191,6 +192,7 @@ extension ArtworkInfoSheet {
         VStack(alignment: .leading, spacing: 8) {
             if let name = artistPage?.name ?? song?.artist {
                 Text(name).font(.headline)
+                    .contextMenu { if let artist = song?.artistItem { LibraryMenu(item: artist) } }
             }
             let stats = [artistPage?.audience, artistPage?.subscribers.map { "\($0) subscribers" }]
                 .compactMap(\.self)
@@ -246,6 +248,7 @@ extension ArtworkInfoSheet {
                         }
                         .buttonStyle(.plain)
                         .help("Play \(album.title)")
+                        .contextMenu { LibraryMenu(item: .album(album)) }
                     }
                 }
             }

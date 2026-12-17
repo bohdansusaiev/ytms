@@ -60,7 +60,8 @@ import YTMKit
             // Three each of these, of searches and of YouTube Music's: more, and the menu scrolls.
             let local = Array((await parent?.localHits(typed) ?? []).prefix(online ? 3 : 5))
             guard !Task.isCancelled, parent?.searchContext == context else { return }
-            var now = Self.response(context: context, recent: recent, local: local)
+            let subscribed = parent?.subscribed ?? []
+            var now = Self.response(context: context, recent: recent, local: local, subscribed: subscribed)
             guard online || !local.isEmpty else { return respond(now) }
             now.phase = .intermediate
             respond(now)
@@ -76,7 +77,7 @@ import YTMKit
             let art = await Self.art(for: local.map(\.item) + hits)
             guard !Task.isCancelled, parent?.searchContext == context else { return }
             respond(Self.response(context: context, recent: recent, local: local, typed: typed, queries: queries,
-                                  online: hits, art: art))
+                                  online: hits, art: art, subscribed: subscribed))
         }
     }
 
@@ -171,7 +172,8 @@ import YTMKit
 
     /// Recent searches, the library's hits, a few of YouTube Music's searches (the typed part bold), then its hits.
     static func response(context: SearchContext, recent: [String], local: [MusicHit], typed: String = "",
-                         queries: [String] = [], online: [ShelfItem] = [], art: [NSImage?] = []) -> ItemResponse {
+                         queries: [String] = [], online: [ShelfItem] = [],
+                         art: [NSImage?] = [], subscribed: Set<String> = []) -> ItemResponse {
         var sections: [ItemSection] = []
         if !recent.isEmpty {
             sections.append(ItemSection(title: String(localized: "Recent"), items: recent.map { query in
@@ -183,12 +185,20 @@ import YTMKit
         var pictures = art.makeIterator()
         func hitRow(_ item: ShelfItem, downloaded: Bool) -> Item {
             var row = Item(representedValue: .hit(item), attributedTitle: title(item.title))
-            row.secondaryTitle = kind(of: item) + (downloaded ? " ↓" : "")
+            var subtitle = kind(of: item)
+            if case .artist(let artist) = item, subscribed.contains(artist.browseID) {
+                subtitle += " · " + String(localized: "Subscribed")
+            }
+            row.secondaryTitle = subtitle + (downloaded ? " ↓" : "")
             row.image = pictures.next() ?? nil
             return row
         }
-        if !local.isEmpty {
-            sections.append(ItemSection(title: context.localSectionTitle, items: local.map {
+        // Everywhere, under the same names as the results page has.
+        let groups = context.scope == .everywhere
+            ? SearchScope.local.map { source in (SearchContext(scope: source), local.filter { $0.source == source }) }
+            : [(context, local)]
+        for (context, hits) in groups where !hits.isEmpty {
+            sections.append(ItemSection(title: context.localSectionTitle, items: hits.map {
                 hitRow($0.item, downloaded: $0.downloaded)
             }))
         }

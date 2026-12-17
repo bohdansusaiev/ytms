@@ -81,15 +81,15 @@ struct LibraryFilterTests {
                                                    artists: [], thumbnails: [], isExplicit: false))
 
         // First sync establishes baseline without inventing historical dates.
-        index.replace(.albums, with: [albumOld], at: day1)
+        index.replace(.albums, with: [albumOld], asOf: nil, at: day1)
         #expect(index.savedDates.isEmpty)
 
         // Subsequent syncs record prospective dates only for newly added items.
-        index.replace(.albums, with: [albumYesterday, albumOld], at: day2)
+        index.replace(.albums, with: [albumYesterday, albumOld], asOf: nil, at: day2)
         #expect(index.savedDates[albumOld.id] == nil)
         #expect(index.savedDates[albumYesterday.id] == day2)
 
-        index.replace(.albums, with: [albumToday, albumYesterday, albumOld], at: day3)
+        index.replace(.albums, with: [albumToday, albumYesterday, albumOld], asOf: nil, at: day3)
         #expect(index.savedDates[albumToday.id] == day3)
 
         let groups = LibraryDateGroup.grouped([albumToday, albumYesterday, albumOld],

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// After a save, a remove or a new playlist, as in the design: the (first) song's cover, "Added to Night Drive"
-/// or "Added 4 songs to Night Drive", and Undo (as Edit ▸ Undo, ⌘Z). It goes after a few seconds, unless the
-/// pointer is on it.
+/// After a save, a remove, a new playlist or a change to the library, as in the design: the (first) song's cover,
+/// "Added to Night Drive" or "Added 4 songs to Night Drive", and Undo (as Edit ▸ Undo, ⌘Z). It goes after a few
+/// seconds, unless the pointer is on it.
 struct PlaylistChangeBanner: View {
     @Environment(Account.self) private var account
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -61,6 +61,8 @@ struct PlaylistChangeBanner: View {
         case .alreadyIn: Text("Already in \(name)")
         case .saved: Text("Saved \(change.count) to \(name)")
         case .gone: Text("\(name) is no longer on YouTube Music")
+        case .subscribed: Text("Subscribed to \(name)")
+        case .unsubscribed: Text("Unsubscribed from \(name)")
         }
     }
 }

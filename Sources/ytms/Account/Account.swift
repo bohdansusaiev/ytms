@@ -33,7 +33,7 @@ final class Account {
     private(set) var dislikedIDs: Set<String> = []
     /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
     private(set) var playlists: [PlaylistCard] = [] {
-        didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist)) }
+        didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist), asOf: nil) }
     }
     private var changedPlaylists = ChangedPlaylists()
     let library = LibraryIndex()
@@ -64,6 +64,8 @@ final class Account {
     let searches = RecentSearches()
     /// Save to Playlist: its Recent, which playlists hold a song, the banner after a change.
     @ObservationIgnored private(set) lazy var saver = PlaylistSaver(account: self)
+    /// The last change to each thing in the library, while it's on its way: the next one to it waits (`setInLibrary`).
+    @ObservationIgnored var libraryEdits: [ShelfItem.ID: (id: UUID, task: Task<Bool, Never>)] = [:]
 
     init() { DiagnosticLog.shared.setSecrets(accounts.flatMap(\.secrets)) }
 
@@ -240,6 +242,16 @@ final class Account {
         playlists.removeAll { $0.browseID == browseID }
     }
 
+    /// Someone else's playlist, saved here or no longer: in the sidebar, or out of it. Out, it returns its place.
+    func list(_ playlist: PlaylistCard, _ isIn: Bool, at index: Int) -> LibraryIndex.Place? {
+        let was = playlists.firstIndex { $0.browseID == playlist.browseID }
+        if let was, !isIn {
+            return LibraryIndex.Place(item: .playlist(playlists.remove(at: was)), index: was)
+        }
+        if was == nil, isIn { playlists.insert(playlist, at: min(index, playlists.count)) }
+        return nil
+    }
+
     /// Deletes one of the account's playlists, on YouTube Music too: it leaves the sidebar once YouTube Music says
     /// it's gone.
     func deletePlaylist(_ browseID: String) async -> Bool {
@@ -399,6 +411,7 @@ extension Account {
     /// The account and library shown, before another's load.
     private func forgetLibrary() {
         library.reset()
+        libraryEdits = [:]
         info = nil
         liked = nil
         likedIDs = []

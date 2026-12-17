@@ -26,6 +26,14 @@ import Testing
         #expect(SearchSuggester.allowsOnline(SearchContext()))
     }
 
+    @Test func whatsOnThisMacGoesUnderTheResultsPagesNames() {
+        let local = [MusicHit(item: playlist("a"), inLibrary: true, downloaded: false),
+                     MusicHit(item: playlist("b"), inLibrary: false, downloaded: true),
+                     MusicHit(item: playlist("c"), inLibrary: false, downloaded: false, fromHistory: true)]
+        let sections = SearchSuggester.response(context: SearchContext(), recent: [], local: local).itemSections
+        #expect(sections.map(\.title) == ["In Your Library", "In Downloads", "In History"])
+    }
+
     @Test func localScopes() {
         let local = [MusicHit(item: playlist("a"), inLibrary: true, downloaded: true)]
         for (scope, title) in [(SearchScope.library, "In Your Library"), (.downloads, "In Downloads"),

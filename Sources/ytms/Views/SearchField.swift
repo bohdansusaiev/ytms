@@ -14,6 +14,7 @@ struct SearchField: NSViewRepresentable {
     /// Changed to empty the field, the cursor in it (its ⓧ).
     let clearRequest: Int
     var searchContext = SearchContext()
+    var subscribed = Set<String>()
     var localHits: @MainActor (String) async -> [MusicHit] = { _ in [] }
     /// Full results for `text`.
     let search: () -> Void

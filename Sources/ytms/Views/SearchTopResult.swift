@@ -17,7 +17,7 @@ struct SearchTopResult: View {
                 .buttonStyle(.plain)
                 .modifier(TrackActions(tracks: [track], start: track))
             } else if let top {
-                PageLink(item: top) { CardView(item: top, size: 180) }
+                PageLink(item: top) { CardView(item: top, size: 180).modifier(SubscribedBadge(item: top)) }
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     RoundedRectangle(cornerRadius: 8).frame(width: 180, height: 180)

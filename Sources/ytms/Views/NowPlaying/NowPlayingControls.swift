@@ -98,6 +98,7 @@ struct NowPlayingMoreMenu: View {
                             }
                         }
                     }
+                    LibraryMenu(item: .track(track))
                     AddToPlaylistMenu(tracks: [track])
                 }
                 let downloaded = downloads.contains(item.videoID)

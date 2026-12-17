@@ -38,6 +38,8 @@ public struct Track: Sendable, Hashable, Identifiable, Codable {
     public let isExplicit: Bool
     /// A music video or an upload, with a 16:9 picture; songs ("Art Tracks") have square album art.
     public var isVideo = false
+    /// True for a podcast's episode, nil for anything else. Optional, so that what older versions saved still reads.
+    public var isEpisode: Bool?
     /// Its entry in the playlist it was listed in (`playlistSetVideoId`): what moving or removing that one
     /// takes, a playlist being able to hold a song twice. Nil anywhere else.
     public var setVideoID: String?

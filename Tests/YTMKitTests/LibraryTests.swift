@@ -106,4 +106,33 @@ extension LibraryParsing {
         let emptyPage = try Pages.checkedLibrary(empty, section: .playlists)
         #expect(emptyPage.items.isEmpty)
     }
+
+    @Test func songLibraryTokens() {
+        let menuItem: JSON = .object(["toggleMenuServiceItemRenderer": .object([
+            "defaultIcon": .object(["iconType": .string("BOOKMARK_BORDER")]),
+            "defaultServiceEndpoint": .object(["feedbackEndpoint": .object(["feedbackToken": .string("ADD_TOKEN")])]),
+            "toggledIcon": .object(["iconType": .string("BOOKMARK")]),
+            "toggledServiceEndpoint": .object(["feedbackEndpoint": .object(["feedbackToken": .string("REM_TOKEN")])]),
+        ])])
+        let video: JSON = .object([
+            "videoId": .string("vid123"),
+            "menu": .object(["menuRenderer": .object(["items": .array([menuItem])])]),
+        ])
+        let wrapped: JSON = .object(["playlistPanelVideoWrapperRenderer": .object([
+            "primaryRenderer": .object(["playlistPanelVideoRenderer": video])
+        ])])
+        let response: JSON = .object(["contents": .object(["singleColumnMusicWatchNextResultsRenderer": .object([
+            "tabbedRenderer": .object(["watchNextTabbedResultsRenderer": .object([
+                "tabs": .array([.object(["tabRenderer": .object(["content": .object([
+                    "musicQueueRenderer": .object(["content": .object([
+                        "playlistPanelRenderer": .object(["contents": .array([wrapped])])
+                    ])])
+                ])])])])
+            ])])
+        ])])])
+        #expect(Pages.songLibraryToken(response, videoID: "vid123", add: true) == "ADD_TOKEN")
+        #expect(Pages.songLibraryToken(response, videoID: "vid123", add: false) == "REM_TOKEN")
+        #expect(Pages.songLibraryToken(response, videoID: "its video", add: true) == "ADD_TOKEN")
+        #expect(Pages.songLibraryToken(["contents": "nope"], videoID: "vid123", add: true) == nil)
+    }
 }

@@ -204,8 +204,10 @@ final class PlaylistSaver {
         show(PlaylistChange(kind: .gone, songs: [], playlist: name, art: art))
     }
 
-    private func show(_ change: PlaylistChange) {
+    /// Nil takes the last one away: what it offers to undo has been undone.
+    func show(_ change: PlaylistChange?) {
         self.change = change
+        guard let change else { return }
         AccessibilityNotification.Announcement(change.announcement).post()
     }
 

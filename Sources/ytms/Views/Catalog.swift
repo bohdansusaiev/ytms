@@ -20,7 +20,7 @@ extension QueueItem {
                   artistID: track.artists.lazy.compactMap(\.browseID).first,
                   albumID: track.album?.browseID, album: track.album?.name,
                   artworkURL: track.thumbnails.url(atLeast: 120),
-                  duration: track.duration, isVideo: track.isVideo)
+                  duration: track.duration, isVideo: track.isVideo, isEpisode: track.isEpisode)
     }
 }
 
@@ -32,6 +32,7 @@ extension Track {
                   album: item.album.map { BrowseLink(name: $0, browseID: item.albumID) }, duration: item.duration,
                   thumbnails: item.artworkURL.map { [Thumbnail(url: $0, width: 120, height: 120)] } ?? [],
                   isExplicit: false, isVideo: item.isVideo)
+        isEpisode = item.isEpisode
     }
 }
 
@@ -111,6 +112,7 @@ struct PageLink<Label: View>: View {
     var body: some View {
         Button(action: open) { label }
             .buttonStyle(.plain)
+            .contextMenu { LibraryMenu(item: item) }
     }
 
     private func open() {

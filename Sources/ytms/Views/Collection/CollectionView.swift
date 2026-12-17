@@ -17,6 +17,7 @@ struct CollectionView: View {
     @Environment(\.page) private var pageShown
 
     var body: some View {
+        let displayed = songs.displayedTracks
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -25,14 +26,14 @@ struct CollectionView: View {
                                          by: page.isAlbum || isPodcast ? page.artists : [],
                                          art: page.thumbnails.url(atLeast: 400),
                                          summary: songs.canShape ? songs.tracks.summary : dotted(page.summary ?? ""),
-                                         tracks: songs.tracks, source: page.title,
+                                         tracks: displayed, source: page.title,
                                          download: downloadItem(page), own: songs.canShape ? songs : nil,
                                          addSongs: songs.card == nil ? nil : { addSongs(scroller) })
                             .padding(.bottom, 16)
                         if songs.tracks.isEmpty && songs.card != nil {
                             noSongs
                         } else {
-                            SongTable(tracks: songs.tracks, source: page.title, numbered: page.isAlbum,
+                            SongTable(tracks: displayed, source: page.title, numbered: page.isAlbum,
                                       selection: $selection, shaping: songs.canShape ? songs : nil)
                         }
                         if let card = songs.card {
@@ -47,7 +48,6 @@ struct CollectionView: View {
                 .padding(.bottom, 24)
             }
         }
-
         .contentShape(.rect)
         .onTapGesture { selection.clear() }   // the page around the table, as in Finder
         .pageStatus {
@@ -58,6 +58,7 @@ struct CollectionView: View {
                 ProgressView()
             }
         }
+        .task(id: songs.likeLookupIDs) { await songs.loadLikes() }
         .navigationTitle(page?.title ?? "")
         .environment(\.playOrigin, page.map(card))
         // Again after a song is saved to it or taken out from Save to Playlist, it's sorted, or a change here was
@@ -103,8 +104,11 @@ struct CollectionView: View {
     }
 
     private func load() async {
+        let revision = songs.reloads
+        defer { if !Task.isCancelled { songs.finishedLoading(revision: revision) } }
         do {
             let first = try await ytm.collection(browseID)
+            try Task.checkCancellation()
             page = first
             error = nil   // a load that failed before, now fine
             var tracks = first.tracks, token = first.continuation
@@ -114,6 +118,7 @@ struct CollectionView: View {
             for _ in 0..<50 {
                 guard let next = token else { break }
                 let more = try await ytm.collection(continuation: next)
+                try Task.checkCancellation()
                 tracks += more.tracks
                 token = more.continuation
                 songs.show(tracks, of: first, browseID: browseID, account: account, complete: token == nil)
