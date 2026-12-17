@@ -54,6 +54,15 @@ struct PlayerTests {
         try await hears("b", player)
     }
 
+    /// It started at the beginning all the same.
+    @Test func aSeekWhileTheSongIsLoadingIsKept() async throws {
+        let player = try await makePlayer(["a": 9], wait: ["a": 300])
+        player.play([song("a")])
+        player.seek(to: 5)
+        try await hears("a", player)
+        #expect(player.position >= 5)
+    }
+
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
     @Test(arguments: [false, true]) func previousStillComes(atTheEnd: Bool) async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])

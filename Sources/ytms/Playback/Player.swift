@@ -268,12 +268,15 @@ extension Player {
                 guard gen == self.generation else { return }
                 devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
                 self.load(stream, on: deck)
-                if seconds > 0, !stream.isLive {   // there before it's heard
-                    // Past the mark, it went into History when it got there last time.
-                    if seconds >= min(30, self.duration / 2) { self.tracking[deck] = nil }
-                    await self.decks[deck].seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                // Past the mark, it went into History when it got there last time.
+                if seconds > 0, seconds >= min(30, self.duration / 2) { self.tracking[deck] = nil }
+                let from = self.position   // `seconds`, or where a seek has put the playhead since
+                if from > 0, !stream.isLive {   // there before it's heard
+                    self.seeking[deck] += 1
+                    await self.decks[deck].seek(to: CMTime(seconds: from, preferredTimescale: 600),
                                                 toleranceBefore: .zero, toleranceAfter: .zero)
                     guard gen == self.generation else { return }
+                    self.seeking[deck] -= 1
                 }
                 self.setGains(deck: deck, to: 1)
                 if self.isPlaying { self.decks[deck].play() }
