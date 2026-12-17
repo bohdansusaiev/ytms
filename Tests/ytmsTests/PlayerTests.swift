@@ -54,6 +54,25 @@ struct PlayerTests {
         try await hears("b", player)
     }
 
+    /// Previous called off a song still loading: with the one before it then removed, nothing was left to play.
+    @Test func previousWhileASongIsLoading() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8], wait: ["a": 300, "b": 300])
+        player.play(["a", "b"].map(song), startingAt: 1)
+        player.skipToPreviousTrack()
+        player.remove(atOffsets: [0])
+        try await hears("a", player)
+    }
+
+    /// A song that turned out not to play stopped the one Previous had brought.
+    @Test func previousFromASongThatWontPlay() async throws {
+        let player = try await makePlayer(["a": 9, "b": nil], wait: ["a": 100])
+        player.play(["a", "b"].map(song), startingAt: 1)
+        try await wait { player.decks[0].currentItem != nil }
+        player.skipToPreviousTrack()   // before it's known not to play
+        try await hears("a", player)
+        #expect(player.lastError == nil)
+    }
+
     /// It started at the beginning all the same.
     @Test func aSeekWhileTheSongIsLoadingIsKept() async throws {
         let player = try await makePlayer(["a": 9], wait: ["a": 300])

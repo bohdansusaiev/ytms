@@ -190,7 +190,7 @@ extension Player {
     func next() {
         if fade != nil { return finishFade() }   // a skip mid-fade lands on the incoming song
         if let ready, !needsLoad {
-            if isPlaying, let length = Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false) {
+            if let length = skipFade {
                 crossfade(to: ready, length: length)
             } else {
                 cut(to: ready)
@@ -338,8 +338,10 @@ extension Player {
     private func itemEnded(_ item: ObjectIdentifier) {
         // A song can be shorter than the fade into it.
         if let fade, holds(item, on: fade.toDeck) { finishFade() }
-        guard holds(item, on: active), fade == nil, resolvingPrevious == nil else { return }
-        if let ready {
+        guard holds(item, on: active), fade == nil else { return }
+        if let previous = previousIndex {
+            start(previous)
+        } else if let ready {
             cut(to: ready)   // gapless: the next song is already loaded
         } else if let n = nextIndex() {
             start(n)
@@ -417,6 +419,8 @@ extension Player {
             ready = nil
         } else if let fade, deck == fade.toDeck {
             start(fade.to)   // it's due now
+        } else if deck == active, let previous = previousIndex {
+            start(previous)
         } else if deck == active, fade == nil {
             lastError = current.error?.localizedDescription ?? "This stream won't play."
             isPlaying = false
@@ -580,13 +584,21 @@ extension Player {
         publishNowPlaying()
     }
 
+    /// Seconds to fade on a skip, or nil for a straight cut: while a song's still loading, there's nothing to fade.
+    private var skipFade: Double? {
+        guard isPlaying, decks[active].currentItem != nil else { return nil }
+        return Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false)
+    }
+
+    /// Where the song Previous is waiting for is by now: the queue may have changed, or lost it.
+    private var previousIndex: Int? {
+        resolvingPrevious.flatMap { previous in queue.firstIndex { $0.id == previous.id } }
+    }
+
     /// Previous, onto the song before. With Quick fade on, that song loads on the idle deck while this
     /// one plays on, then fades in over 0.8 s; otherwise (or mid-fade) a straight cut.
     private func skipBack(to i: Int) {
-        guard isPlaying, fade == nil,
-              let length = Crossfade.length(reason: .skip, settings: fadeSettings, sameAlbum: false) else {
-            return start(i)
-        }
+        guard fade == nil, let length = skipFade else { return start(i) }
         generation += 1
         let gen = generation, deck = 1 - active, item = queue[i]
         preparing?.cancel()
@@ -596,9 +608,9 @@ extension Player {
         preparing = Task { [weak self] in
             let stream = try? await self?.resolve(item.videoID)
             guard let self, gen == self.generation, !Task.isCancelled else { return }
+            let i = self.previousIndex
             self.resolvingPrevious = nil
-            // Where it is by now: the queue may have changed, or lost it.
-            guard let i = self.queue.firstIndex(where: { $0.id == item.id }) else { return self.prepareNext() }
+            guard let i else { return self.prepareNext() }
             guard let stream else { return self.start(i) }   // start says why it won't play
             self.load(stream, on: deck)
             self.setGains(deck: deck, to: 0)
