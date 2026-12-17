@@ -305,6 +305,7 @@ struct RootView: View {
                 // A quick fade, while the cover flies between the bar and its place here.
                 NowPlayingView(cover: cover)
                     .ignoresSafeArea()
+                    .accessibilityAddTraits(.isModal)   // VoiceOver would still read the page it covers
                     .transition(.opacity.animation(.easeOut(duration: 0.2)))
             }
         }
