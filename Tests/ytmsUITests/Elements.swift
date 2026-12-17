@@ -35,15 +35,16 @@ import Testing
     /// One line for each thing with something to say, under what it's in. A control with no name says so: VoiceOver
     /// can't tell what it does.
     func outline(depth: Int = 0) -> [String] {
-        guard role != "ScrollBar" else { return [] }
+        guard role != "ScrollBar", role != "ValueIndicator" else { return [] }   // a slider's knob, on macOS 26 alone
         let isControl = Self.controls.contains(role)
         let name = label.isEmpty ? (isControl ? "(no name)" : nil) : "\"\(label)\""
         // A group's value is the part of it that's picked: an object, and a line of its own.
         let says = [name, value.isEmpty || role.hasSuffix("Group") ? nil : "= \(value)"].compactMap(\.self)
-        // A SwiftUI Menu never tells its name in its own process.
-        let line = says.isEmpty && role != "MenuButton" ? nil : String(repeating: "  ", count: depth) + String(([role] + says)
-            .joined(separator: " ").replacing("\n", with: " ").prefix(120))
-        return [line].compactMap(\.self) + children.flatMap { $0.outline(depth: line == nil ? depth : depth + 1) }
+        // In its own process a SwiftUI Menu tells its name on macOS 26, and on 27 mostly doesn't.
+        let line = role == "MenuButton" ? role : says.isEmpty ? nil
+            : String(([role] + says).joined(separator: " ").replacing("\n", with: " ").prefix(120))
+        guard let line else { return children.flatMap { $0.outline(depth: depth) } }
+        return [String(repeating: "  ", count: depth) + line] + children.flatMap { $0.outline(depth: depth + 1) }
     }
 
     /// The first control by that name, or that starts with it.

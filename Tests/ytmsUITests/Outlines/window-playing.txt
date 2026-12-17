@@ -31,7 +31,7 @@ StaticText = Songs you’ve saved to your library. Songs you’ve only liked or 
 Button "Paused, Song 1"
 StaticText = Artist 1
 StaticText = 3:01
-MenuButton "More"
+MenuButton
 Button "Song 2"
 StaticText = Artist 0
 StaticText = 3:02

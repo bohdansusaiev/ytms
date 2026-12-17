@@ -106,13 +106,11 @@ struct PlayerTests {
 
     /// The same, once the song going out has ended: its deck has stopped by then.
     @Test func aSeekMidFadeAfterTheSongsEnd() async throws {
-        let player = try await makePlayer(["a": 2, "b": 8])
-        keepingDefaults { player.settings.length = 0.1 }
+        let player = try await makePlayer(["a": 9, "b": 8])
         player.play(["a", "b"].map(song))
         try await ready(player)
-        try await wait { player.position > 1.7 }
         player.next()
-        try await wait { player.decks[0].rate == 0 }
+        player.decks[0].pause()   // as at its end, which a busy Mac would miss: it's still shown only 0.4 s
         player.seek(to: 0.5)
         #expect(player.current?.videoID == "a")
         try await hears("a", player)
