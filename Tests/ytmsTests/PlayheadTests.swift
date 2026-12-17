@@ -6,6 +6,11 @@ import YTMKit
 /// The playhead's time and length are the current song's. Plays silent files made here.
 @MainActor @Suite(.serialized)
 struct PlayheadTests {
+    /// A length of 1e300 seconds crashed the app.
+    @Test func aTimeThatMakesNoSense() {
+        #expect([.nan, .infinity, -1, 1e300, 83, 26100].map(timeText) == ["0:00", "0:00", "0:00", "0:00", "1:23", "7:15:00"])
+    }
+
     /// A song changed while a seek is still landing: its player goes without saying the seek is done, which left
     /// the clock ignored, so every later song showed the old one's time and length.
     @Test func seekLeftBehindDoesNotStopTheClock() async throws {

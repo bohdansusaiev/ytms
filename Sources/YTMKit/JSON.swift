@@ -42,7 +42,7 @@ enum JSON: Sendable, Hashable {
     var double: Double? {
         switch self {
         case .number(let n): n
-        case .string(let s): Double(s)
+        case .string(let s): Double(s).flatMap { $0.isFinite ? $0 : nil }   // "nan" reads as a number too
         default: nil
         }
     }

@@ -60,6 +60,7 @@ extension Pages {
     private static func lrcTime(_ tag: Substring) -> TimeInterval? {
         let parts = tag.split(separator: ":")
         guard parts.count == 2, let minutes = Double(parts[0]), let seconds = Double(parts[1]) else { return nil }
-        return minutes * 60 + seconds
+        let time = minutes * 60 + seconds
+        return (0..<1e6).contains(time) ? time : nil   // Double reads "nan" and "inf" too
     }
 }

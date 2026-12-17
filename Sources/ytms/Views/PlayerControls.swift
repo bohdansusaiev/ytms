@@ -313,7 +313,7 @@ extension View {
 
 /// "1:23" for a number of seconds, "7:15:00" past an hour (DJ sets).
 func timeText(_ seconds: Double) -> String {
-    guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+    guard (0..<1e15).contains(seconds) else { return "0:00" }   // not a number, or more than an Int holds
     let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
     return Duration.seconds(Int(seconds)).formatted(.time(pattern: pattern))
 }

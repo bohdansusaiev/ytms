@@ -51,6 +51,25 @@ import Testing
         #expect(page.comments.first { $0.gif != nil }?.times == [])
     }
 
+    /// A time somewhere outside the words crashed the app.
+    @Test(arguments: [(-1, 4), (3, -1), (-9, -9), (99, 1), (0, 99)])
+    func aTimeOutsideTheWords(start: Int, length: Int) {
+        let watch: JSON = ["watchEndpoint": ["startTimeSeconds": 60, "videoId": "v"]]
+        let run: JSON = ["startIndex": .number(Double(start)), "length": .number(Double(length)),
+                         "onTap": ["innertubeCommand": watch]]
+        let words: JSON = ["content": "at 1:00", "commandRuns": [run]]
+        let page = Pages.comments([
+            "onResponseReceivedEndpoints": [["appendContinuationItemsAction": ["continuationItems": [
+                ["commentThreadRenderer": ["commentViewModel": ["commentKey": "key"]]],
+            ]]]],
+            "frameworkUpdates": ["entityBatchUpdate": ["mutations": [
+                ["entityKey": "key",
+                 "payload": ["commentEntityPayload": ["properties": ["commentId": "c", "content": words]]]],
+            ]]],
+        ])
+        #expect(page.comments.map(\.text) == ["at 1:00"] && page.comments[0].times.isEmpty)
+    }
+
     @Test func emojis() throws {
         let page = Pages.comments(try fixture("comments_gif_time"))
         let picture = try #require(page.emojis[":elbowcough:"])

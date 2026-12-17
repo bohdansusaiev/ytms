@@ -126,6 +126,10 @@ func fixture(_ name: String) throws -> JSON {
         #expect(Pages.parseDuration("1:02:03") == 3723)
         #expect(Pages.parseDuration("2.7B plays") == nil)
         #expect(Pages.parseDuration("Nov 29, 2025") == nil)
+        // Longer than any number holds: an album of such a name crashed the app.
+        #expect(Pages.parseDuration("18446744073709551615:00") == nil)
+        #expect(["nan min", "-1 hr"].compactMap(Pages.parseSpokenDuration).isEmpty)
+        #expect(JSON.string("nan").double == nil)
     }
 }
 

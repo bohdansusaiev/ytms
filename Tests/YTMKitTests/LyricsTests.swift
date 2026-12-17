@@ -53,6 +53,7 @@ import Testing
             Lyrics.Line(text: "", start: 120),
         ])
         #expect(Pages.lrc("").isEmpty)
+        #expect(Pages.lrc("[nan:nan] La\n[inf:00] La\n[00:-1] La").isEmpty, "anyone can write LRCLib's: no such times")
     }
 
     @Test func currentLine() {
