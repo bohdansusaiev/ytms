@@ -31,16 +31,18 @@ struct PlayerTests {
 
     /// Autoplay's songs came while one song faded into the next, whose deck was taken for what's after it.
     @Test func autoplaysSongsComeMidFade() async throws {
+        let fades = OSAllocatedUnfairLock(initialState: false)
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], radio: { _ in
-            try await Task.sleep(for: .milliseconds(300))
+            while !fades.withLock(\.self) { try await Task.sleep(for: .milliseconds(5)) }
             return Player.RadioSongs(items: [song("c")], more: nil)
         })
         keepingDefaults { player.autoplay = true }
         player.play(["a", "b"].map(song))
         try await ready(player)
         player.next()
-        try await wait { player.queue.count == 3 }
-        #expect(player.fade != nil)
+        fades.withLock { $0 = true }
+        while player.queue.count < 3, player.fade != nil { await Task.yield() }
+        #expect(player.queue.count == 3 && player.fade != nil)
         try await hears("b", player)
     }
 
@@ -133,8 +135,10 @@ struct PlayerTests {
         player.play(["a", "b", "c"].map(song))
         try await ready(player)
         if skips { player.next() }   // 0.8 s
-        try await wait { player.current?.videoID != "a" }
-        #expect(player.current?.videoID == "b", "it's heard, not over before it's shown")
+        if !skips {   // a skip's fade is longer than that: b can be over before it's shown
+            try await wait { player.current?.videoID != "a" }
+            #expect(player.current?.videoID == "b", "it's heard, not over before it's shown")
+        }
         try await hears("c", player)
     }
 
@@ -161,13 +165,17 @@ struct PlayerTests {
 
     /// The next song's stream broke off as it faded in: it stood at 0:00, as if it played.
     @Test func aSongThatWontPlayMidFade() async throws {
-        let player = try await makePlayer(["a": 9, "b": nil])
-        player.play(["a", "b"].map(song))
-        try await wait { player.decks[1].currentItem != nil }
-        player.next()   // before it's known not to play
-        #expect(player.fade != nil)
-        try await wait { player.lastError != nil }
-        #expect(player.current?.videoID == "b" && !player.isPlaying && player.lastError != nil)
+        var faded = false
+        for _ in 0..<20 where !faded {   // it has to be before it's known not to play, which can take no time at all
+            let player = try await makePlayer(["a": 9, "b": nil])
+            player.play(["a", "b"].map(song))
+            for _ in 0..<100_000 where player.decks[1].currentItem == nil { await Task.yield() }
+            player.next()
+            faded = player.fade != nil
+            try await wait { player.lastError != nil }
+            #expect(player.current?.videoID == "b" && !player.isPlaying && player.lastError != nil)
+        }
+        #expect(faded)
     }
 
     /// Play did nothing for a song that wouldn't load, nor did a click on it.

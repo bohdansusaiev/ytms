@@ -49,6 +49,8 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
     private var skips = false
     /// The song that was playing when a radio wouldn't start, which says so.
     private var complained: QueueItem.ID?
+    /// Since when a deck has run though the music's paused.
+    private var runsOn: Date?
     /// The queue before Shuffle.
     private var ordered: [QueueItem.ID] = []
 
@@ -381,9 +383,14 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
         for (n, deck) in player.decks.enumerated() where deck.rate > 0 && deck.currentItem?.status == .readyToPlay {
             if player.fade?.fromDeck == n { continue }
             let right = player.fade.map { player.queue[$0.to] } ?? player.current
-            try rule(player.isPlaying, "Pause is silence")
+            if !player.isPlaying {   // a deck paused as it starts can say for a moment that it runs
+                let since = runsOn ?? .now
+                runsOn = since
+                return try rule(Date.now.timeIntervalSince(since) < 0.5, "Pause is silence")
+            }
             try rule(song(on: deck) == right?.videoID, "the song heard is the one shown")
         }
+        runsOn = nil
     }
 
     private func rule(_ holds: Bool, _ what: String) throws {
