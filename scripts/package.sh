@@ -1,9 +1,10 @@
 #!/bin/bash
 #
 # Builds a release ytms.app bundle (Dock identity, bundle id com.kasvith.ytms) into dist/.
-# Usage: scripts/package.sh [--debug] [--intel] [--open]
+# Usage: scripts/package.sh [--debug | --e2e] [--intel] [--open]
 #   --debug  a debug build instead, dist/ytms-dev.app (com.kasvith.ytms.dev), with the dev harness MCP
 #            server on 127.0.0.1:47811 (see .mcp.json)
+#   --e2e    the debug build scripts/e2e.sh tests, dist/ytms-e2e.app (com.kasvith.ytms.e2e): it only opens for them
 #   --intel  the app for Intel Macs (x86_64) instead of Apple silicon; runs here under Rosetta. Releases
 #            ship one app for each (release.yml), not one universal app twice the size.
 #
@@ -13,20 +14,20 @@ cd "$(dirname "$0")/.."
 DIST="dist"
 
 CONFIG=release
+APP_NAME="ytms"
 OPEN=false
 ARCH=arm64          # the app's architecture
 BUILD_ARCHS=""      # what swift build makes: a debug build only the app's (this Mac's, or --intel)
 for arg in "$@"; do
     case "$arg" in
-        --debug) CONFIG=debug ;;
+        # A debug build is an app of its own (below): its bundle, executable and name.
+        --debug) CONFIG=debug; APP_NAME="ytms-dev" ;;
+        --e2e) CONFIG=debug; APP_NAME="ytms-e2e" ;;
         --open) OPEN=true ;;
         --intel) ARCH=x86_64; BUILD_ARCHS="--arch x86_64" ;;
         *) echo "unknown option $arg" >&2; exit 1 ;;
     esac
 done
-# A debug build is ytms-dev, an app of its own (below): its bundle, executable and name.
-APP_NAME="ytms"
-[ "$CONFIG" = debug ] && APP_NAME="ytms-dev"
 APP="$DIST/$APP_NAME.app"
 
 echo "▸ Building ${CONFIG}…"
@@ -138,16 +139,17 @@ if [ -n "${VERSION:-}" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$WIDGETS/Contents/Info.plist"
 fi
 
-# A debug build is an app of its own, ytms-dev. Under the released id it would be the installed ytms
+# A debug build is an app of its own, ytms-dev (or ytms-e2e). Under the released id it would be the installed ytms
 # to macOS: the two would share, and fight over, the widgets, the notifications and the settings. Its
 # widgets read Widgets Dev (WidgetSnapshot.folder), and its update checker is off (UpdateChecker).
 ENTITLEMENTS=Packaging/Widgets.entitlements
 if [ "$CONFIG" = debug ]; then
-    echo "▸ Naming it ytms-dev (com.kasvith.ytms.dev)…"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kasvith.ytms.dev" -c "Set :CFBundleExecutable ytms-dev" \
-        -c "Set :CFBundleName ytms-dev" -c "Set :CFBundleDisplayName ytms-dev" "$APP/Contents/Info.plist"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kasvith.ytms.dev.widgets" \
-        -c "Set :CFBundleDisplayName ytms-dev" "$WIDGETS/Contents/Info.plist"
+    BUNDLE_ID="com.kasvith.${APP_NAME/-/.}"
+    echo "▸ Naming it $APP_NAME ($BUNDLE_ID)…"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" -c "Set :CFBundleExecutable $APP_NAME" \
+        -c "Set :CFBundleName $APP_NAME" -c "Set :CFBundleDisplayName $APP_NAME" "$APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID.widgets" \
+        -c "Set :CFBundleDisplayName $APP_NAME" "$WIDGETS/Contents/Info.plist"
     ENTITLEMENTS="$(mktemp)"
     sed 's|ytms/Widgets/|ytms/Widgets Dev/|' Packaging/Widgets.entitlements > "$ENTITLEMENTS"
 fi
@@ -165,7 +167,13 @@ else
     IDENTITY=-
 fi
 # Inside out: the widget extension (sandboxed, as macOS requires of one) first, then the app that seals it.
-codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS" "$WIDGETS"
+if [ "$APP_NAME" = ytms-e2e ]; then
+    rm -r "$APP/Contents/PlugIns"   # no widgets: macOS would keep a container for them in ~/Library after the tests
+    # Never in front, in the Dock or in the menu bar: the person at this Mac goes on with what they're doing.
+    /usr/libexec/PlistBuddy -c "Add :LSBackgroundOnly bool true" "$APP/Contents/Info.plist"
+else
+    codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS" "$WIDGETS"
+fi
 codesign --force --sign "$IDENTITY" "$APP"
 
 echo "▸ Verifying signature…"

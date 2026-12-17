@@ -41,6 +41,8 @@ let package = Package(
             exclude: ["Outlines"],
             swiftSettings: strict
         ),
+        // The packaged app, launched and asked from outside: only by scripts/e2e.sh, skipped in a plain `swift test`.
+        .testTarget(name: "ytmsE2ETests", dependencies: ["TestSupport"], swiftSettings: strict),
         .testTarget(
             name: "YTMKitTests",
             dependencies: ["YTMKit", "TestSupport"],

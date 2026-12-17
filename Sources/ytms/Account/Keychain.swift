@@ -8,6 +8,9 @@ enum Keychain {
     private static let service = Bundle.main.bundleIdentifier ?? "com.kasvith.ytms"
 
     static func string(for key: String) -> String? {
+        #if DEBUG
+        if E2E.isOn { return E2E.cookies }
+        #endif
         var result: CFTypeRef?
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -24,6 +27,9 @@ enum Keychain {
     /// Saves `value`, or deletes the item when it's nil.
     @discardableResult
     static func set(_ value: String?, for key: String) -> Bool {
+        #if DEBUG
+        if E2E.isOn { return true }
+        #endif
         let item: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

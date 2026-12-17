@@ -22,6 +22,9 @@ struct YTMSApp: App {
     private static let opensMiniPlayer = UserDefaults.standard.bool(forKey: AppDelegate.miniPlayerOpenKey)
 
     private static func openDatabase() -> AppDatabase? {
+        #if DEBUG
+        E2E.start()
+        #endif
         do { return try AppDatabase(at: AppDatabase.file) } catch {
             devLog("database: \(error)")
             return nil

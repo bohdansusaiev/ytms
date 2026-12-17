@@ -6,7 +6,8 @@ import Testing
 /// Opus (itag 251) from WebM into the fragmented MP4 AVFoundation plays. `opus_251_head.webm` is a real
 /// itag 251 file's header and index (no audio: its first cluster starts at byte 630, of 3,433,755);
 /// `opus_sine.webm` is two seconds of a 440 Hz tone, made with ffmpeg (`-c:a libopus -b:a 24k
-/// -cluster_time_limit 1000 -cues_to_front 1`), whole.
+/// -cluster_time_limit 1000 -cues_to_front 1`), whole; `opus_silence.webm` is a minute of silence, made likewise with
+/// ten-second clusters, for the songs FakeYouTube plays.
 struct OpusRemuxTests {
     func webm(_ name: String) throws -> Data {
         let url = try #require(Bundle.module.url(forResource: name, withExtension: "webm", subdirectory: "Fixtures"))

@@ -14,6 +14,7 @@ struct DevWindowHooks: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .background { if E2E.isOn { E2EWindow() } }
             .onReceive(NotificationCenter.default.publisher(for: .devUI)) { note in handle(note.userInfo ?? [:]) }
             .onChange(of: selection, initial: true) { DevTrace.note("page: \(selection)") }
             .onChange(of: submittedQuery) { DevTrace.note("search: \(submittedQuery)") }

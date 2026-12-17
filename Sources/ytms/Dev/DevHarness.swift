@@ -35,7 +35,7 @@ import Network
 /// running app (`.mcp.json` registers it as `ytms-dev`). Streamable HTTP with plain JSON answers.
 @MainActor
 final class DevHarness {
-    static let port: NWEndpoint.Port = 47811
+    static let port: NWEndpoint.Port = E2E.isOn ? 47812 : 47811
     static var log: [String] = []
     /// The log on disk too, unbuffered, so the lines just before a crash are still there:
     /// ~/Library/Logs/ytms-dev.log, started afresh each launch.
@@ -210,7 +210,7 @@ extension DevHarness {
             "endpoint": ["type": "string"],
         ]),
         tool("ui", "Show a page, open or close Up Next and Now Playing, as clicking them would; or put the main window "
-             + "in or out of full screen; or open Settings on a pane.", [
+             + "in or out of full screen; or open Settings on a pane. Says how long the main thread has worked.", [
             "page": ["type": "string",
                      "description": "home, explore, liked, albums, artists, history, downloads, search, or an album "
                         + "(MPREb_…), playlist (VL…), podcast (MPSP…) or artist (UC…) id"],
@@ -319,7 +319,8 @@ extension DevHarness {
             Task { await account.use(identities[row]) }
         }
         NotificationCenter.default.post(name: .devUI, object: nil, userInfo: arguments)
-        return "ok"
+        // Between two answers: how long it was kept busy, whatever else the Mac was doing (the end-to-end tests).
+        return ["mainThreadSeconds": Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9]
     }
 
     private func control(_ arguments: [String: Any]) throws -> Any {

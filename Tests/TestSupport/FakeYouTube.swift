@@ -56,16 +56,18 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
         if url.path.isEmpty || url.path == "/" {
             return (200, "text/html", Data(#"{"VISITOR_DATA":"tests","INNERTUBE_CLIENT_VERSION":"1.0"}"#.utf8))
         }
+        if url.path == "/videoplayback" { return (200, "audio/webm", audio) }
+        if url.path == "/iframe_api" { return (200, "text/javascript", Data("'/s/player/\(playerID)/'".utf8)) }
         let body = (try? JSONSerialization.jsonObject(with: sent)) as? [String: Any] ?? [:]
         let endpoint = url.path.replacingOccurrences(of: "/youtubei/v1/", with: "")
-        let what = (body["browseId"] ?? body["continuation"] ?? body["query"] ?? body["input"]
-            ?? (body["target"] as? [String: Any])?["videoId"]) as? String
+        let what = (body["browseId"] ?? body["continuation"] ?? body["query"] ?? body["input"] ?? body["videoId"]
+            ?? (body["target"] as? [String: Any])?["videoId"]) as? String ?? url.song
         let name = [endpoint, what].compactMap(\.self).joined(separator: " ")
         let library = state.withLock { state in
             state.asked.append(name)
             return state.library
         }
-        guard let page = page(endpoint, what ?? "", library),
+        guard let page = page(endpoint, what ?? "", body["params"] as? String, library),
               let data = try? JSONSerialization.data(withJSONObject: page) else {
             state.withLock { $0.unanswered.append(name) }
             return (404, "application/json", Data("{}".utf8))
@@ -73,13 +75,19 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
         return (200, "application/json", data)
     }
 
+    /// The web player's version, for the app's challenge solver. There's no script for it: the solver fails and the song
+    /// isn't reported to History, unless a test has put the solver's own cached answer on disk.
+    static let playerID = "0e2e0e2e"
+
+    /// A minute of silence for every song, as YouTube has them: Opus in WebM, ten seconds to a cluster.
+    private static let audio = fixture("opus_silence.webm") ?? Data()
+
     /// One grey square for every cover.
     private static let cover: Data = {
         let picture = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8, bitsPerSample: 8,
-                                       samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                       samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
                                        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        let grey = NSColor(deviceRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)
-        for x in 0..<8 { for y in 0..<8 { picture.setColor(grey, atX: x, y: y) } }
+        memset(picture.bitmapData!, 0x80, picture.bytesPerPlane)
         return picture.representation(using: .png, properties: [:])!
     }()
 }
@@ -89,14 +97,20 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
 extension FakeYouTube {
     private typealias Object = [String: Any]
 
-    private static func page(_ endpoint: String, _ what: String, _ library: Library) -> Object? {
+    private static func page(_ endpoint: String, _ what: String, _ params: String?, _ library: Library) -> Object? {
         switch endpoint {
         case "account/account_menu":
             return ["activeAccountHeaderRenderer": ["accountName": text("Test Listener"),
                                                     "channelHandle": text("@listener")]]
         case "account/accounts_list", "/RotateCookies", "like/like", "like/removelike", "like/dislike": return [:]
         case "browse": return browse(what, library)
-        case "search": return recorded("search")
+        case "search":
+            // By the filter's `params` (SearchFilter).
+            let filter = ["EgWKAQII": "search_songs", "EgWKAQIQ": "search_videos"][params.map { String($0.prefix(8)) } ?? ""]
+            return recorded(filter ?? "search")
+        case "player": return player(what)
+        case "next": return recorded("radio")
+        case "/api/stats/playback", "/api/stats/watchtime": return [:]
         case "music/get_search_suggestions": return recorded("search_suggestions")
         default: return nil
         }
@@ -147,9 +161,26 @@ extension FakeYouTube {
 
     /// A real answer, from YTMKitTests' fixtures.
     private static func recorded(_ name: String) -> Object? {
-        let file = URL(filePath: #filePath).deletingLastPathComponent()
-            .appending(path: "../YTMKitTests/Fixtures/\(name).json")
-        return (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? Object
+        fixture("\(name).json").flatMap { try? JSONSerialization.jsonObject(with: $0) } as? Object
+    }
+
+    private static func fixture(_ name: String) -> Data? {
+        try? Data(contentsOf: URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "../YTMKitTests/Fixtures/\(name)"))
+    }
+
+    /// Any song plays, whichever client asks: `audio`, and where to report that it did.
+    private static func player(_ id: String) -> Object {
+        let index = audio.firstRange(of: Data([0x1F, 0x43, 0xB6, 0x75]))?.lowerBound ?? 1   // up to the first cluster
+        let opus: Object = ["itag": 251, "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 130_000,
+                            "url": "https://tests.googlevideo.com/videoplayback?itag=251&docid=\(id)",
+                            "contentLength": "\(audio.count)", "approxDurationMs": "60000",
+                            "indexRange": ["start": "0", "end": "\(index - 1)"]]
+        func stats(_ name: String) -> Object { ["baseUrl": "https://music.youtube.com/api/stats/\(name)?docid=\(id)"] }
+        return ["playabilityStatus": ["status": "OK"], "videoDetails": ["videoId": id, "lengthSeconds": "60"],
+                "streamingData": ["adaptiveFormats": [opus]],
+                "playbackTracking": ["videostatsPlaybackUrl": stats("playback"),
+                                     "videostatsWatchtimeUrl": stats("watchtime")]]
     }
 
     private static func single(_ block: Object) -> Object {
@@ -195,6 +226,11 @@ extension FakeYouTube {
             "fixedColumns": [["musicResponsiveListItemFixedColumnRenderer": ["text": text(song.length)]]],
             "playlistItemData": ["videoId": song.id], "thumbnail": picture(song.id)] as Object]
     }
+}
+
+private extension URL {
+    /// The song a stats URL is about.
+    var song: String? { URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "docid" }?.value }
 }
 
 private extension URLRequest {

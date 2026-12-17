@@ -21,6 +21,7 @@ ids, itags), never translate its code.
 ```bash
 swift build                 # compile; the source of truth
 swift test                  # Swift Testing; YTMKit tests run offline against recorded fixtures
+./scripts/e2e.sh            # end-to-end tests: launches ytms-e2e.app, an app of its own, on a pretend YouTube Music
 swift run ytms              # launch the app unbundled (no Dock identity; its title bar is an old app's: see package.sh)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
 ./scripts/package.sh --debug --open   # debug app dist/ytms-dev.app (com.kasvith.ytms.dev), dev harness
@@ -88,12 +89,15 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
 | `YTMKitTests`, `ytmsTests` | Parsers, player and saved data, piece by piece | |
 | `ytmsUITests` | The real main window, off screen, on a pretend YouTube Music (`FakeYouTube`): what every page says (`OutlineTests`), what its controls do (`JourneyTests`), what it costs to open (`CostTests`) | An outline that was meant to change: `YTMS_RECORD=1 swift test --filter outline`, and commit the changed `Outlines/` |
 | `…FuzzTests` in all three | Made-up libraries, window sizes, moves, queues and responses, against rules that hold for all of them | `YTMS_FUZZ_SEED=<the seed it names> swift test --filter <the test>` runs that case again |
+| `ytmsE2ETests` | The packaged app, launched by `scripts/e2e.sh` as `ytms-e2e` (its side: `Sources/ytms/Dev/E2E.swift`): opens, plays, quits and comes back, copes with YouTube Music failing, rests when nothing happens | Its logs and crash reports are in `dist/e2e-logs`, on CI an artifact |
 
 - CI runs the same few seeds every time. After changing a page, a list or the player, try new ones:
   `YTMS_FUZZ_ROUNDS=200 swift test --filter '[Ff]uzz'`.
 - A bug fixed gets a test that fails without the fix: take the fix out, see it fail, put it back. A test that was never
   seen failing may not be able to: the first page fuzz test passed with the old freeze put back.
 - `TestWindow.settle()` is the wait in a window test: until the app has nothing left to do. Never sleep for a guess.
+- **No test takes the focus** of whoever is at this Mac. `ytms-e2e` is a background app behind every window, and a run
+  fails if it comes to the front. Keep it so: anything that needs an app in front runs on CI alone.
 - The in-process outline can't tell a SwiftUI `Menu`'s name, nor what's in the menu bar, the Dock or a menu that's open.
 
 ## Design
