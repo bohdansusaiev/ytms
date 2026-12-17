@@ -7,13 +7,21 @@ right.
 
 ## How a design change happens
 
-1. **Draw it first.** New UI, or a new layout for what's there, goes on the canvas (contributors: pictures in an issue)
+1. **Read Apple's guidelines for it.** Before drawing a new feature, read the
+   [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos) for
+   the Mac and for each part it uses: menus, context menus, search fields, undo and redo, popovers, drag and drop.
+   Agents can read a page's text as JSON, its name last:
+   `https://developer.apple.com/tutorials/data/design/human-interface-guidelines/context-menus.json`.
+   Then walk through it as a person would: where they find it, what shows at once, how they undo it or go back, and the
+   same from the keyboard. Where this file says something else, this file is right; where it says nothing, Apple is.
+2. **Draw it.** New UI, or a new layout for what's there, goes on the canvas (contributors: pictures in an issue)
    and is approved before it's built. Alternatives are boards side by side, with one recommended. A bug fix (a broken
    control, a wrong cover) goes straight into the app.
-2. **Build it** from the parts below.
-3. **Check it** against the approved board and the checklist at the end.
-4. **Show it.** The PR has before and after pictures of every page it changes, at the same window size. One PR does one
-   thing: a feature that can be turned down on its own has a PR of its own.
+3. **Build it** from the parts below.
+4. **Check it** against the approved board and the checklist at the end.
+5. **Show it.** The PR has before and after pictures of every page it changes, at the same window size, and for a new
+   feature the guidelines it went by, with anything it does differently and why. One PR does one
+   thing: a feature that can be turned down on its own, or that needs a private API, has a PR of its own.
 
 ## It should look like it came with the Mac
 
@@ -53,7 +61,9 @@ right.
 
 ## Behaviour
 
-- **At once.** Like, Subscribe, Save and Remove show straight away and go back if YouTube refuses.
+- **At once.** Like, Subscribe, Save and Remove show straight away and go back if YouTube refuses. Try the awkward
+  orders too: Undo before YouTube has answered, a refusal after Undo, and a list asked for before the change that
+  arrives after it. The page, its button and the library agree at the end of each.
 - **Undo, not "Are you sure?".** What a person changes in their library shows a banner with Undo
   (`PlaylistChangeBanner`, ⌘Z). Ask first only for what can't be undone, such as deleting a playlist.
 - **Every action has a place people can see.** A context menu repeats actions, it's never the only way to one. A song
@@ -63,6 +73,8 @@ right.
 - **Nothing moves under the person**: results that come in late don't push what's being read, and clearing a field
   doesn't leave the page.
 - **Remember choices about the view** (a sort, a grouping) between visits.
+- **What's new starts off.** A grouping, sort or filter added to a page people know changes nothing until they pick it,
+  and a feature never changes what another page lists: History shows every play, also once search reads it.
 - **Every request is paid for.** A page doesn't ask YouTube once per row. If a feature must, it's started by the person,
   a few at a time, cached, and stops when they leave.
 
@@ -104,6 +116,7 @@ The title bar has rules of its own: `AGENTS.md`, Title bar.
 Look at the running app, not only the code:
 
 - [ ] It matches the approved board, and every page it touches has a before and an after.
+- [ ] A new feature follows Apple's guidelines for each part it uses, or the PR says why not.
 - [ ] Light and dark; with Liquid Glass off.
 - [ ] The narrowest window and a very wide one. Long names, and scripts that aren't Latin.
 - [ ] Scroll bars always shown (`-AppleShowScrollBars Always`) and only while scrolling; a mouse wheel and a trackpad.
@@ -111,5 +124,6 @@ Look at the running app, not only the code:
 - [ ] macOS 15's fallback, where it uses anything newer.
 - [ ] A library with thousands of songs, hundreds of subscriptions and playlists of hundreds: badges, requests and
       scrolling all change with it.
+- [ ] No page opens or scrolls slower than on main, measured (`PERFORMANCE.md`).
 - [ ] What older versions saved still shows (`AGENTS.md`).
 - [ ] No private data in pictures that go in public: no own playlists, account name or avatar.

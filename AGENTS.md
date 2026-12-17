@@ -10,7 +10,8 @@ where SwiftUI can't), **no third-party dependencies**. Deployment target is **ma
 an app for Apple silicon and one for Intel (`package.sh --intel`); it's designed for macOS 26. A macOS 26 API
 goes behind `if #available(macOS 26, *)` with a macOS 15 fallback (Style.swift's `glassCircle()`), or gets one
 path for both (`observeChanges` for `Observations`, `SignInWebView` for `WebView`). `PLAN.md` is the plan
-and roadmap, `DESIGN.md` how the app looks and behaves; the clickable design is the canvas linked in both.
+and roadmap, `DESIGN.md` how the app looks and behaves, `PERFORMANCE.md` how it stays fast; the clickable design is the
+canvas linked in the first two.
 
 `../ytm-rs` (GPL-3.0) is a **protocol reference only**: reuse facts (endpoints, headers, client
 ids, itags), never translate its code.
@@ -105,6 +106,12 @@ A page whose height goes by its width (a grid of covers) scrolls in `SteadyScrol
 always shows scroll bars (a mouse is plugged in), a page that only just fits otherwise gains and loses its bar without
 end: each time its width, and so its height, changes. The app hangs at 100% CPU in SwiftUI's layout, with
 `ScrollViewCommitMutation` and `LazySubviewPlacements` in the stack. It isn't laziness: a plain stack did it as often.
+
+## Speed
+
+Read `PERFORMANCE.md` before changing a list, a row, a card or anything that runs at launch, and before saying why
+something is slow: what to catch by reading, how to measure against main (`scripts/measure-pages.py`), and what makes
+the numbers wrong. Only launch builds that `package.sh` signed: any other makes macOS ask for the Keychain password.
 
 ## Swift 6 strict concurrency
 
