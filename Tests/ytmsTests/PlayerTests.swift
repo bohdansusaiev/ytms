@@ -63,6 +63,32 @@ struct PlayerTests {
         #expect(player.position >= 5)
     }
 
+    /// The song coming in went to that time, though the one going out was still the one shown.
+    @Test func aSeekMidFadeIsInTheSongShown() async throws {
+        let player = try await makePlayer(["a": 9, "b": 8])
+        player.play(["a", "b"].map(song))
+        try await ready(player)
+        player.next()
+        player.seek(to: 2)
+        #expect(player.current?.videoID == "a" && player.position == 2 && player.fade == nil)
+        try await hears("a", player)
+        #expect(player.position >= 2)
+    }
+
+    /// The same, once the song going out has ended: its deck has stopped by then.
+    @Test func aSeekMidFadeAfterTheSongsEnd() async throws {
+        let player = try await makePlayer(["a": 2, "b": 8])
+        keepingDefaults { player.settings.length = 0.1 }
+        player.play(["a", "b"].map(song))
+        try await ready(player)
+        try await wait { player.position > 1.7 }
+        player.next()
+        try await wait { player.decks[0].rate == 0 }
+        player.seek(to: 0.5)
+        #expect(player.current?.videoID == "a")
+        try await hears("a", player)
+    }
+
     /// A change to the queue, or the end of the song, called off a Previous whose song was still loading.
     @Test(arguments: [false, true]) func previousStillComes(atTheEnd: Bool) async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])

@@ -217,7 +217,9 @@ extension Player {
     /// Not in a live stream: it has nothing to seek to.
     func seek(to seconds: Double) {
         guard !isLive else { return }
-        if fade != nil { finishFade() }
+        if let fade {   // in the song shown: the one going out, until halfway
+            if active == fade.fromDeck { leaveFade() } else { finishFade() }
+        }
         // Exact: by default AVFoundation lands on the playlist segment's start, up to 10 s early.
         let n = active, deck = decks[n]
         seeking[n] += 1
@@ -226,6 +228,8 @@ extension Player {
             Task { @MainActor in   // superseded or done, either way over
                 guard let self, let deck, self.decks[n] === deck else { return }
                 self.seeking[n] -= 1
+                // Back from the song's end, where the deck stopped.
+                if n == self.active, self.isPlaying, deck.currentItem != nil, deck.rate == 0 { deck.play() }
             }
         }
         position = seconds
@@ -341,9 +345,10 @@ extension Player {
         guard fade == nil, resolvingPrevious == nil else { return }
         preparing?.cancel()
         ready = nil
-        guard let n = nextIndex() else { return }
-        let deck = 1 - active, gen = generation, videoID = queue[n].videoID
+        let deck = 1 - active, gen = generation
         clear(deck: deck)
+        guard let n = nextIndex() else { return }
+        let videoID = queue[n].videoID
         preparing = Task { [weak self] in
             guard let self, let stream = try? await self.resolve(videoID),
                   gen == self.generation, !Task.isCancelled else { return }
@@ -472,6 +477,13 @@ extension Player {
         if active != fade.toDeck { show(fade.to, on: fade.toDeck) }
         setGains(deck: fade.toDeck, to: 1)
         publishNowPlaying()
+        prepareNext()
+    }
+
+    /// Gives up the fade for the song going out: it plays on at full volume, and the one coming in stops.
+    private func leaveFade() {
+        cancelFade()
+        setGains(deck: active, to: 1)
         prepareNext()
     }
 
