@@ -24,7 +24,10 @@ import Testing
             try await ytms.call("control", ["action": "volume", "level": 0])
             #expect(!ytms.windows.isEmpty && ytms.windows.allSatisfy { $0.level < 0 }, "over the person's windows")
             result = .success(try await body(ytms))
-        } catch { result = .failure(error) }
+        } catch {
+            result = .failure(error)
+            ytms.sample()
+        }
         ytms.app.forceTerminate()
         try await waitUntil("ytms is gone") { ytms.app.isTerminated }
         // It leaves this as it's brought to the front, and quits (Sources/ytms/Dev/E2E.swift).
@@ -65,6 +68,19 @@ import Testing
         let pids = folder.appending(path: "pids")
         try ((try? String(contentsOf: pids, encoding: .utf8)) ?? "").appending("\(app.processIdentifier)\n")
             .write(to: pids, atomically: true, encoding: .utf8)
+    }
+
+    /// What each of its threads is doing, kept with its log for whoever looks into a failure. CI's Macs let only root look.
+    private func sample() {
+        let file = home.deletingLastPathComponent().appending(path: home.lastPathComponent + ".sample.txt").path
+        let look = ["/usr/bin/sample", "\(pid)", "1", "-file", file]
+        let onCI = ProcessInfo.processInfo.environment["CI"] != nil
+        let sample = Process()
+        sample.executableURL = URL(filePath: onCI ? "/usr/bin/sudo" : look[0])
+        sample.arguments = onCI ? ["-n"] + look : Array(look.dropFirst())
+        sample.standardOutput = FileHandle.nullDevice
+        sample.standardError = FileHandle.nullDevice
+        if (try? sample.run()) != nil { sample.waitUntilExit() }
     }
 
     /// Quits it as ⌘Q does, so it saves what it keeps.

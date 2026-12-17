@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import os
 import SwiftUI
 
 /// ytms-e2e, the debug build the end-to-end tests launch (Tests/ytmsE2ETests, `package.sh --e2e`). It keeps apart from
@@ -15,6 +16,8 @@ final class E2E: URLProtocol, @unchecked Sendable {
     private static let session = URLSession(configuration: .ephemeral)
     private var sending: URLSessionDataTask?
     nonisolated(unsafe) private static var awake: (any NSObjectProtocol)?   // set once, as the app starts
+    /// Requests with no answer yet, and since when.
+    private static let open = OSAllocatedUnfairLock<[ObjectIdentifier: (url: String, since: Date)]>(initialState: [:])
 
     /// Before the app opens any of its files. Opened by hand it would have this Mac's real ones, so it doesn't open.
     static func start() {
@@ -34,24 +37,34 @@ final class E2E: URLProtocol, @unchecked Sendable {
         stayAwake()
     }
 
-    /// macOS holds back the timers of an app that nobody sees or hears (App Nap): songs didn't start, and fades stood
-    /// still. The log says so if it happens all the same.
+    /// macOS holds back the timers of an app that nobody sees or hears (App Nap).
     private static func stayAwake() {
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
                                                       reason: "End-to-end tests")
-        Task {
-            while true {
-                let asked = ContinuousClock.now
-                try? await Task.sleep(for: .milliseconds(500))
-                let took = ContinuousClock.now - asked
-                if took > .seconds(2) { await devLog("asleep: a wait of 0.5 s took \(took)") }
+        // What stands still goes in the log. By the run loop: Swift's own tasks may be what does.
+        let woke = OSAllocatedUnfairLock(initialState: true)
+        let timer = Timer(timeInterval: 4, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                if !woke.withLock({ $0 }) { devLog("stuck: a task's sleep of 0.1 s isn't over after 4 s") }
+                for (url, since) in open.withLock({ Array($0.values) }) where since.timeIntervalSinceNow < -4 {
+                    devLog("stuck: no answer in \(Int(-since.timeIntervalSinceNow)) s from \(url)")
+                }
+                woke.withLock { $0 = false }
+                Task.detached {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    woke.withLock { $0 = true }
+                }
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     override static func canInit(with request: URLRequest) -> Bool { request.url?.host() != "127.0.0.1" }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() { sending?.cancel() }
+    override func stopLoading() {
+        Self.open.withLock { $0[ObjectIdentifier(self)] = nil }
+        sending?.cancel()
+    }
 
     override func startLoading() {
         guard let url = request.url, let server = Self.server else { return }
@@ -59,6 +72,7 @@ final class E2E: URLProtocol, @unchecked Sendable {
         request.url = server
         request.setValue(url.absoluteString, forHTTPHeaderField: "X-URL")
         request.httpBody = body
+        Self.open.withLock { $0[ObjectIdentifier(self)] = (url.absoluteString, .now) }
         sending = Self.session.dataTask(with: request) { [self] data, response, error in
             guard let data, let response = response as? HTTPURLResponse,
                   let answer = HTTPURLResponse(url: url, statusCode: response.statusCode, httpVersion: nil,

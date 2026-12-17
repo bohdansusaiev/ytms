@@ -22,8 +22,9 @@ cleanup() {
         case "$(ps -o comm= -p "$pid")" in "$APP"/*) kill -9 "$pid" ;; esac
     done
     rm -rf "$LOGS"
-    if [ "$status" != 0 ]; then   # its log, one a launch, and crash reports are kept for whoever looks into it
+    if [ "$status" != 0 ]; then   # its log, one a launch, samples and crash reports are kept for whoever looks into it
         mkdir -p "$LOGS"
+        mv "$YTMS_E2E_FOLDER"/*.sample.txt "$LOGS" 2>/dev/null || true
         mv ~/Library/Logs/DiagnosticReports/ytms-e2e-*.ips "$LOGS" 2>/dev/null || true
         for log in "$YTMS_E2E_FOLDER"/*/Library/"Application Support"/ytms/Logs/*.log; do
             [ -f "$log" ] && cp "$log" "$LOGS/$(basename "${log%%/Library/*}").log"
