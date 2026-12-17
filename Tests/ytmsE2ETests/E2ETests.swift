@@ -88,7 +88,8 @@ struct E2ETests {
         try await ytms.call("ui", ["query": "queen"])
         try await ytms.wait(for: "the search page opens") { $0.events.contains { $0.hasSuffix("search: queen") } }
         try await ytms.call("play", ["query": "queen", "all": true])
-        try await ytms.wait(for: "the song plays") { $0.player.isPlaying && $0.player.position > 1 }
+        // A Mac that hasn't played anything yet can take most of a minute to start (CI's).
+        try await ytms.wait(for: "the song plays", seconds: 90) { $0.player.isPlaying && $0.player.position > 1 }
     }
 
     @Test func searchesAndPlays() async throws {
