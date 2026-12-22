@@ -168,7 +168,7 @@ struct LiveAuth {
         #expect(c != "WEB_REMIX")
         let anonymous = await client.anonymousVisitorData(), own = await client.webConfig().visitorData
         #expect(!anonymous.isEmpty && anonymous != own)
-        #expect(stream.tracking != nil)
+        #expect(await stream.lateTracking?.value != nil)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["YTMS_LIVE_ROTATE"] == "1"))

@@ -7,6 +7,8 @@ struct SignInView: View {
     let onSignedIn: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var done = false
+    /// The page shown: whom a password typed into it goes to.
+    @State private var page: URL?
 
     static let start = URL(string:
         "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F")!
@@ -18,7 +20,15 @@ struct SignInView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SignInWebView(start: Self.start, userAgent: Self.userAgent, onLoad: finishIfSignedIn)
+            Label(page?.host() ?? "Loading…", systemImage: page?.scheme == "https" ? "lock.fill" : "lock.open")
+                .font(.callout)
+                .lineLimit(1)
+                .truncationMode(.head)   // the end of an address says whose it is
+                .frame(maxWidth: .infinity)
+                .padding(8)
+            Divider()
+            SignInWebView(start: Self.start, userAgent: Self.userAgent, onLoad: finishIfSignedIn,
+                          onShow: { page = $0 })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack {

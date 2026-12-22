@@ -24,13 +24,16 @@ struct RowHighlight: ViewModifier {
     }
 }
 
-/// Three bars bouncing in the accent colour: this song is the one playing. Still while paused or with Reduce Motion.
+/// Three bars bouncing in the accent colour: this song is the one playing. Still while paused, out of sight or with
+/// Reduce Motion.
 struct EqualizerBars: View {
     var isPlaying: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
 
     var body: some View {
-        TimelineView(.animation(paused: !isPlaying || reduceMotion)) { context in
+        // 20 a second is plenty for bars this small; left to itself it's every frame, for as long as music plays.
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !isPlaying || reduceMotion || !visible)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(0..<3) { bar in
@@ -42,6 +45,7 @@ struct EqualizerBars: View {
             .frame(height: 12, alignment: .bottom)
         }
         .foregroundStyle(.tint)
+        .background { WindowVisibility(visible: $visible) }
         .accessibilityElement()
         .accessibilityLabel(isPlaying ? "Playing" : "Paused")
     }

@@ -40,7 +40,7 @@ struct LivingArtwork: View {
 }
 
 /// Track the actual host window, including minimization and full occlusion.
-private struct WindowVisibility: NSViewRepresentable {
+struct WindowVisibility: NSViewRepresentable {
     @Binding var visible: Bool
 
     func makeNSView(context: Context) -> Observer {

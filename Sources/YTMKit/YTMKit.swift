@@ -180,10 +180,16 @@ public actor YTMClient {
     /// where the song has it: its `playlist` is for serving over HTTP, with its `opusInitSegment` and
     /// `opusFragment(of:at:)`, as AVFoundation won't take HLS segments from a resource loader.
     public func stream(videoID: String, opus: Bool = false) async throws -> ResolvedStream {
-        async let tracking = playbackTracking(videoID)
-        var stream = try await resolveStream(videoID: videoID, opus: opus)
-        if stream.tracking == nil { stream.tracking = await tracking }
-        return await withPlaylist(stream)
+        // Asked now, but not waited for: the song starts without it (`ResolvedStream.lateTracking`).
+        let tracking = auth == nil ? nil : Task { await playbackTracking(videoID) }
+        do {
+            var stream = try await resolveStream(videoID: videoID, opus: opus)
+            if stream.tracking == nil { stream.lateTracking = tracking } else { tracking?.cancel() }
+            return await withPlaylist(stream)
+        } catch {
+            tracking?.cancel()
+            throw error
+        }
     }
 
     /// Signed in, the History URLs for a song streamed anonymously: from the account's web player,

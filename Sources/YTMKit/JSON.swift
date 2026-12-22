@@ -12,7 +12,24 @@ enum JSON: Sendable, Hashable {
     case object([String: JSON])
 
     init(data: Data) throws {
-        self = try JSONDecoder().decode(JSON.self, from: data)
+        // Not JSONDecoder: it finds a value's type by trying each in turn, and takes 7 to 18 times as long.
+        self.init(try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
+    }
+
+    /// What `JSONSerialization` read.
+    private init(_ value: Any) {
+        switch value {
+        case let object as [String: Any]: self = .object(object.mapValues(JSON.init))
+        case let array as [Any]: self = .array(array.map(JSON.init))
+        case let string as String: self = .string(string)
+        case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                self = .bool(number.boolValue)
+            } else {
+                self = number.doubleValue.isFinite ? .number(number.doubleValue) : .null
+            }
+        default: self = .null
+        }
     }
 
     func data() throws -> Data {

@@ -84,11 +84,12 @@ final class Downloads {
 
     func files(_ item: DownloadItem) -> [URL] { item.videoIDs.compactMap { index.songs[$0]?.file } }
 
-    /// A downloaded song's file, to play offline. One deleted in Finder is forgotten.
+    /// A downloaded song's file, to play offline. One deleted in Finder is forgotten; one on a drive that's away isn't,
+    /// and streams meanwhile.
     func localStream(_ videoID: String) -> ResolvedStream? {
         guard let song = index.songs[videoID], let file = song.file else { return nil }
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
-            index.removeSong(videoID)
+            if DownloadIndex.isGone(file) { index.removeSong(videoID) }
             return nil
         }
         return .local(file, duration: song.duration, loudnessDb: song.loudnessDb)
@@ -178,8 +179,17 @@ final class Downloads {
         if problem == nil, let song = index.songs[id] {
             problem = "“\(song.title)” couldn't download. \(error.localizedDescription)"
         }
-        // Offline, say: it stays listed, and downloads at the next launch. Otherwise it can't be had.
-        if !(error is URLError) { index.removeSong(id) }
+        // Mostly it passes (offline, a server error, a full disk): it stays listed, and downloads at the next launch.
+        if Self.isFinal(error) { index.removeSong(id) }
+    }
+
+    /// Whether YouTube won't ever give the song, so there's no use in asking again.
+    nonisolated static func isFinal(_ error: any Error) -> Bool {
+        switch error {
+        case DownloadError.streamOnly, YTMError.unplayable, YTMError.ageRestricted, YTMError.premiumOnly,
+             YTMError.gone: true
+        default: false
+        }
     }
 
     // MARK: - Removing

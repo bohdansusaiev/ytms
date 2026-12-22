@@ -342,6 +342,8 @@ public struct ResolvedStream: Sendable, Hashable {
     public internal(set) var playlist: String?
     /// Where to report the play so it reaches the account's History: signed-in web streams only.
     public internal(set) var tracking: PlaybackTracking?
+    /// The same for a song streamed anonymously, signed in: on its way as the song starts.
+    public internal(set) var lateTracking: Task<PlaybackTracking?, Never>?
     /// The file's `ftyp`+`moov` and its `sidx`, as the format lists them.
     var initRange: ClosedRange<Int64>?
     var indexRange: ClosedRange<Int64>?

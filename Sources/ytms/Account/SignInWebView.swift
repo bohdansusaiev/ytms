@@ -8,6 +8,8 @@ struct SignInWebView: NSViewRepresentable {
     let start: URL
     let userAgent: String
     let onLoad: (WKWebView) -> Void
+    /// A page has begun to show: its address, to show whose it is.
+    let onShow: (URL?) -> Void
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -21,14 +23,21 @@ struct SignInWebView: NSViewRepresentable {
 
     func updateNSView(_ web: WKWebView, context: Context) {
         context.coordinator.onLoad = onLoad
+        context.coordinator.onShow = onShow
     }
 
-    func makeCoordinator() -> Loads { Loads(onLoad: onLoad) }
+    func makeCoordinator() -> Loads { Loads(onLoad: onLoad, onShow: onShow) }
 
     final class Loads: NSObject, WKNavigationDelegate {
         var onLoad: (WKWebView) -> Void
+        var onShow: (URL?) -> Void
 
-        init(onLoad: @escaping (WKWebView) -> Void) { self.onLoad = onLoad }
+        init(onLoad: @escaping (WKWebView) -> Void, onShow: @escaping (URL?) -> Void) {
+            self.onLoad = onLoad
+            self.onShow = onShow
+        }
+
+        func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) { onShow(web.url) }
 
         func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { onLoad(web) }
     }

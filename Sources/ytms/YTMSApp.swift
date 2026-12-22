@@ -9,6 +9,7 @@ struct YTMSApp: App {
     @State private var sleepTimer: SleepTimer
     @State private var discordPresence: DiscordPresence
     @State private var updates: UpdateChecker
+    @State private var queueSaver: QueueSaver?
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.openWindow) private var openWindow
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
@@ -82,6 +83,9 @@ struct YTMSApp: App {
             }
             player.recent.load(from: database)
             account.searches.load(from: database)
+            let saver = QueueSaver(player: player, database: database)
+            saver.start()
+            _queueSaver = State(initialValue: saver)
         }
         _player = State(initialValue: player)
         _account = State(initialValue: account)
