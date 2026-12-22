@@ -20,7 +20,7 @@ struct RowHighlight: ViewModifier {
             .background(isCurrent ? AnyShapeStyle(.fill.tertiary) : hovering ? AnyShapeStyle(.fill.quaternary)
                             : AnyShapeStyle(.clear),
                         in: .rect(cornerRadius: cornerRadius))
-            .onHover { hovering = $0 }
+            .onRestingHover { hovering = $0 }
     }
 }
 

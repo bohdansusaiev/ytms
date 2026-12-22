@@ -143,6 +143,8 @@ private struct PlaylistCoverCard: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @State private var hovering = false
+    /// Its play button is made once it could be wanted, and stays, to fade out: one on every card slows scrolling.
+    @State private var wasHovered = false
     @FocusState private var focused: Bool
 
     private var showsPlay: Bool { hovering || focused || isStarting || voiceOver || switchControl }
@@ -152,10 +154,17 @@ private struct PlaylistCoverCard: View {
             .overlay(alignment: .top) {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)   // the cover's place
-                    .overlay(alignment: .bottomTrailing) { playButton.padding(8) }
+                    .overlay(alignment: .bottomTrailing) {
+                        if wasHovered || showsPlay || NSApp?.isFullKeyboardAccessEnabled == true {
+                            playButton.padding(8)
+                        }
+                    }
             }
             .modifier(CardHover())
-            .onHover { hovering = $0 }
+            .onRestingHover {
+                hovering = $0
+                if $0 { wasHovered = true }
+            }
     }
 
     private var playButton: some View {

@@ -5,11 +5,11 @@ Button "Play"
 Button "Shuffle"
 MenuButton
 Button "September"
-Button "Earth, Wind & Fire"
+StaticText = Earth, Wind & Fire
 StaticText = 3:36
 Button "Have You Ever Seen the Rain"
-Button "Creedence Clearwater Revival"
+StaticText = Creedence Clearwater Revival
 StaticText = 3:04
 Button "Stayin' Alive (From "Saturday Night Fever" Soundtrack)"
-Button "Bee Gees"
+StaticText = Bee Gees
 StaticText = 4:10

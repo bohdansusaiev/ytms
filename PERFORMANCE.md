@@ -11,6 +11,7 @@ Each of these has slowed or frozen ytms, or nearly shipped. Look for them in you
 | In the code | What it does | Instead |
 |---|---|---|
 | A control in every row at `opacity(0)`, a `Menu` above all | It's built all the same. The rows' hidden "…" menus were a quarter of the time Liked Songs blocked | Make it once the pointer has been over the row, or VoiceOver is on (`SongTableRow`) |
+| Links in every row, or `onHover` in what scrolls | Two names as buttons with menus were a fifth of a song row; rows passing under the pointer were drawn again, "…" menu and all | Plain text until the pointer has rested on the row; `onRestingHover` |
 | Rows of different heights in one `LazyVStack` | SwiftUI guesses the height again and again: the end of the list creeps, at 50% CPU, on some launches only | Rows of one height; headings as tall as a row, or in a `VStack` of their own |
 | A grid of covers in a `ScrollView` | With scroll bars always shown, a page that only just fits freezes the app | `SteadyScrollView` (`AGENTS.md`, Pages of covers) |
 | `.viewAligned` on a vertical list | Slow notches of a mouse wheel move nothing | No snapping |

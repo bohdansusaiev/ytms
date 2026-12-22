@@ -32,9 +32,10 @@ struct SongTableRow: View {
     @Environment(\.page) private var page
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @AppStorage("accent") private var accent = AccentChoice.red
     @State private var hovering = false
-    /// Its "…" stays once shown: its menu can be open with the pointer gone from the row.
+    /// Its "…" stays once shown: its menu can be open with the pointer gone from the row. So do its links.
     @State private var wasHovered = false
 
     var body: some View {
@@ -103,7 +104,7 @@ struct SongTableRow: View {
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
         .onTapGesture(perform: click)
-        .onHover {
+        .onRestingHover {
             hovering = $0
             if $0 { wasHovered = true }
         }
@@ -131,8 +132,22 @@ struct SongTableRow: View {
         TrackActions.play(tracks, from: track, on: player, source: source, origin: origin)
     }
 
+    /// The names are links once the pointer has been over the row, or for who gets about without one. As links they
+    /// were a fifth of what a row costs to build, and a list that scrolls builds one or two each frame.
+    private var hasLinks: Bool {
+        wasHovered || voiceOver || switchControl || NSApp?.isFullKeyboardAccessEnabled == true
+    }
+
     /// Each artist's name, opening their page; one without a page is plain text.
-    private var artistLinks: some View {
+    @ViewBuilder private var artistLinks: some View {
+        if hasLinks {
+            linkedArtists
+        } else {
+            Text(track.artists.map(\.name).joined(separator: ", ")).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var linkedArtists: some View {
         HStack(spacing: 0) {
             ForEach(Array(track.artists.enumerated()), id: \.offset) { n, artist in
                 if n > 0 { Text(", ") }
@@ -150,13 +165,13 @@ struct SongTableRow: View {
 
     /// The album's name, opening its page.
     @ViewBuilder private var albumLink: some View {
-        if let album = track.album, let id = album.browseID, let item = track.albumItem {
+        if hasLinks, let album = track.album, let id = album.browseID, let item = track.albumItem {
             Button(album.name) { page?.wrappedValue = .collection(id) }
                 .buttonStyle(RowLinkStyle())
                 .contextMenu { LibraryMenu(item: item) }
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            Text(track.album?.name ?? "")
+            Text(track.album?.name ?? "").frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
