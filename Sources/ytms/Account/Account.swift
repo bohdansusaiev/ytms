@@ -115,16 +115,8 @@ final class Account {
         guard let saved = accounts.first(where: { $0.id == identity.account }) else { return }
         problem = nil
         var cookies = given
-        if cookies == nil {
-            do { cookies = try await Self.cookies(for: saved.key) } catch {
-                // Not that the session has ended: the account stays, to be picked again or tried at the next launch.
-                if let refused = error as? Keychain.Refused { devLog("keychain: refused, \(refused.status)") }
-                if !Task.isCancelled { fail("read the saved session", error) }
-                return
-            }
-        }
-        guard let cookies else { return await ended(saved) }
-        guard !Task.isCancelled else { return }
+        if cookies == nil { cookies = await savedCookies(saved) }
+        guard let cookies, !Task.isCancelled else { return }
         let key = saved.key
         let session = YouTubeSession(cookies: cookies, pageID: identity.pageID) { Account.save($0, as: key) }
         self.session = session
@@ -159,6 +151,19 @@ final class Account {
         } catch {
             if !Task.isCancelled { problem = error.localizedDescription }
         }
+    }
+
+    /// The account's saved session. Nil when there's none, and the account has ended, or when it can't be read.
+    private func savedCookies(_ saved: SavedAccount) async -> String? {
+        do {
+            if let cookies = try await Self.cookies(for: saved.key) { return cookies }
+            await ended(saved)
+        } catch {
+            // Not that the session has ended: the account stays, to be picked again or tried at the next launch.
+            if let refused = error as? Keychain.Refused { devLog("keychain: refused, \(refused.status)") }
+            if !Task.isCancelled { fail("read the saved session", error) }
+        }
+        return nil
     }
 
     /// The account's own name, picture and Premium, for the menu while another is in use.
@@ -286,6 +291,33 @@ final class Account {
         }
     }
 
+    /// Makes a playlist, with songs in it or empty, then reads the playlists again so the sidebar lists it
+    /// (first, while YouTube Music doesn't list it yet). Nil, and the alert says why, if YouTube says no.
+    func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy,
+                        videoIDs: [String] = []) async -> PlaylistCard? {
+        do {
+            let owner = session
+            let id = try await ytm.createPlaylist(title: title, description: description, privacy: privacy,
+                                                  videoIDs: videoIDs)
+            devLog("created playlist \(id) with \(videoIDs.count) songs")
+            guard session === owner else { return nil }
+            changedPlaylists.changed("VL" + id)
+            try? await loadPlaylists()
+            guard session === owner else { return nil }
+            if let listed = playlists.first(where: { $0.browseID == "VL" + id }) { return listed }
+            let made = PlaylistCard(browseID: "VL" + id, title: title, subtitle: "", thumbnails: [], isEditable: true)
+            playlists.insert(made, at: 0)
+            return made
+        } catch {
+            fail("new playlist with \(videoIDs.count) songs", error)
+            return nil
+        }
+    }
+}
+
+// MARK: - Rating songs
+
+extension Account {
     /// Likes or unlikes a song: the button changes at once, and changes back if YouTube says no.
     func setLiked(_ isLiked: Bool, videoID: String) async {
         await rate(videoID, isLiked ? .like : .indifferent)
@@ -322,29 +354,6 @@ final class Account {
                 if wasDisliked { dislikedIDs.insert(videoID) } else { dislikedIDs.remove(videoID) }
             }
             fail("\(rating.rawValue) \(videoID)", error)
-        }
-    }
-
-    /// Makes a playlist, with songs in it or empty, then reads the playlists again so the sidebar lists it
-    /// (first, while YouTube Music doesn't list it yet). Nil, and the alert says why, if YouTube says no.
-    func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy,
-                        videoIDs: [String] = []) async -> PlaylistCard? {
-        do {
-            let owner = session
-            let id = try await ytm.createPlaylist(title: title, description: description, privacy: privacy,
-                                                  videoIDs: videoIDs)
-            devLog("created playlist \(id) with \(videoIDs.count) songs")
-            guard session === owner else { return nil }
-            changedPlaylists.changed("VL" + id)
-            try? await loadPlaylists()
-            guard session === owner else { return nil }
-            if let listed = playlists.first(where: { $0.browseID == "VL" + id }) { return listed }
-            let made = PlaylistCard(browseID: "VL" + id, title: title, subtitle: "", thumbnails: [], isEditable: true)
-            playlists.insert(made, at: 0)
-            return made
-        } catch {
-            fail("new playlist with \(videoIDs.count) songs", error)
-            return nil
         }
     }
 }
