@@ -162,6 +162,7 @@ extension YTMClient {
               let status = (response as? HTTPURLResponse)?.statusCode,
               status == 403 || (200..<300).contains(status) else { return false }
         cutOff[client.name] = status == 403
+        if status == 403, client.name != ClientProfile.webRemix.name { forgetVisitor() }   // the next launch asks anew
         return status == 403
     }
 
@@ -172,6 +173,7 @@ extension YTMClient {
     /// plays, for the rest of the run.
     /// ponytail: one new visitor ID per run; any later refusal (an expired URL's too) means HLS until relaunch.
     public func fileRefused() {
+        forgetVisitor()
         if renewedVisitor {
             for client in [ClientProfile.visionOS, .iosProducer] { cutOff[client.name] = true }
         } else {
