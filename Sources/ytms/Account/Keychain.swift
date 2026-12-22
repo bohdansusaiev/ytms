@@ -7,7 +7,18 @@ enum Keychain {
     /// itself whenever it saved, and the other asked for the Keychain password at its next launch.
     private static let service = Bundle.main.bundleIdentifier ?? "com.kasvith.ytms"
 
-    static func string(for key: String) -> String? {
+    /// The Keychain wouldn't say: locked, or macOS was told not to let ytms in. The item is still there.
+    struct Refused: LocalizedError {
+        let status: OSStatus
+
+        var errorDescription: String? {
+            "ytms couldn't open your saved YouTube session: "
+                + (SecCopyErrorMessageString(status, nil) as String? ?? "Keychain error \(status)")
+        }
+    }
+
+    /// What's saved under `key`; nil only when there's nothing. Throws `Refused` when it can't be read.
+    static func string(for key: String) throws -> String? {
         #if DEBUG
         if E2E.isOn { return E2E.cookies }
         #endif
@@ -19,12 +30,22 @@ enum Keychain {
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard try isThere(status) else { return nil }
+        return (result as? Data).flatMap { String(data: $0, encoding: .utf8) }
     }
 
-    /// Saves `value`, or deletes the item when it's nil.
+    /// Whether a read found the item; throws when its answer says neither.
+    static func isThere(_ status: OSStatus) throws -> Bool {
+        switch status {
+        case errSecSuccess: true
+        case errSecItemNotFound: false
+        default: throw Refused(status: status)
+        }
+    }
+
+    /// Saves `value`, or deletes the item when it's nil. An item that's there is changed in place, so a save that fails
+    /// leaves the last one.
     @discardableResult
     static func set(_ value: String?, for key: String) -> Bool {
         #if DEBUG
@@ -35,8 +56,13 @@ enum Keychain {
             kSecAttrService as String: service,
             kSecAttrAccount as String: key
         ]
-        SecItemDelete(item as CFDictionary)
-        guard let value else { return true }
+        guard let value else {
+            SecItemDelete(item as CFDictionary)
+            return true
+        }
+        let change = [kSecValueData as String: Data(value.utf8)]
+        let status = SecItemUpdate(item as CFDictionary, change as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
         var add = item
         add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
