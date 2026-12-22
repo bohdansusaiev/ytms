@@ -123,7 +123,9 @@ import YTMKit
         guard failures.insert("\(name) \(isRefusal)").inserted else { return }
         devLog("opus: segment \(segment) didn't come: \(error.localizedDescription)")
         guard isRefusal else { return }
-        await ytm.fileRefused()
+        // An address that's out of date is refused too: a new one is all it takes.
+        let expiry = decks.values.first { $0.name == name }?.stream.expiresAt
+        if expiry.map({ $0 > .now }) ?? true { await ytm.fileRefused() }
         // Unless the deck has gone on to another song meanwhile.
         if let deck = decks.first(where: { $0.value.name == name })?.key { refused?(deck) }
     }
