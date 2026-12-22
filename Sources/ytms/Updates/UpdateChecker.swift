@@ -24,8 +24,8 @@ final class UpdateChecker {
     /// Why the last check failed, for Settings and Check for Updates…; nil once one gets through.
     private(set) var checkError: String?
 
-    /// This build's `CFBundleShortVersionString`. Nil, so the checker is off, under `swift run` (no bundle)
-    /// and in ytms-dev, a debug build (package.sh): an update would replace it with the released app.
+    /// The version updates are looked for against. Nil, so the checker is off: this is a changed copy of ytms, and an
+    /// update would replace it with the released app. Its releases aren't signed by their maker either.
     let currentVersion: String?
 
     private static let lastCheckedKey = "updateLastChecked"
@@ -41,8 +41,7 @@ final class UpdateChecker {
 
     /// The parameters are for tests; the app uses GitHub, real notifications, and really restarts.
     init(
-        currentVersion: String? = Bundle.main.bundleIdentifier == UpdateInstaller.bundleID
-            ? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String : nil,
+        currentVersion: String? = nil,
         defaults: UserDefaults = .standard,
         fetch: @escaping @Sendable () async throws -> AppRelease? = AppRelease.fetchLatest,
         notify: @escaping @MainActor (AppRelease, String) async -> Void = UpdateNotifications.post,
@@ -68,7 +67,7 @@ final class UpdateChecker {
     /// without a timer per setting.
     func start() {
         guard currentVersion != nil else {
-            return devLog("update: not the released app (swift run or ytms-dev), not checking")
+            return devLog("update: off in this copy of ytms")
         }
         schedule?.cancel()
         schedule = Task { [weak self] in

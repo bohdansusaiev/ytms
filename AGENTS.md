@@ -50,7 +50,8 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   accounts' names, handles and IDs) and appends it to `Application Support/ytms/Logs/<bundle id>.log` (3 days, 5 MB).
   Mark a song with `loggedSong` or `QueueItem.logged`; never log searches, names or playlist titles. Settings ›
   Advanced copies it as a JSON report (`DiagnosticReport`).
-- **Updates** (`Sources/ytms/Updates/`): `UpdateChecker` GETs the `kasvith/ytms` releases list at launch, then
+- **Updates** (`Sources/ytms/Updates/`): off in this fork (`currentVersion` is nil), so a release
+  of the original can't replace it. Upstream, `UpdateChecker` GETs the `kasvith/ytms` releases list at launch, then
   every 5 minutes (default), hourly, daily or weekly (Settings › General), against `CFBundleShortVersionString`
   (nil under `swift run` → off). A newer tag shows in the menu bar panel, dots its icon until seen and posts one
   notification; each opens the update window (git-cliff notes since this version). `UpdateInstaller` fetches

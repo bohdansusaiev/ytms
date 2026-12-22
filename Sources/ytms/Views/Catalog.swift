@@ -3,7 +3,9 @@ import YTMKit
 
 /// The one YouTube Music client the app shares; in Restricted Mode from its first request when
 /// Settings › Account has it on.
-let ytm = YTMClient(restrictedMode: UserDefaults.standard.bool(forKey: "restrictedMode"))
+/// For the country the Mac is set to: its charts and what's new there. In English, as pages are read by its words.
+let ytm = YTMClient(gl: Locale.current.region?.identifier ?? "US",
+                    restrictedMode: UserDefaults.standard.bool(forKey: "restrictedMode"))
 
 extension [Thumbnail] {
     /// The smallest thumbnail at least `pixels` wide, else the largest there is.

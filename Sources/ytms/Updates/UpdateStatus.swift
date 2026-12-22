@@ -31,7 +31,7 @@ struct UpdateStatus: View {
     }
 
     private var detail: String {
-        guard let current = updates.currentVersion else { return "Update checks need the packaged app." }
+        guard let current = updates.currentVersion else { return "Updates are off in this copy." }
         if !updates.isChecking, let error = updates.checkError { return error }
         return "You have v\(current)."
     }

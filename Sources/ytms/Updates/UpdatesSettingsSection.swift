@@ -24,14 +24,14 @@ struct UpdatesSettingsSection: View {
                         .disabled(updates.currentVersion == nil || updates.isChecking)
                 }
             } label: {
-                Text(updates.currentVersion.map { "Version \($0)" } ?? "Development build")
+                Text(updates.currentVersion.map { "Version \($0)" } ?? "Your own copy of ytms")
                 Text(status)
             }
         }
     }
 
     private var status: String {
-        guard updates.currentVersion != nil else { return "Update checks need the packaged app." }
+        guard updates.currentVersion != nil else { return "Updates are off in this copy." }
         if updates.isChecking { return "Checking…" }
         if let available = updates.available { return "Version \(available.version) is available." }
         if updates.checkError != nil { return "Couldn't check for updates." }
