@@ -35,8 +35,21 @@ extension YTMClient {
         }
     }
 
-    /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
+    /// The app clients' stream. Where their files are cut off, it's asked for once more under a new visitor ID: some
+    /// IDs are refused every file and others none, on one network (Dec 2026). If that's cut off too, HLS plays.
     private func anonymousStream(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
+        let stream = try await askAppClients(videoID, opus: opus)
+        guard stream.isHLS, !stream.isLive, !renewedVisitor, areFilesCutOff else { return stream }
+        fileRefused()
+        return (try? await askAppClients(videoID, opus: opus)) ?? stream
+    }
+
+    private var areFilesCutOff: Bool {
+        [ClientProfile.visionOS, .iosProducer].contains { cutOff[$0.name] == true }
+    }
+
+    /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
+    private func askAppClients(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
         let visitorData = await anonymousVisitorData()
         do {
             let player = try await player(videoID, as: .visionOS, visitorData: visitorData)
