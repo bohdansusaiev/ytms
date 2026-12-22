@@ -118,6 +118,7 @@ final class Account {
         if cookies == nil {
             do { cookies = try await Self.cookies(for: saved.key) } catch {
                 // Not that the session has ended: the account stays, to be picked again or tried at the next launch.
+                if let refused = error as? Keychain.Refused { devLog("keychain: refused, \(refused.status)") }
                 if !Task.isCancelled { fail("read the saved session", error) }
                 return
             }
