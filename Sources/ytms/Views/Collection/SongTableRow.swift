@@ -132,8 +132,8 @@ struct SongTableRow: View {
         TrackActions.play(tracks, from: track, on: player, source: source, origin: origin)
     }
 
-    /// The names are links once the pointer has been over the row, or for who gets about without one. As links they were
-    /// a third of what a row costs to build, and a list that scrolls builds one or two each frame.
+    /// The names are links once the pointer has been over the row, or for who gets about without one. As links they
+    /// were a fifth of what a row costs to build, and a list that scrolls builds one or two each frame.
     private var hasLinks: Bool {
         wasHovered || voiceOver || switchControl || NSApp?.isFullKeyboardAccessEnabled == true
     }
