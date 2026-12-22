@@ -5,7 +5,9 @@ import YTMKit
 /// Settings › Account has it on.
 /// For the country the Mac is set to: its charts and what's new there. In English, as pages are read by its words.
 let ytm = YTMClient(gl: Locale.current.region?.identifier ?? "US",
-                    restrictedMode: UserDefaults.standard.bool(forKey: "restrictedMode"))
+                    restrictedMode: UserDefaults.standard.bool(forKey: "restrictedMode"),
+                    visitors: VisitorStore(load: { UserDefaults.standard.data(forKey: "visitor") },
+                                           save: { UserDefaults.standard.set($0, forKey: "visitor") }))
 
 extension [Thumbnail] {
     /// The smallest thumbnail at least `pixels` wide, else the largest there is.

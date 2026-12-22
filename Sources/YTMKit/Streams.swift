@@ -35,8 +35,21 @@ extension YTMClient {
         }
     }
 
-    /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
+    /// The app clients' stream. Where their files are cut off, it's asked for once more under a new visitor ID: some
+    /// IDs are refused every file and others none, on one network (Dec 2026). If that's cut off too, HLS plays.
     private func anonymousStream(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
+        let stream = try await askAppClients(videoID, opus: opus)
+        guard stream.isHLS, !stream.isLive, !renewedVisitor, areFilesCutOff else { return stream }
+        fileRefused()
+        return (try? await askAppClients(videoID, opus: opus)) ?? stream
+    }
+
+    private var areFilesCutOff: Bool {
+        [ClientProfile.visionOS, .iosProducer].contains { cutOff[$0.name] == true }
+    }
+
+    /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
+    private func askAppClients(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
         let visitorData = await anonymousVisitorData()
         do {
             let player = try await player(videoID, as: .visionOS, visitorData: visitorData)
@@ -162,6 +175,7 @@ extension YTMClient {
               let status = (response as? HTTPURLResponse)?.statusCode,
               status == 403 || (200..<300).contains(status) else { return false }
         cutOff[client.name] = status == 403
+        if status == 403, client.name != ClientProfile.webRemix.name { forgetVisitor() }   // the next launch asks anew
         return status == 403
     }
 
@@ -172,6 +186,7 @@ extension YTMClient {
     /// plays, for the rest of the run.
     /// ponytail: one new visitor ID per run; any later refusal (an expired URL's too) means HLS until relaunch.
     public func fileRefused() {
+        forgetVisitor()
         if renewedVisitor {
             for client in [ClientProfile.visionOS, .iosProducer] { cutOff[client.name] = true }
         } else {

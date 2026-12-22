@@ -119,10 +119,12 @@ public enum YTMError: Error, Sendable, Hashable, LocalizedError {
 // MARK: - Transport
 
 /// `INNERTUBE_CLIENT_VERSION` and `VISITOR_DATA` from music.youtube.com's `ytcfg`.
-struct WebConfig: Sendable {
+struct WebConfig: Codable, Sendable {
     var version: String
     var visitorData: String
     var fetchedAt: Date
+
+    var isFresh: Bool { (0..<YTMClient.webConfigTTL).contains(Date().timeIntervalSince(fetchedAt)) }
 }
 
 extension YTMClient {
@@ -224,8 +226,12 @@ extension YTMClient {
     /// callers share one fetch. Signed in, the page is read with the session's cookies, so
     /// requests carry the account's own visitor ID, as the site's do.
     func webConfig() async -> WebConfig {
-        if let web, Date().timeIntervalSince(web.fetchedAt) < Self.webConfigTTL { return web }
+        if let web, web.isFresh { return web }
         if let webTask { return await webTask.value }
+        if auth == nil, let saved = savedVisitor() {
+            web = saved
+            return saved
+        }
         let auth = self.auth
         let task = Task { [session] in
             let cookie = try? await auth?.headers(origin: ClientProfile.musicOrigin)["Cookie"]
@@ -239,6 +245,7 @@ extension YTMClient {
         if webTask == task {
             web = fresh
             webTask = nil
+            if auth == nil { saveVisitor(fresh) }
         }
         return fresh
     }
@@ -248,11 +255,14 @@ extension YTMClient {
     /// ponytail: concurrent first callers each read the page; share one fetch if that ever matters.
     func anonymousVisitorData() async -> String {
         guard auth != nil else { return await webConfig().visitorData }
-        if let anonymousWeb, Date().timeIntervalSince(anonymousWeb.fetchedAt) < Self.webConfigTTL {
-            return anonymousWeb.visitorData
+        if let anonymousWeb, anonymousWeb.isFresh { return anonymousWeb.visitorData }
+        if let saved = savedVisitor() {
+            anonymousWeb = saved
+            return saved.visitorData
         }
         let fresh = await Self.scrapeWebConfig(session).0
         anonymousWeb = fresh
+        saveVisitor(fresh)
         return fresh.visitorData
     }
 
