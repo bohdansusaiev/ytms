@@ -239,7 +239,7 @@ struct CardHover: ViewModifier {
             .scaleEffect(lifted ? 1.025 : 1)
             .offset(y: lifted ? -3 : 0)
             .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
-            .onHover { hovering = $0 }
+            .onRestingHover { hovering = $0 }
     }
 }
 

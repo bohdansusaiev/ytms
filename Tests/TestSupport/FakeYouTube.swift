@@ -5,7 +5,7 @@ import os
 /// YouTube Music, as far as these tests need it: it answers every request the app makes in this process, out of a
 /// library the test made up. Nothing reaches the network, and a request it has no answer for gets a 404.
 final class FakeYouTube: URLProtocol, @unchecked Sendable {
-    struct Song { var id: String, title: String, artist: String, album: String, length: String }
+    struct Song { var id: String, title: String, artist: String, album: String, length: String, links = false }
     struct Card { var id: String, title: String, subtitle: String }
 
     /// What the account has. Made up by each test, small or large.
@@ -15,6 +15,8 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
         var liked: [Song] = []
         var albums: [Card] = []
         var artists: [Card] = []
+        /// More shelves at Home's end: songs, albums and videos in turn.
+        var moreHome = 0
         /// Cards and rows on each page of a list.
         var pageSize = 100
     }
@@ -141,7 +143,7 @@ extension FakeYouTube {
         }
         switch id {
         case "FEwhat_to_watch": return [:]
-        case "FEmusic_home": return recorded("home")
+        case "FEmusic_home": return home(library.moreHome)
         case "FEmusic_explore": return recorded("explore")
         case "FEmusic_history": return recorded("history")
         case "FEmusic_liked_playlists": return grid(library.playlists, "PLAYLIST")
@@ -162,6 +164,41 @@ extension FakeYouTube {
         case _ where id.hasPrefix("UC"): return recorded("artist")
         default: return nil
         }
+    }
+
+    /// The recorded Home, and as many shelves more.
+    private static func home(_ more: Int) -> Object? {
+        guard more > 0, var page = recorded("home"), var contents = page["contents"] as? Object,
+              var column = contents["singleColumnBrowseResultsRenderer"] as? Object,
+              var tab = (column["tabs"] as? [Object])?.first?["tabRenderer"] as? Object,
+              var content = tab["content"] as? Object, var list = content["sectionListRenderer"] as? Object,
+              let shelves = list["contents"] as? [Object] else { return recorded("home") }
+        list["continuations"] = nil
+        list["contents"] = shelves + (0..<more).map { n in
+            let items = (0..<(n % 3 == 0 ? 12 : 10)).map { i -> Object in
+                switch n % 3 {
+                case 0: song(Song(id: "home\(n)-\(i)", title: "Song \(i)", artist: "Artist \(i)", album: "Album \(i)",
+                                  length: "3:21", links: true))
+                case 1: card(Card(id: "MPREb_\(n)_\(i)", title: "Album \(i)", subtitle: "Album • Artist \(i)"), "ALBUM")
+                default: video("video\(n)-\(i)", "Video \(i)")
+                }
+            }
+            return ["musicCarouselShelfRenderer": ["header": ["musicCarouselShelfBasicHeaderRenderer": [
+                "title": text("Shelf \(n)")]], "contents": items]]
+        }
+        content["sectionListRenderer"] = list
+        tab["content"] = content
+        column["tabs"] = [["tabRenderer": tab]]
+        contents["singleColumnBrowseResultsRenderer"] = column
+        page["contents"] = contents
+        return page
+    }
+
+    private static func video(_ id: String, _ title: String) -> Object {
+        ["musicTwoRowItemRenderer": [
+            "title": text(title), "subtitle": text("Artist • 1M views"), "thumbnailRenderer": picture(id),
+            "navigationEndpoint": ["watchEndpoint": ["videoId": id, "watchEndpointMusicSupportedConfigs": [
+                "watchEndpointMusicConfig": ["musicVideoType": "MUSIC_VIDEO_TYPE_OMV"]]]]] as Object]
     }
 
     /// A real answer, from YTMKitTests' fixtures.
@@ -233,8 +270,12 @@ extension FakeYouTube {
     }
 
     private static func song(_ song: Song) -> Object {
-        ["musicResponsiveListItemRenderer": [
-            "flexColumns": [column(text(song.title)), column(text(song.artist)), column(text(song.album))],
+        func name(_ name: String, _ id: String, _ type: String) -> Object {
+            song.links ? ["runs": [["text": name, "navigationEndpoint": opens(id + name, type)]]] : text(name)
+        }
+        return ["musicResponsiveListItemRenderer": [
+            "flexColumns": [column(text(song.title)), column(name(song.artist, "UC", "ARTIST")),
+                            column(name(song.album, "MPREb_", "ALBUM"))],
             "fixedColumns": [["musicResponsiveListItemFixedColumnRenderer": ["text": text(song.length)]]],
             "playlistItemData": ["videoId": song.id], "thumbnail": picture(song.id)] as Object]
     }

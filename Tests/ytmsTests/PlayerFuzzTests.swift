@@ -218,7 +218,8 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             if player.current?.id == wanted { arrive() }
         } else {
             ordered = []   // its songs come in a page at a time
-            if !goesOn { isPaused = false }   // a new queue plays
+            // A new queue plays: also where the song it was asked for was passed over meanwhile.
+            if !goesOn || isRefused(seed) { isPaused = false }
             arrive()
         }
     }
