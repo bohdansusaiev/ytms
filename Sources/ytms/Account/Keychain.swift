@@ -12,8 +12,8 @@ enum Keychain {
         let status: OSStatus
 
         var errorDescription: String? {
-            "ytms couldn't open your saved YouTube session: "
-                + (SecCopyErrorMessageString(status, nil) as String? ?? "Keychain error \(status)")
+            "macOS didn't let ytms open your saved YouTube session. It's still there: unlock your login keychain in "
+                + "Keychain Access, then open ytms again."
         }
     }
 
