@@ -16,6 +16,12 @@ extension AppDatabase {
         }
     }
 
+    /// The song and where in it, the queue being the one saved.
+    func savePlace(_ saved: SavedQueue) throws {
+        try run("UPDATE playback SET current = ?, seconds = ?, source = ? WHERE id = 1",
+                [.int(Int64(saved.index)), .double(saved.position), saved.source.map(Value.text) ?? .null])
+    }
+
     func savedQueue() throws -> SavedQueue? {
         guard let row = try rows("SELECT current, seconds, source FROM playback").first, let index = row[0].int else {
             return nil
