@@ -40,5 +40,6 @@ struct PlaylistRemoveItem: View {
     var body: some View {
         Button("Remove from Playlist", systemImage: "minus.circle") { shaping.songs.remove(shaping.chosen) }
             .keyboardShortcut(shaping.showsKeys ? KeyboardShortcut(.delete, modifiers: []) : nil)
+            .disabled(!shaping.songs.canShape)
     }
 }

@@ -35,12 +35,24 @@ final class PlaylistSongs {
     /// The songs in the order shown. Kept, so the page doesn't sort them each time it draws.
     private(set) var displayedTracks: [Track] = []
 
-    /// `tracks`: the page's from last time, there from the first moment.
-    init(tracks: [Track] = [],
+    /// `page` and `tracks`: as they were last time, there from the first moment, laid out as they'll stay.
+    init(page: CollectionPage? = nil, browseID: String = "", tracks: [Track] = [],
          likeCacheURL: URL = .applicationSupportDirectory.appending(path: "ytms/like-counts.json")) {
         self.likeCacheURL = likeCacheURL
         self.tracks = tracks
         displayedTracks = tracks
+        if let page { describe(page, browseID: browseID) }
+    }
+
+    /// What the page says of itself, before its songs are all here.
+    private func describe(_ page: CollectionPage, browseID: String) {
+        sorts = page.sorts
+        chosenSort = page.sorts.first(where: \.isSelected)
+        pageTitle = page.title
+        about = page.description ?? ""
+        privacy = page.privacy
+        card = page.isEditable ? PlaylistCard(browseID: browseID, title: page.title, subtitle: "",
+                                              thumbnails: page.thumbnails, isEditable: true) : nil
     }
 
     /// Under Most liked, the highest count first; songs without one go last, in the page's order. Otherwise the page's
@@ -72,7 +84,7 @@ final class PlaylistSongs {
     var link: URL? { playlist?.link }
 
     var title: String {
-        account?.playlists.first { $0.browseID == playlist?.browseID }?.title ?? pageTitle
+        account?.playlists.first { $0.browseID == card?.browseID }?.title ?? pageTitle
     }
 
     /// Rows move only in Manual ordering: in any other, YouTube Music puts them in its order.
@@ -115,14 +127,8 @@ final class PlaylistSongs {
     /// Move to Bottom goes past songs not loaded yet.
     func show(_ tracks: [Track], of page: CollectionPage, browseID: String, account: Account, complete: Bool) {
         if self.tracks != tracks { self.tracks = tracks }   // the same again draws nothing
-        sorts = page.sorts
-        chosenSort = page.sorts.first(where: \.isSelected)
-        pageTitle = page.title
-        about = page.description ?? ""
-        privacy = page.privacy
+        describe(page, browseID: browseID)
         self.account = account
-        card = page.isEditable ? PlaylistCard(browseID: browseID, title: page.title, subtitle: "",
-                                              thumbnails: page.thumbnails, isEditable: true) : nil
         playlist = complete && tracks.allSatisfy { $0.setVideoID != nil } ? card : nil
     }
 
@@ -319,7 +325,9 @@ final class PlaylistSongs {
         account?.fail(what, error)
         reloads += 1
     }
+}
 
+extension PlaylistSongs {
     private func firstIndex(of songs: [Track]) -> Int? {
         let ids = Set(songs.compactMap(\.setVideoID))
         return tracks.firstIndex { ids.contains($0.setVideoID ?? "") }
@@ -329,9 +337,7 @@ final class PlaylistSongs {
         let ids = Set(songs.compactMap(\.setVideoID))
         return tracks.lastIndex { ids.contains($0.setVideoID ?? "") }
     }
-}
 
-extension PlaylistSongs {
     enum SortChoice: Hashable {
         case server(PlaylistSort?)
         case mostLiked

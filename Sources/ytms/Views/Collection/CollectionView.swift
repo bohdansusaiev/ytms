@@ -27,11 +27,15 @@ struct CollectionView: View {
         _kept = State(initialValue: kept)
         _shown = State(initialValue: kept)
         _page = State(initialValue: kept?.page.page)
-        _songs = State(initialValue: PlaylistSongs(tracks: kept?.page.tracks ?? []))
+        _songs = State(initialValue: PlaylistSongs(page: kept?.page.page, browseID: browseID,
+                                                       tracks: kept?.page.tracks ?? []))
     }
 
     var body: some View {
         let displayed = songs.displayedTracks
+        // The account's own playlist looks as it will from the start: its handles, its buttons and its Sort menu have
+        // their places while its songs are still coming, and work once they can (`canShape`).
+        let own = songs.card == nil ? nil : songs
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -39,16 +43,16 @@ struct CollectionView: View {
                         CollectionHeader(kicker: kicker(page), title: page.title,
                                          by: page.isAlbum || isPodcast ? page.artists : [],
                                          art: page.thumbnails.url(atLeast: 400),
-                                         summary: songs.canShape ? songs.tracks.summary : dotted(page.summary ?? ""),
+                                         summary: summary(page),
                                          tracks: displayed, source: page.title,
-                                         download: downloadItem(page), own: songs.canShape ? songs : nil,
+                                         download: downloadItem(page), own: own,
                                          addSongs: songs.card == nil ? nil : { addSongs(scroller) })
                             .padding(.bottom, 16)
                         if songs.tracks.isEmpty && songs.card != nil {
                             noSongs
                         } else {
                             SongTable(tracks: displayed, source: page.title, numbered: page.isAlbum,
-                                      selection: $selection, shaping: songs.canShape ? songs : nil)
+                                      selection: $selection, shaping: own)
                         }
                         if let card = songs.card {
                             PlaylistAddSongs(songs: songs, playlist: card, suggestions: page.suggestions,
@@ -181,6 +185,12 @@ struct CollectionView: View {
         guard var shown else { return }
         shown.page.tracks = songs.tracks
         account.pages.keep(shown, as: .collection(browseID), era: era)
+    }
+
+    /// The account's own says how long it is, once every song is here (or was, last time).
+    private func summary(_ page: CollectionPage) -> String {
+        songs.canShape || songs.card != nil && shown?.page.isWhole == true ? songs.tracks.summary
+            : dotted(page.summary ?? "")
     }
 
     /// Its row in Downloads; the songs are filled in as it downloads.

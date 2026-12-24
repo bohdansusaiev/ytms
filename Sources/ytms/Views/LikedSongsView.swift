@@ -89,7 +89,7 @@ struct CollectionHeader: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
-            ArtworkView(url: art, size: .card)
+            ArtworkView(url: art, size: .card, keepsLast: true)
                 .frame(width: 188, height: 188)
                 .clipShape(.rect(cornerRadius: 10))
                 .shadow(color: .black.opacity(0.3), radius: 20, y: 16)
@@ -113,71 +113,9 @@ struct CollectionHeader: View {
                 if own == nil {
                     Text(summary).foregroundStyle(.secondary)
                 }
-                HStack(spacing: 8) {
-                    Button("Play", systemImage: "play.fill", action: playAll)
-                    .buttonStyle(.prominent)
-                    .disabled(tracks.isEmpty)
-                    Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
-                    .buttonStyle(.bordered)
-                    .tint(.primary)   // a plain pill, as in the design; the accent is Play's
-                    .disabled(tracks.isEmpty)
-                    if let addSongs {
-                        Button("Add Songs", systemImage: "plus", action: addSongs)
-                            .buttonStyle(.bordered)
-                            .tint(.primary)
-                    }
-                    if let own {
-                        Button("Edit Details", systemImage: "pencil") { editingDetails = true }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.circle)
-                            .tint(.primary)
-                            .labelStyle(.iconOnly)
-                            .help("Edit Details")
-                            .popover(isPresented: $editingDetails, arrowEdge: .bottom) {
-                                PlaylistDetailsForm(songs: own)
-                            }
-                    }
-                    Menu {
-                        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                            player.playNext(tracks.map(QueueItem.init))
-                        }
-                        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-                            player.addToQueue(tracks.map(QueueItem.init))
-                        }
-                        if let download {
-                            let downloaded = downloads.contains(item: download.id)
-                            Button(downloaded ? "Remove Download" : "Download",
-                                   systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownload)
-                        }
-                        if let origin, own == nil { LibraryMenu(item: origin) }
-                        if let own, let link = own.link {
-                            Divider()
-                            Button("Edit Details…", systemImage: "pencil") { editingDetails = true }
-                            Divider()
-                            PlaylistLinkItems(link: link)
-                            Divider()
-                            Button("Delete Playlist…", systemImage: "trash", role: .destructive) {
-                                confirmingDelete = true
-                            }
-                        }
-                    } label: {
-                        Label("More", systemImage: "ellipsis")
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .menuIndicator(.hidden)
-                    .labelStyle(.iconOnly)
-                    .confirmsDeletion(of: own?.playlist, isPresented: $confirmingDelete) { _ in
-                        page?.wrappedValue = .home
-                    }
-                    Spacer()
-                    viewMenu
-                        .pickerStyle(.menu)
-                        .fixedSize()
-                        .controlSize(.regular)
-                        .fontWeight(.regular)
-                        .foregroundStyle(.secondary)
+                ViewThatFits(in: .horizontal) {
+                    actions(shortened: false)
+                    actions(shortened: true)
                 }
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
@@ -190,6 +128,80 @@ struct CollectionHeader: View {
         }
     }
 
+    /// Play, Shuffle and the rest. Where the row is too narrow for every name (`shortened`), Shuffle and Add Songs are
+    /// their icons alone: cut short, they said "S…" and "Ad…".
+    private func actions(shortened: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button("Play", systemImage: "play.fill", action: playAll)
+                .buttonStyle(.prominent)
+                .disabled(tracks.isEmpty)
+            Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
+                .buttonStyle(.bordered)
+                .tint(.primary)   // a plain pill, as in the design; the accent is Play's
+                .disabled(tracks.isEmpty)
+                .modifier(IconAlone(isOn: shortened, name: "Shuffle"))
+            if let addSongs {
+                Button("Add Songs", systemImage: "plus", action: addSongs)
+                    .buttonStyle(.bordered)
+                    .tint(.primary)
+                    .modifier(IconAlone(isOn: shortened, name: "Add Songs"))
+            }
+            if let own {
+                Button("Edit Details", systemImage: "pencil") { editingDetails = true }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .tint(.primary)
+                    .labelStyle(.iconOnly)
+                    .help("Edit Details")
+                    .disabled(!own.canShape)
+                    .popover(isPresented: $editingDetails, arrowEdge: .bottom) {
+                        PlaylistDetailsForm(songs: own)
+                    }
+            }
+            Menu {
+                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                    player.playNext(tracks.map(QueueItem.init))
+                }
+                Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                    player.addToQueue(tracks.map(QueueItem.init))
+                }
+                if let download {
+                    let downloaded = downloads.contains(item: download.id)
+                    Button(downloaded ? "Remove Download" : "Download",
+                           systemImage: downloaded ? "trash" : "arrow.down.circle", action: toggleDownload)
+                }
+                if let origin, own == nil { LibraryMenu(item: origin) }
+                if let own, let link = own.link {
+                    Divider()
+                    Button("Edit Details…", systemImage: "pencil") { editingDetails = true }
+                    Divider()
+                    PlaylistLinkItems(link: link)
+                    Divider()
+                    Button("Delete Playlist…", systemImage: "trash", role: .destructive) {
+                        confirmingDelete = true
+                    }
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .menuIndicator(.hidden)
+            .labelStyle(.iconOnly)
+            .confirmsDeletion(of: own?.playlist, isPresented: $confirmingDelete) { _ in
+                page?.wrappedValue = .home
+            }
+            Spacer()
+            viewMenu
+                .pickerStyle(.menu)
+                .fixedSize()
+                .controlSize(.regular)
+                .fontWeight(.regular)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     /// At the row's end: how the songs are ordered or grouped.
     @ViewBuilder private var viewMenu: some View {
         if let own, !own.sorts.isEmpty {
@@ -197,7 +209,7 @@ struct CollectionHeader: View {
                 ForEach(own.sorts, id: \.self) { Text($0.title).tag(PlaylistSongs.SortChoice.server($0)) }
                 Text("Most liked").tag(PlaylistSongs.SortChoice.mostLiked)
             }
-            .disabled(own.isSorting)
+            .disabled(own.isSorting || !own.canShape)
             .help("Top voted goes by votes in this playlist, Most liked by likes on YouTube.")
         } else if let groupsByDate {
             Picker("Group", selection: groupsByDate) {
@@ -230,6 +242,20 @@ struct CollectionHeader: View {
             downloads.remove(download)
         } else {
             downloads.download(download, tracks: tracks)
+        }
+    }
+}
+
+/// A pill button as its icon in a circle, its name under the pointer: for a row without room for the words.
+private struct IconAlone: ViewModifier {
+    let isOn: Bool
+    let name: LocalizedStringKey
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.labelStyle(.iconOnly).buttonBorderShape(.circle).help(name)
+        } else {
+            content
         }
     }
 }

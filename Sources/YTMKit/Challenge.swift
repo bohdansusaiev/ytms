@@ -16,6 +16,9 @@ actor ChallengeSolver {
     /// out of this one.
     static let variant = "tv-player-ias.vflset/tv-player-ias.js"
 
+    /// The solvers go this long after their last answer: 30 MB, back in under a tenth of a second from the cache file.
+    static let idleTime: Duration = .seconds(60)
+
     private let session: URLSession
     private let cacheDirectory: URL
     private var playerID: String?
@@ -23,10 +26,15 @@ actor ChallengeSolver {
     private var solvers: JSContext?
     private var checkedAt: Date?
     private var failedAt: Date?
-    private var preparing: Task<Void, Error>?
+    private var preparing: Task<Bool, Error>?
+    private let idleTime: Duration
+    private var lettingGo: Task<Void, Never>?
+    var isLoaded: Bool { solvers != nil }
 
-    init(session: URLSession, cacheDirectory: URL = ChallengeSolver.defaultCache) {
+    init(session: URLSession, cacheDirectory: URL = ChallengeSolver.defaultCache,
+         idleTime: Duration = ChallengeSolver.idleTime) {
         self.session = session
+        self.idleTime = idleTime
         self.cacheDirectory = cacheDirectory
     }
 
@@ -38,12 +46,14 @@ actor ChallengeSolver {
     /// its URLs to match these solvers.
     func signatureTimestamp() async throws -> Int {
         try await prepare()
+        letGoWhenIdle()
         return sts
     }
 
     /// Answers to `n` and `sig` challenges, by challenge.
     func solve(n: [String], sig: [String]) async throws -> [String: String] {
         try await prepare()
+        letGoWhenIdle()
         guard let result = solvers?.objectForKeyedSubscript("_result") else { throw Self.failure("no solvers") }
         var answers: [String: String] = [:]
         for (name, challenges) in [("n", n), ("sig", sig)] {
@@ -62,6 +72,15 @@ actor ChallengeSolver {
         return answers
     }
 
+    /// Starts the wait over.
+    private func letGoWhenIdle() {
+        lettingGo?.cancel()
+        lettingGo = Task { [idleTime] in
+            try? await Task.sleep(for: idleTime)
+            if !Task.isCancelled { solvers = nil }
+        }
+    }
+
     // MARK: Preparing a player version
 
     /// Ready solvers for the current player version, sharing one preparation between callers.
@@ -70,13 +89,12 @@ actor ChallengeSolver {
         if let failedAt, Date().timeIntervalSince(failedAt) < Self.failureBackoff {
             throw Self.failure("waiting after a failed player preparation")
         }
-        if let preparing { return try await preparing.value }
+        if let preparing { return _ = try await preparing.value }
         let task = Task { try await load() }
         preparing = task
         defer { preparing = nil }
         do {
-            try await task.value
-            checkedAt = Date()
+            if try await task.value { checkedAt = Date() }
             failedAt = nil
         } catch {
             failedAt = Date()
@@ -84,9 +102,12 @@ actor ChallengeSolver {
         }
     }
 
-    private func load() async throws {
-        let id = try await currentPlayerID()
-        if id == playerID, solvers != nil { return }
+    /// Whether YouTube was asked for the version.
+    private func load() async throws -> Bool {
+        // Let go meanwhile, the solvers come back for the version known, without asking YouTube again.
+        let isCurrent = checkedAt.map { Date().timeIntervalSince($0) < Self.playerTTL } == true
+        let id = if isCurrent, let playerID { playerID } else { try await currentPlayerID() }
+        if id == playerID, solvers != nil { return true }
         let file = cacheDirectory.appending(path: "\(id).js")
         let code: String
         let sts: Int
@@ -105,6 +126,7 @@ actor ChallengeSolver {
         solvers = try Self.solvers(code)
         playerID = id
         self.sts = sts
+        return !isCurrent
     }
 
     /// The player version every page loads now, from the iframe API script.

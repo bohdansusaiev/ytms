@@ -34,6 +34,28 @@ extension WindowTests {
         }
     }
 
+    /// It opened as anyone's playlist, and half a second later as the account's own: the songs moved right for their
+    /// handles, the name up for its description, and Edit and Sort squeezed the buttons.
+    @Test func theAccountsOwnPlaylistStaysPutWhenItsReadAgain() async throws {
+        try await TestWindow.with(Self.small) { ytms in
+            try await ytms.open("VLOWN")
+            try await ytms.open("playlists")
+            FakeYouTube.hold("browse VLOWN")
+            defer { FakeYouTube.hold(nil) }
+            try await ytms.open("VLOWN")
+            @MainActor func places() async throws -> [String] {
+                try await ytms.pageElements.all.filter { !$0.label.isEmpty }
+                    .map { "\($0.role) \($0.label) \($0.frame)" }
+            }
+            let kept = try await places()
+            #expect(kept.contains { $0.hasPrefix("Button") && $0.contains("Paused") || $0.hasPrefix("Heading") }, "\(kept)")
+            FakeYouTube.hold(nil)
+            try await ytms.settle()
+            #expect(FakeYouTube.asked.count { $0 == "browse VLOWN" } == 2)
+            #expect(try await places() == kept)
+        }
+    }
+
     /// The pick reaches the page at once (with a dot in the setting's name, it didn't).
     @Test func sortingPlaylistsOrdersTheCovers() async throws {
         try await TestWindow.with(Self.small) { ytms in

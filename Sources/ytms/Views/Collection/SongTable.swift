@@ -14,7 +14,7 @@ struct SongTable: View {
     var numbered = false
     /// The page's, so a click on the page around the table can clear it.
     @Binding var selection: RowSelection<SongRow.ID>
-    /// The account's own playlist, its songs ready to move; nil anywhere else.
+    /// The account's own playlist, though its songs move only once they're all here (`canShape`); nil anywhere else.
     var shaping: PlaylistSongs?
     /// Grouped by date: the heading over each group, by its first song's video id.
     var dateHeadings: [String: String] = [:]
@@ -227,7 +227,7 @@ struct SongTable: View {
 
     /// ⌫: the rows chosen go; the banner offers Undo.
     private func remove(_ chosen: [Track]) -> KeyPress.Result {
-        guard let shaping, !chosen.isEmpty else { return .ignored }
+        guard let shaping, shaping.canShape, !chosen.isEmpty else { return .ignored }
         shaping.remove(chosen)
         selection.clear()
         return .handled

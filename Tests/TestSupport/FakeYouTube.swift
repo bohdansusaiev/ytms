@@ -25,6 +25,8 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
         var library = Library()
         var asked: [String] = []
         var unanswered: [String] = []
+        var held: String?
+        var waiting: [@Sendable () -> Void] = []
     }
     private static let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -34,6 +36,15 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
     }
     /// What the app has asked for since the library was set: "browse FEmusic_liked_playlists".
     static var asked: [String] { state.withLock { $0.asked } }
+    /// Keeps the answer to that request back ("browse VLOWN") until it's nil again.
+    static func hold(_ request: String?) {
+        let waiting = state.withLock { state in
+            defer { state.waiting = [] }
+            state.held = request
+            return state.waiting
+        }
+        waiting.forEach { $0() }
+    }
     static var unanswered: [String] { state.withLock { $0.unanswered } }
 
     // MARK: URLProtocol
@@ -44,7 +55,17 @@ final class FakeYouTube: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         guard let url = request.url else { return }
-        let (status, type, data) = Self.answer(url, body: request.sentBody)
+        let sent = request.sentBody
+        let (status, type, data) = Self.answer(url, body: sent)
+        let isHeld = Self.state.withLock { state in
+            guard let held = state.held, state.asked.last == held else { return false }
+            state.waiting.append { self.send(url, status, type, data) }
+            return true
+        }
+        if !isHeld { send(url, status, type, data) }
+    }
+
+    private func send(_ url: URL, _ status: Int, _ type: String, _ data: Data) {
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": type])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -159,6 +180,7 @@ extension FakeYouTube {
                 ["contents": ["twoColumnBrowseResultsRenderer": ["secondaryContents": [
                     "sectionListRenderer": ["contents": [["musicPlaylistShelfRenderer": $0]]]]]]]
             }, "musicPlaylistShelfContinuation")
+        case "VLOWN": return recorded("own_playlist")
         case _ where id.hasPrefix("VL"): return recorded("playlist_page")
         case _ where id.hasPrefix("MPREb_"): return recorded("album")
         case _ where id.hasPrefix("UC"): return recorded("artist")
