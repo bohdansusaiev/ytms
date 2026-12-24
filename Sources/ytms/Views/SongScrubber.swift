@@ -24,7 +24,7 @@ struct SongScrubber: View {
                 .overlay(alignment: .trailing) { Text("−\(timeText(max(0, duration - at)))") }
                 .foregroundStyle(.secondary)
         }
-        .font(.system(size: 11).monospacedDigit())
+        .font(.subheadline.monospacedDigit())
         .playbackPositionAccessibility(player)
         .onDisappear { isDragging = false }
     }

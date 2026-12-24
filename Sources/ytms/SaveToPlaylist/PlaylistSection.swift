@@ -10,7 +10,7 @@ struct PlaylistSection: View {
     var body: some View {
         if !playlists.isEmpty {
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(EdgeInsets(top: 8, leading: 8, bottom: 3, trailing: 8))
                 .accessibilityAddTraits(.isHeader)

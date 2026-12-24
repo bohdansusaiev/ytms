@@ -14,11 +14,11 @@ struct MenuBarSong: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song?.title ?? "Nothing playing")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.headline)
                 HStack(spacing: 5) {
                     if player.isLive { LiveDot() }
                     Text(song?.artist ?? "Play something in ytms")
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 }
             }

@@ -9,7 +9,7 @@ struct PlaylistDetails: View {
 
     var body: some View {
         let summary = [summary, songs.likesStatus].compactMap(\.self).joined(separator: " · ")
-        Text(songs.title).font(.system(size: 32, weight: .heavy)).accessibilityAddTraits(.isHeader)
+        Text(songs.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
         if !songs.about.isEmpty {
             Text(songs.about).foregroundStyle(.secondary).help(songs.about)
         }

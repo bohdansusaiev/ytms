@@ -3,7 +3,7 @@ import SwiftUI
 struct AppearancePane: View {
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
     @AppStorage("appearance") private var appearance = AppearanceMode.automatic
-    @AppStorage("accent") private var accent = AccentChoice.red
+    @AppStorage("accent") private var accent = AccentChoice.standard
     @AppStorage("liquidGlass") private var liquidGlass = true
     @AppStorage("livingArtwork") private var livingArtwork = true
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false

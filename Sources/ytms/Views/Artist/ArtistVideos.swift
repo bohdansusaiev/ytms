@@ -34,7 +34,7 @@ struct ArtistVideos: View {
                 } else {
                     HStack(alignment: .top, spacing: 24) {
                         LatestVideo(videos: videos, source: source, startsRadio: shelf.playsAlone,
-                                    heading: .system(size: 22, weight: .bold))
+                                    heading: .title.bold())
                             .frame(maxWidth: .infinity)
                         if !next.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
@@ -59,7 +59,7 @@ struct ArtistVideos: View {
 
     private func header(_ title: String) -> some View {
         HStack {
-            Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
             Spacer()
             if shelf.fullList != nil || shelf.discography != nil || shelf.items.count > Self.lead {
                 Button(action: seeAll) {

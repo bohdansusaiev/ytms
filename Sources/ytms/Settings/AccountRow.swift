@@ -21,7 +21,7 @@ struct AccountRow: View {
             if saved.isPremium == true {
                 Text("Premium")
                     .font(.caption.bold())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(OnAccent())
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(.tint, in: .capsule)

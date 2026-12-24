@@ -21,7 +21,7 @@ struct ArtistHero: View {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Artist").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(artist.name).font(.system(size: 44, weight: .heavy)).lineLimit(1)
+                    Text(artist.name).font(.system(size: 44, weight: .bold)).lineLimit(1)
                         .accessibilityAddTraits(.isHeader)
                 }
                 if let stats {
@@ -36,7 +36,7 @@ struct ArtistHero: View {
                 }
                 HStack(spacing: 8) {
                     Button("Play", systemImage: "play.fill", action: playAll)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.prominent)
                     Group {
                         Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
                         if artist.radio != nil {

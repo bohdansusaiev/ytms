@@ -8,7 +8,7 @@ struct MenuBarUpNext: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Up Next")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 2)
@@ -23,7 +23,7 @@ struct MenuBarUpNext: View {
                         Spacer(minLength: 8)
                         if let duration = item.duration {
                             Text(timeText(duration))
-                                .font(.system(size: 12))
+                                .font(.callout)
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }

@@ -11,13 +11,16 @@ extension Color {
 
 /// A row's background: tinted while it's the playing song, lightly under the pointer.
 struct RowHighlight: ViewModifier {
+    /// The page the sidebar is on: grey, as the system's.
     var isCurrent = false
+    var isPlaying = false
     var cornerRadius: CGFloat = 8
     @State private var hovering = false
 
     func body(content: Content) -> some View {
         content
-            .background(isCurrent ? AnyShapeStyle(.fill.tertiary) : hovering ? AnyShapeStyle(.fill.quaternary)
+            .background(isPlaying ? AnyShapeStyle(PlayingRow()) : isCurrent ? AnyShapeStyle(.fill.tertiary)
+                            : hovering ? AnyShapeStyle(.fill.quaternary)
                             : AnyShapeStyle(.clear),
                         in: .rect(cornerRadius: cornerRadius))
             .onRestingHover { hovering = $0 }
@@ -55,7 +58,11 @@ extension View {
     /// A song's cover while it's the one playing: dimmed, with the bars over it.
     func playingBars(_ isCurrent: Bool, isPlaying: Bool) -> some View {
         overlay {
-            if isCurrent { Color.black.opacity(0.5).overlay { EqualizerBars(isPlaying: isPlaying) } }
+            if isCurrent {
+                Color.black.opacity(0.5).overlay {
+                    EqualizerBars(isPlaying: isPlaying).environment(\.colorScheme, .dark)   // on the dimmed cover
+                }
+            }
         }
     }
 }

@@ -126,7 +126,7 @@ fileprivate struct SongLabel: View {
             VStack(alignment: trailing ? .trailing : .leading, spacing: 0) {
                 Text(role)
                     .textCase(.uppercase)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .tracking(0.8)
                     .foregroundStyle(.secondary)
                 Group {

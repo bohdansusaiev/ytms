@@ -49,7 +49,7 @@ struct DownloadsDetailView: View {
             }
             Spacer()
             Button("Play", systemImage: "play.fill", action: playAll)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.prominent)
                 .buttonBorderShape(.capsule)
                 .disabled(tracks.isEmpty)
             Button("Shuffle", systemImage: "shuffle", action: shuffleAll)

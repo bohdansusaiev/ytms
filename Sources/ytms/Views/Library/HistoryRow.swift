@@ -41,7 +41,7 @@ struct HistoryRow: View {
             .padding(.horizontal, 6)
             .frame(height: 46)
             .contentShape(.rect)
-            .modifier(RowHighlight(isCurrent: isCurrent))
+            .modifier(RowHighlight(isPlaying: isCurrent))
         }
         .buttonStyle(.plain)
         .songDrag { [track] }

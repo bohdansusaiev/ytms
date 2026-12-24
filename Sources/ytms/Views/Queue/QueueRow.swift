@@ -32,6 +32,6 @@ struct QueueRow: View {
         .padding(6)
         .opacity(item.isAutoplay && !isCurrent ? 0.6 : 1)   // Autoplay's picks, softer than the listener's
         .contentShape(.rect)
-        .modifier(RowHighlight(isCurrent: isCurrent))
+        .modifier(RowHighlight(isPlaying: isCurrent))
     }
 }

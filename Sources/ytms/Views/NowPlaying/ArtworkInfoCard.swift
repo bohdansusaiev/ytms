@@ -66,7 +66,7 @@ struct ArtworkInfoSheet: View {
         .overlay(alignment: .topTrailing) {
             Button("Show Artwork", systemImage: "xmark", action: onClose)
                 .labelStyle(.iconOnly)
-                .font(compact ? .system(size: 11, weight: .semibold) : .body)
+                .font(compact ? .subheadline.weight(.semibold) : .body)
                 .buttonStyle(GlyphButtonStyle(size: closeSize, onGlass: true))
                 .padding(closePad)
                 .help("Back to artwork")

@@ -18,7 +18,7 @@ struct PlaybackTimeline: View {
                 Text("−\(timeText(max(0, player.duration - player.position)))")
             }
         }
-        .font(.system(size: 10.5).monospacedDigit())
+        .font(.subheadline.monospacedDigit())
         .foregroundStyle(.secondary)
     }
 }

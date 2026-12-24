@@ -16,7 +16,7 @@ struct SidebarDownloadsProgress: View {
             } label: {
                 HStack(spacing: 5) {
                     Text(count > 1 ? "\(count)" : share.formatted(.percent.precision(.fractionLength(0))))
-                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .font(.subheadline.weight(.medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                     ProgressRing(progress: share)
                         .frame(width: 14, height: 14)

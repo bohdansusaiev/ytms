@@ -11,7 +11,7 @@ import SwiftUI
 struct AirPlayButton: View {
     var size: CGFloat = 32
     var onGlass = false
-    @AppStorage("accent") private var accent = AccentChoice.red
+    @AppStorage("accent") private var accent = AccentChoice.standard
     @State private var hovering = false
 
     var body: some View {

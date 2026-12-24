@@ -37,7 +37,7 @@ struct CommentBox: View {
                         .background(.white.opacity(0.12), in: .circle)
                         .help("Don't reply")
                 }
-                .font(.system(size: 12))
+                .font(.callout)
                 .padding(.leading, 38)
             }
             HStack(alignment: .top, spacing: 10) {
@@ -79,7 +79,7 @@ struct CommentBox: View {
             if showsActions {
                 HStack(spacing: 8) {
                     ViewThatFits(in: .horizontal) {   // no room for it in a narrow mini player
-                        Text("⌘↩ to post").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("⌘↩ to post").font(.subheadline).foregroundStyle(.secondary)
                         Color.clear.frame(width: 0, height: 0)
                     }
                     .layoutPriority(1)
@@ -89,7 +89,7 @@ struct CommentBox: View {
                         .fixedSize()
                         .layoutPriority(1)
                     Button(comments.isPosting ? "Posting…" : isReply ? "Reply" : "Comment", action: post)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.prominent)
                         .keyboardShortcut(.return, modifiers: .command)
                         .disabled(isEmpty || comments.isPosting)
                         .fixedSize()

@@ -12,11 +12,35 @@ struct SidebarSurface: ViewModifier {
         if floats {
             content.modifier(PlayerSurface(cornerRadius: WindowChrome.sidebarCornerRadius))
         } else if #available(macOS 26, *), liquidGlass, !reduceTransparency {
-            content.background { Color.clear.glassEffect(.regular, in: .rect) }   // its own edge is the line
+            content
+                .background {
+                    // Glass draws a bright rim all round itself: out of sight here, as the system's sidebars have none.
+                    Color.clear.glassEffect(.regular, in: .rect).padding(-Self.rim).clipShape(.rect)
+                }
+                .overlay(alignment: .trailing) { SidebarEdge() }
         } else {
             content.background(.windowBackground)
-                .overlay(alignment: .trailing) { Rectangle().fill(.separator).frame(width: 1) }
+                .overlay(alignment: .trailing) { SidebarEdge() }
         }
+    }
+
+    /// How far in from its edge glass is brighter.
+    private static let rim: CGFloat = 12
+}
+
+/// The line where the page begins: a pixel wide, as the system's is.
+private struct SidebarEdge: View {
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Rectangle().fill(.separator).frame(width: 1 / displayScale).accessibilityHidden(true)
+    }
+}
+
+/// Words on glass or a wash of color: white in the dark, as in the system's sidebars, where `.primary` is greyer.
+struct TextOnGlass: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        environment.colorScheme == .dark ? AnyShapeStyle(.white) : AnyShapeStyle(.primary)
     }
 }
 
@@ -46,7 +70,7 @@ struct SidebarIcon: View {
         let metrics = SidebarRowMetrics(rowSize)
         Image(systemName: name)
             .font(.system(size: metrics.icon))
-            .foregroundStyle(isOnAccent ? AnyShapeStyle(.white) : appearsActive ? AnyShapeStyle(.tint)
+            .foregroundStyle(isOnAccent ? AnyShapeStyle(OnAccent()) : appearsActive ? AnyShapeStyle(.tint)
                              : AnyShapeStyle(.tertiary))
             .frame(width: metrics.iconWidth)
             .accessibilityHidden(true)

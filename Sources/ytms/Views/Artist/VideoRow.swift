@@ -16,7 +16,7 @@ struct VideoRow: View {
                 .overlay(alignment: .bottomTrailing) {
                     if let duration = track.duration {
                         Text(timeText(duration))
-                            .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
@@ -39,6 +39,6 @@ struct VideoRow: View {
         }
         .padding(4)
         .contentShape(.rect)
-        .modifier(RowHighlight(isCurrent: isCurrent, cornerRadius: 10))
+        .modifier(RowHighlight(isPlaying: isCurrent, cornerRadius: 10))
     }
 }

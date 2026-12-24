@@ -36,7 +36,7 @@ struct PlaylistChangeBanner: View {
                 Button(action: account.saver.undo) {
                     HStack(spacing: 6) {
                         Text("Undo").fontWeight(.semibold)
-                        Text("⌘Z").font(.system(size: 12)).foregroundStyle(.secondary).accessibilityHidden(true)
+                        Text("⌘Z").font(.callout).foregroundStyle(.secondary).accessibilityHidden(true)
                     }
                     .padding(.horizontal, 10)
                 }

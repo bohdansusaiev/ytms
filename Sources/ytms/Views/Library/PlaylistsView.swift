@@ -55,7 +55,7 @@ struct PlaylistsView: View {
     private var header: some View {
         HStack {
             Text("Playlists")
-                .font(.system(size: 28, weight: .heavy))
+                .font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if account.isSignedIn {

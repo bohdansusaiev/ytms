@@ -61,7 +61,7 @@ struct SaveToPlaylistPopover: View {
                 if let song = songs.first, songs.count == 1 {
                     Text(song.title).fontWeight(.semibold)
                     Text(song.artist)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
                     Text("^[\(songs.count) Song](inflect: true)").fontWeight(.semibold)

@@ -32,9 +32,14 @@ right.
   Liquid Glass is off in Settings or Reduce Transparency is on, a material on macOS 15. Glass is for controls that
   float, not for content.
 - **One showpiece: Now Playing.** It's the only custom-drawn page. Everything else stays plain, so that it stands out.
-- **The accent** (ytms red, or what the person picked) marks what's playing, what's on and the one main action. It isn't
-  decoration: a See all button is plain glass. Use `.tint`, never a fixed red; a title in the accent goes through
+- **The accent** (ytms violet, or what the person picked) marks what's playing, what's on and the one main action. It isn't
+  decoration: a See all button is plain glass. Use `.tint`, never a fixed color, and `OnAccent` for words on it; a title
+  in the accent goes through
   `AccentChoice.accessibleText(for:)`.
+- **Text** is on macOS's own scale: `.largeTitle` (a page's title, bold), `.title` (a shelf's), `.title2`, `.title3`,
+  `.headline`, `.body`, `.callout`, `.subheadline`, `.caption`. No half points, and nothing heavier than bold. The
+  exceptions are an artist's name over their picture, Now Playing, and a song list's 14 pt. On glass it's `TextOnGlass`.
+- **The sidebar's edge** is one pixel of `.separator`, with none of glass's own bright rim (`SidebarSurface`).
 - **Settings** is made of stock controls, one pane per subject.
 
 ## Content first

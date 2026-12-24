@@ -19,13 +19,13 @@ struct CommentRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(comment.author)
-                        .font(.system(size: isReply ? 12 : 12.5, weight: .semibold))
+                        .font(isReply ? .callout.weight(.semibold) : .headline)
                         .lineLimit(1)
                         .padding(.horizontal, comment.isCreator ? 6 : 0)
                         .padding(.vertical, comment.isCreator ? 1 : 0)
                         .background(.white.opacity(comment.isCreator ? 0.22 : 0), in: .capsule)
                     Text(comment.published)
-                        .font(.system(size: isReply ? 11.5 : 12))
+                        .font(isReply ? .subheadline : .callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .fixedSize()

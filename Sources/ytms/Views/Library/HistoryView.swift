@@ -12,7 +12,7 @@ struct HistoryView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("History")
-                    .font(.system(size: 28, weight: .heavy))
+                    .font(.largeTitle.bold())
                     .padding(.bottom, 2)   // with a group's 14 over its heading, the design's 16
                     .accessibilityAddTraits(.isHeader)
                 ForEach(sections ?? []) { section in
@@ -22,7 +22,7 @@ struct HistoryView: View {
                         }
                     } header: {
                         Text(section.title)
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.title3.bold())
                             .padding(.top, 14)
                             .padding(.bottom, 2)
                             .accessibilityAddTraits(.isHeader)

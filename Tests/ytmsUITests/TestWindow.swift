@@ -8,7 +8,8 @@ import Testing
 /// Every test with a window, one after another: they share the process's settings and `FakeYouTube`.
 @MainActor @Suite(.serialized) struct WindowTests {
     /// And one run after another on one Mac, whichever folder it's from: they'd share the settings and the account's files.
-    /// Runs with homes of their own (`CFFIXED_USER_HOME`) share neither, and go side by side.
+    /// Runs with homes of their own share neither, and go side by side: `CFFIXED_USER_HOME`, and for the settings, which
+    /// macOS otherwise keeps in one process for all, `__CFPREFERENCES_AVOID_DAEMON=1`.
     private static let turn = flock(open(folder + "/ytms-ui-tests.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX)
     private static let folder = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? NSTemporaryDirectory()
 
@@ -62,6 +63,7 @@ import Testing
         let downloads = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         let host = NSHostingView(rootView: RootView().environment(player).environment(account)
             .environment(Downloads(indexURL: downloads))
+            .tint(AccentChoice.standard.tint)
             .transaction {
                 if !animates { ($0.animation, $0.disablesAnimations) = (nil, true) }
             })

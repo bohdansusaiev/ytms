@@ -78,10 +78,10 @@ struct MiniPlayerStrip: View {
                 .help("Double-click to open ytms")
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.current?.title ?? "Nothing playing")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.headline)
                 if let artist = player.current?.artist {
                     Text(artist)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -103,7 +103,7 @@ struct MiniPlayerStrip: View {
                 Button("More Controls", systemImage: "chevron.left") {
                     setRevealed(true)
                 }
-                .font(.system(size: 11, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .buttonStyle(GlyphButtonStyle(size: 22))
                 .help("Swipe left for more controls")

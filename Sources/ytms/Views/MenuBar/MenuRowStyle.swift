@@ -16,7 +16,7 @@ struct MenuRowStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 13))
+                .font(.body)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
                 .background(hovering && isEnabled || configuration.isPressed ? AnyShapeStyle(.fill.tertiary)

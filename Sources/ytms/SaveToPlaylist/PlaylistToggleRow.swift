@@ -21,7 +21,7 @@ struct PlaylistToggleRow: View {
                     Text(verbatim: playlist.title)
                     if let count = saver.songCount(of: playlist) {
                         Text("^[\(count) song](inflect: true)")
-                            .font(.system(size: 11.5))
+                            .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 }

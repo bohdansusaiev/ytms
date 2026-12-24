@@ -31,7 +31,7 @@ struct BrowseView: View {
             // Not lazy: a page of a few shelves, as Search's.
             VStack(alignment: .leading, spacing: 24) {
                 if let heading = title ?? page?.title {
-                    Text(heading).font(.system(size: 28, weight: .heavy)).accessibilityAddTraits(.isHeader)
+                    Text(heading).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 }
                 ForEach(page?.shelves ?? []) { shelf in
                     VStack(alignment: .leading) {

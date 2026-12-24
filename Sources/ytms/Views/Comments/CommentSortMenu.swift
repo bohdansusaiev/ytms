@@ -21,7 +21,7 @@ struct CommentSortMenu: View {
                 Text(title)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(.callout.weight(.medium))
             .padding(.horizontal, 10)
             .frame(height: 28)
             .background(.white.opacity(0.12), in: .capsule)

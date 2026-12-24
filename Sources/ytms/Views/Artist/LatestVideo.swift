@@ -8,7 +8,7 @@ struct LatestVideo: View {
     let source: String
     /// It plays on its own with its radio after, as YouTube Music plays a video whose link has no list.
     var startsRadio = false
-    var heading: Font = .system(size: 17, weight: .bold)
+    var heading: Font = .title2.bold()
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @State private var hovering = false

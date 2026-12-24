@@ -24,7 +24,7 @@ struct UpcomingList: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if !previous.isEmpty {
                         Text("History")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .padding(EdgeInsets(top: 4, leading: 6, bottom: 2, trailing: 6))
                         LazyVStack(spacing: 0) {
@@ -47,7 +47,7 @@ struct UpcomingList: View {
                                 .padding(.top, 6)
                         }
                         Text("Up Next")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .padding(EdgeInsets(top: 12, leading: 6, bottom: 4, trailing: 6))
                             .accessibilityAddTraits(.isHeader)

@@ -14,7 +14,7 @@ struct YTMSApp: App {
     @Environment(\.openWindow) private var openWindow
     @AppStorage("menuBarExtra") private var showsMenuBarExtra = true
     @AppStorage("appearance") private var appearance = AppearanceMode.automatic
-    @AppStorage("accent") private var accent = AccentChoice.red
+    @AppStorage("accent") private var accent = AccentChoice.standard
     @State private var hasLoaded = false
 
     /// ytms's own data (what was playing, Recently played); nil if it won't open, and they aren't kept.
@@ -63,7 +63,7 @@ struct YTMSApp: App {
     }
 
     init() {
-        let initialAccent = UserDefaults.standard.string(forKey: "accent").flatMap(AccentChoice.init) ?? .red
+        let initialAccent = UserDefaults.standard.string(forKey: "accent").flatMap(AccentChoice.init) ?? .standard
         initialAccent.applyToAppKit()
         #if DEBUG
         HangWatch.shared.start()   // from the first moment, so a slow launch shows too

@@ -6,7 +6,7 @@ struct ArtistSongRow: View {
     let track: Track
     @Environment(Player.self) private var player
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("accent") private var accent = AccentChoice.red
+    @AppStorage("accent") private var accent = AccentChoice.standard
 
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
@@ -29,6 +29,6 @@ struct ArtistSongRow: View {
         .padding(.horizontal, 6)
         .frame(height: 46)
         .contentShape(.rect)
-        .modifier(RowHighlight(isCurrent: isCurrent))
+        .modifier(RowHighlight(isPlaying: isCurrent))
     }
 }

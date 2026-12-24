@@ -63,11 +63,11 @@ struct NowPlayingLCD: View {
             Button(action: open) {
                 VStack(spacing: 1) {
                     Text(title)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.headline)
                     HStack(spacing: 5) {
                         if showsLive { LiveDot() }
                         Text(subtitle)
-                            .font(.system(size: 11.5))
+                            .font(.callout)
                             .foregroundStyle(player.fade == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
                     }
                     .opacity(showsScrubber ? 0 : 1)

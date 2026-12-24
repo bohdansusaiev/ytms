@@ -207,7 +207,7 @@ struct MiniPlayerCover: View {
                     }
                     MiniPlayerOptionsButton()
                 }
-                .font(.system(size: 11, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .buttonStyle(GlyphButtonStyle(size: 24, onGlass: true))
                 Spacer(minLength: 0)
                     .frame(maxWidth: .infinity)
@@ -255,10 +255,10 @@ struct MiniPlayerCover: View {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(player.current?.title ?? "Nothing playing")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.headline)
                     if let artist = player.current?.artist {
                         Text(artist)
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 }

@@ -16,7 +16,7 @@ struct CommentThread: View {
                     Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .bold))
                     Text(isOpen ? String(localized: "Hide replies") : comment.replies ?? String(localized: "Replies"))
                 }
-                .font(.system(size: 12, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .padding(.horizontal, 8)
             }
             .buttonStyle(GlyphButtonStyle(size: 26))
@@ -32,7 +32,7 @@ struct CommentThread: View {
                         Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
                         Text("Show More Replies")
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .padding(.horizontal, 8)
                 }
                 .buttonStyle(GlyphButtonStyle(size: 26))

@@ -20,7 +20,7 @@ struct CommentGIF: View {
     var body: some View {
         if failed {
             Text("GIF unavailable")
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
         } else {

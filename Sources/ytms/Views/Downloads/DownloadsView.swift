@@ -51,7 +51,7 @@ struct DownloadsView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Downloads")
-                .font(.system(size: 28, weight: .heavy))
+                .font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if !downloads.index.songs.isEmpty {

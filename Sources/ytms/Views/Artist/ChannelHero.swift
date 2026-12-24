@@ -28,7 +28,7 @@ struct ChannelHero: View {
                     .shadow(color: .black.opacity(0.4), radius: 15, y: 10)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Channel").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(artist.name).font(.system(size: 36, weight: .heavy)).lineLimit(1)
+                    Text(artist.name).font(.system(size: 36, weight: .bold)).lineLimit(1)
                         .accessibilityAddTraits(.isHeader)
                     if let subscribers = artist.subscribers {
                         Text("\(subscribers) subscribers").foregroundStyle(.secondary).monospacedDigit()

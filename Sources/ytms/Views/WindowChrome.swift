@@ -121,7 +121,7 @@ struct Sidebar: View {
                         link: { target, action in target.perform(action, on: player) { selection = $0 } },
                         recent: account.searches)
             if query.isEmpty {
-                Text("⌘F").font(.system(size: 11)).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text("⌘F").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
             } else {   // as in any macOS search field
                 Button("Clear Search", systemImage: "xmark.circle.fill", action: clearSearch)
                     .labelStyle(.iconOnly)
@@ -149,7 +149,7 @@ struct Sidebar: View {
 
     private func heading(_ title: LocalizedStringKey) -> some View {
         Text(title)
-            .font(.system(size: 11, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
             .padding(EdgeInsets(top: 14, leading: 10, bottom: 4, trailing: 10))
             .accessibilityAddTraits(.isHeader)
@@ -171,7 +171,8 @@ struct Sidebar: View {
                     .font(.system(size: metrics.text, weight: selected || takesSongs ? .semibold : .regular))
                     .lineLimit(1)
             }
-            .foregroundStyle(takesSongs ? AnyShapeStyle(.white) : AnyShapeStyle(appearsActive ? .primary : .secondary))
+            .foregroundStyle(takesSongs ? AnyShapeStyle(OnAccent())
+                             : appearsActive ? AnyShapeStyle(TextOnGlass()) : AnyShapeStyle(.secondary))
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: metrics.height, alignment: .leading)
             .background(.tint.opacity(takesSongs ? 1 : 0), in: .rect(cornerRadius: 10))
@@ -230,7 +231,7 @@ struct Sidebar: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Sign In…") { signingIn = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.prominent)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
         }

@@ -20,7 +20,7 @@ struct MiniPlayerTimes: View {
                 Text("−\(timeText(max(0, player.duration - pos)))")
             }
         }
-        .font(.system(size: 11).monospacedDigit())
+        .font(.subheadline.monospacedDigit())
         .foregroundStyle(.secondary)
         .accessibilityHidden(true)   // the scrubber says the same
     }

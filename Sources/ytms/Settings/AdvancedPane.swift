@@ -7,7 +7,7 @@ struct AdvancedPane: View {
     @Environment(Player.self) private var player
     @Environment(Account.self) private var account
     @AppStorage(DiagnosticReport.titlesKey) private var includesTitles = true
-    @AppStorage("accent") private var accent = AccentChoice.red
+    @AppStorage("accent") private var accent = AccentChoice.standard
     @State private var logSize: (lines: Int, bytes: Int)?
     @State private var copied: CopiedReport?
     @State private var shownReport: ShownReport?

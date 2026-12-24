@@ -11,7 +11,7 @@ struct UpNextView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Up Next").font(.system(size: 15, weight: .bold))
+                    Text("Up Next").font(.title3.bold())
                     if let source = player.source {
                         Text("Playing from \(source)").font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }

@@ -52,7 +52,7 @@ struct CommentButtons: View {
                     .accessibilityLabel("Hearted by the uploader")
             }
         }
-        .font(.system(size: 12))
+        .font(.callout)
         .buttonStyle(GlyphButtonStyle(size: 26))
         .padding(.leading, -8)
         .padding(.top, 2)

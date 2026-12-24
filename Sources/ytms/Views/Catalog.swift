@@ -209,7 +209,7 @@ struct CardView: View {
             .overlay(alignment: .bottomTrailing) {
                 if let duration = item.track?.duration {
                     Text(timeText(duration))
-                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
@@ -250,7 +250,7 @@ struct TrackRow: View {
     let track: Track
     @Environment(Player.self) private var player
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("accent") private var accent = AccentChoice.red
+    @AppStorage("accent") private var accent = AccentChoice.standard
 
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
@@ -282,7 +282,7 @@ struct TrackRow: View {
         .padding(.horizontal, 6)
         .frame(height: 52)
         .contentShape(.rect)
-        .modifier(RowHighlight(isCurrent: isCurrent))
+        .modifier(RowHighlight(isPlaying: isCurrent))
     }
 }
 
@@ -377,7 +377,7 @@ struct ShelfView: View {
                         Text(eyebrow).font(.callout).textCase(.uppercase).kerning(0.7).foregroundStyle(.secondary)
                     }
                     if let title = shelf.title {
-                        Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
+                        Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
                     }
                 }
                 Spacer()
@@ -385,7 +385,7 @@ struct ShelfView: View {
                     Button("Play All", systemImage: "play.fill") {
                         player.play(tracks.map(QueueItem.init), from: shelf.title, recording: origin)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.prominent)
                     .buttonBorderShape(.capsule)
                 } else if !isMixes, shelf.fullList != nil || hasMore || items.count > perRow {
                     Button(action: seeAll) {

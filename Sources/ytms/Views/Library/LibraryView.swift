@@ -68,7 +68,7 @@ struct LibraryView: View {
         SteadyScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(title)
-                    .font(.system(size: 28, weight: .heavy))
+                    .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
                 controls
                 if allowsDateGrouping && groupByDate {

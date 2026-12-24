@@ -43,24 +43,27 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
         let now = Self.read()
         guard now != isMulticolor else { return }
         isMulticolor = now
-        (UserDefaults.standard.string(forKey: "accent").flatMap(AccentChoice.init) ?? .red).applyToAppKit()
+        (UserDefaults.standard.string(forKey: "accent").flatMap(AccentChoice.init) ?? .standard).applyToAppKit()
     }
 
     /// Multicolor is no `AppleAccentColor` in the global domain (AppKit then reports no user accent,
     /// -2); a color stores its number, -1 for Graphite to 6 for Pink. Read from the global domain so
     /// our own per-app `AppleAccentColor` override doesn't mask the system setting.
-    private static func read() -> Bool {
+    nonisolated static func read() -> Bool {
         UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleAccentColor"] == nil
     }
 }
 
-/// Accent: red by default, as in the design; the Mac's own, or another system color.
+/// Accent: ytms's own violet by default; the Mac's, or a system color.
 enum AccentChoice: String, CaseIterable, Identifiable {
-    case system, red, orange, green, blue, purple, graphite
+    case system, violet, red, orange, green, blue, purple, graphite
+    /// Until the person picks one.
+    static let standard = violet
     var id: Self { self }
     var color: Color? {
         switch self {
         case .system: nil
+        case .violet: Color(nsColor: Self.ownViolet)
         case .red: .red
         case .orange: .orange
         case .green: .green
@@ -70,18 +73,26 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Lighter in the dark, where the deep one would sink in.
+    static let ownViolet = NSColor(name: "ytmsViolet") { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 160 / 255, green: 140 / 255, blue: 1, alpha: 1)
+            : NSColor(srgbRed: 98 / 255, green: 70 / 255, blue: 217 / 255, alpha: 1)
+    }
+
     /// What ytms tints with: the choice's color, or nil to follow the Mac's accent. With Multicolor
-    /// the Mac leaves the accent to each app, and ytms's own is red.
+    /// the Mac leaves the accent to each app: ytms's own.
     @MainActor var tint: Color? { tint(macIsMulticolor: MacAccent.shared.isMulticolor) }
 
     func tint(macIsMulticolor: Bool) -> Color? {
-        self == .system && macIsMulticolor ? .red : color
+        self == .system && macIsMulticolor ? Self.standard.color : color
     }
 
     /// macOS `AppleAccentColor` integer code for AppKit menus and native controls; nil follows macOS.
     @MainActor var appleAccentNumber: Int? {
         switch self {
-        case .system: MacAccent.shared.isMulticolor ? 0 : nil
+        case .system: MacAccent.shared.isMulticolor ? Self.standard.appleAccentNumber : nil
+        case .violet: 5   // purple, the nearest macOS has
         case .red: 0
         case .orange: 1
         case .green: 3
@@ -125,7 +136,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     }
 
     @MainActor func accessibleRGB(for scheme: ColorScheme) -> RGB {
-        let surface = scheme == .dark ? RGB(r: 0.133, g: 0.133, b: 0.157) : RGB(r: 0.922, g: 0.922, b: 0.937)
+        let surface = playingSurface(for: scheme)
         let base = resolvedRGB(for: scheme)
         if Self.contrastRatio(base, surface) >= 4.6 { return base }
         let target = scheme == .dark ? RGB(r: 1.0, g: 1.0, b: 1.0) : RGB(r: 0.0, g: 0.0, b: 0.0)
@@ -147,9 +158,26 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         )
     }
 
+    /// Too light for white words: ytms's own violet in the dark, picked or for a Mac set to Multicolor.
+    func isLight(in scheme: ColorScheme, macIsMulticolor: @autoclosure () -> Bool) -> Bool {
+        scheme == .dark && (self == .violet || self == .system && macIsMulticolor())
+    }
+
+    /// How much of the accent is in the playing song's row (`playingRow`).
+    static func rowTint(for scheme: ColorScheme) -> Double { scheme == .dark ? 0.2 : 0.12 }
+
+    /// What that makes of the page behind it.
+    @MainActor func playingSurface(for scheme: ColorScheme) -> RGB {
+        let page = scheme == .dark ? RGB(r: 0.11, g: 0.11, b: 0.125) : RGB(r: 0.953, g: 0.953, b: 0.965)
+        let accent = resolvedRGB(for: scheme), part = Self.rowTint(for: scheme)
+        return RGB(r: page.r + (accent.r - page.r) * part, g: page.g + (accent.g - page.g) * part,
+                   b: page.b + (accent.b - page.b) * part)
+    }
+
     @MainActor private func resolvedRGB(for scheme: ColorScheme) -> RGB {
         let nsColor: NSColor = switch self {
-        case .system: MacAccent.shared.isMulticolor ? .systemRed : .controlAccentColor
+        case .system: MacAccent.shared.isMulticolor ? Self.ownViolet : .controlAccentColor
+        case .violet: Self.ownViolet
         case .red: .systemRed
         case .orange: .systemOrange
         case .green: .systemGreen
@@ -177,6 +205,22 @@ enum AccentChoice: String, CaseIterable, Identifiable {
             v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+}
+
+/// Words and symbols on the accent: white, but dark on ytms's own light violet, where white can't be read.
+struct OnAccent: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        let accent = UserDefaults.standard.string(forKey: "accent").flatMap(AccentChoice.init) ?? .standard
+        let isLight = accent.isLight(in: environment.colorScheme, macIsMulticolor: MacAccent.read())
+        return isLight ? Color(white: 0.11) : .white
+    }
+}
+
+/// The playing song's row: a soft wash of the accent.
+struct PlayingRow: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        .tint.opacity(AccentChoice.rowTint(for: environment.colorScheme))
     }
 }
 

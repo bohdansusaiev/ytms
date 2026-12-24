@@ -20,7 +20,7 @@ struct PlaylistsHeading: View {
     var body: some View {
         HStack(spacing: 2) {
             Text("Playlists")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
@@ -57,7 +57,7 @@ private struct HeadingButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 11, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(hidesIcon ? AnyShapeStyle(.clear) : AnyShapeStyle(hovering ? .primary : .secondary))
             .opacity(configuration.isPressed ? 0.6 : 1)
             .frame(width: 20, height: 20)

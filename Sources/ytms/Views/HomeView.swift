@@ -141,7 +141,7 @@ private struct ChipStyle: ToggleStyle {
                 .fontWeight(.medium)
                 .padding(.horizontal, 13)
                 .frame(height: 28)
-                .foregroundStyle(configuration.isOn ? AnyShapeStyle(Color.canvas) : AnyShapeStyle(.primary))
+                .foregroundStyle(configuration.isOn ? AnyShapeStyle(Color.canvas) : AnyShapeStyle(TextOnGlass()))
                 .background(configuration.isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.fill.tertiary), in: .capsule)
                 .contentShape(.capsule)
         }

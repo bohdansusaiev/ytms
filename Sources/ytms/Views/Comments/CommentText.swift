@@ -24,7 +24,7 @@ struct CommentText: View {
             if isLong {
                 Button(isExpanded ? "Show Less" : "Read More") { isExpanded.toggle() }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
         }

@@ -99,12 +99,12 @@ struct CollectionHeader: View {
                 if let own {
                     PlaylistDetails(songs: own, summary: summary)
                 } else {
-                    Text(title).font(.system(size: 32, weight: .heavy)).accessibilityAddTraits(.isHeader)
+                    Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 }
                 if !by.isEmpty {
                     Button(by.map(\.name).joined(separator: ", "), action: openArtist)
                         .buttonStyle(.plain)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.title3.weight(.semibold))
                         .foregroundStyle(.tint)
                         .contextMenu {
                             if let artist = by.lazy.compactMap(\.artistItem).first { LibraryMenu(item: artist) }
@@ -115,7 +115,7 @@ struct CollectionHeader: View {
                 }
                 HStack(spacing: 8) {
                     Button("Play", systemImage: "play.fill", action: playAll)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.prominent)
                     .disabled(tracks.isEmpty)
                     Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
                     .buttonStyle(.bordered)

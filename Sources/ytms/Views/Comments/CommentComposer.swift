@@ -14,12 +14,12 @@ struct CommentComposer: View {
             if !account.isSignedIn {
                 HStack(spacing: 10) {
                     Text("Sign in to comment, reply, and like or dislike comments.")
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Button("Sign In…") { signingIn = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.prominent)
                         .buttonBorderShape(.capsule)
                         .controlSize(.small)
                 }
@@ -27,12 +27,12 @@ struct CommentComposer: View {
                 CommentBox(comments: comments, isReady: page != nil)
             } else {
                 Text("You can't comment on this song.")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
             }
             if let error = comments.postError {
                 Text(error)
-                    .font(.system(size: 11.5))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, account.isSignedIn ? 38 : 0)

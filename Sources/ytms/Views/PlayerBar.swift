@@ -27,7 +27,7 @@ struct PlayerBar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(player.current?.title ?? "Nothing playing").fontWeight(.semibold)
                     Text(player.lastError ?? player.current?.artist ?? "")
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
