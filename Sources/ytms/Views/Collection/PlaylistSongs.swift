@@ -35,8 +35,12 @@ final class PlaylistSongs {
     /// The songs in the order shown. Kept, so the page doesn't sort them each time it draws.
     private(set) var displayedTracks: [Track] = []
 
-    init(likeCacheURL: URL = .applicationSupportDirectory.appending(path: "ytms/like-counts.json")) {
+    /// `tracks`: the page's from last time, there from the first moment.
+    init(tracks: [Track] = [],
+         likeCacheURL: URL = .applicationSupportDirectory.appending(path: "ytms/like-counts.json")) {
         self.likeCacheURL = likeCacheURL
+        self.tracks = tracks
+        displayedTracks = tracks
     }
 
     /// Under Most liked, the highest count first; songs without one go last, in the page's order. Otherwise the page's
@@ -110,7 +114,7 @@ final class PlaylistSongs {
     /// The page as loaded so far. The account's own playlist can be shaped once all of it is here (`complete`):
     /// Move to Bottom goes past songs not loaded yet.
     func show(_ tracks: [Track], of page: CollectionPage, browseID: String, account: Account, complete: Bool) {
-        self.tracks = tracks
+        if self.tracks != tracks { self.tracks = tracks }   // the same again draws nothing
         sorts = page.sorts
         chosenSort = page.sorts.first(where: \.isSelected)
         pageTitle = page.title

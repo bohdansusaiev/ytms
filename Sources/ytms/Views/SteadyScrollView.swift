@@ -18,6 +18,7 @@ struct SteadyScrollView<Content: View>: View {
                 // The scroll view goes by its window, not by the width its content had last.
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
+        .keepsPlace()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onReceive(Self.barStyleChanges) { _ in barWidth = Self.currentBarWidth }
     }

@@ -21,6 +21,7 @@ struct LikedSongsView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
+        .keepsPlace()
         .contentShape(.rect)
         .onTapGesture { selection.clear() }   // the page around the table, as in Finder
         .environment(\.playOrigin, .playlist(PlaylistCard(browseID: "VLLM", title: "Liked Songs",

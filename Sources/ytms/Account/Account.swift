@@ -41,6 +41,7 @@ final class Account {
     /// The order YouTube Music lists them in, by its Sort menu's name; nil until they've loaded.
     private(set) var playlistOrder: String?
     let library = LibraryIndex()
+    let pages = PageStore()
     /// How old the library index may be at launch before it's read again.
     private static let libraryAge: TimeInterval = 6 * 60 * 60
     /// Signing in, the library still on its way: the sidebar shimmers where the playlists go.
@@ -217,6 +218,7 @@ final class Account {
         await ytm.setRestrictedMode(on)
         guard restrictedMode != on else { return }
         restrictedMode = on
+        pages.forgetAll()
         guard let identity else { return }
         await library.restore(identity, restricted: on)
         guard self.identity == identity, restrictedMode == on else { return }
@@ -448,6 +450,7 @@ extension Account {
     /// The account and library shown, before another's load.
     private func forgetLibrary() {
         library.reset()
+        pages.forgetAll()
         libraryEdits = [:]
         info = nil
         liked = nil

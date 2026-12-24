@@ -34,6 +34,7 @@ struct SubscribeButton: View {
     private func toggle() {
         let subscribe = !isSubscribed
         isSubscribed = subscribe
+        account.pages.forget(.artist(artist.browseID))   // it says whether it's subscribed to
         pending += 1
         Task {
             let ended = await account.setInLibrary(.artist(artist), subscribe, was: !subscribe, channelID: channelID)

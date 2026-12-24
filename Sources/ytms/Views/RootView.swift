@@ -93,6 +93,7 @@ struct RootView: View {
     @State private var back: [Visit] = []
     @State private var forward: [Visit] = []
     @State private var traveling = false
+    @State private var places = PagePlaces()
     @State private var showsSidebar = true
     @State private var showsUpNext = false
     @State private var showsNowPlaying = false
@@ -124,6 +125,7 @@ struct RootView: View {
         ZStack(alignment: .topLeading) {
             HStack(alignment: .top, spacing: 16) {
                 page
+                    .environment(\.pagePlace, places.place(of: placeID(selection)))
                     .id(selection)
                     .transition(.rise(reduceMotion: reduceMotion))
                     // Its scroll view runs on under the sidebar and Up Next to the window's edges, its content
@@ -153,6 +155,11 @@ struct RootView: View {
                         pageHasFocus = true
                     }
                     .linkDrop(.play, cornerRadius: 16)
+                    .overlay {
+                        PageSwipe(canGoBack: !back.isEmpty, canGoForward: !forward.isEmpty,
+                                  goBack: { travel(from: &back, to: &forward) },
+                                  goForward: { travel(from: &forward, to: &back) })
+                    }
                 if showsUpNext {
                     UpNextView { showsUpNext = false }
                         .linkDrop(.addToQueue, cornerRadius: WindowChrome.panelCornerRadius)
@@ -285,7 +292,7 @@ struct RootView: View {
             if traveling {
                 traveling = false
             } else {
-                back.append(Visit(page: old, query: submittedQuery, context: searchContext))
+                back.append(Visit(page: old, query: submittedQuery, context: searchContext, place: places.previous))
                 forward.removeAll()
             }
         }
@@ -340,7 +347,11 @@ private extension RootView {
         let page: SidebarItem
         let query: String
         let context: SearchContext
+        let place: PagePlace
     }
+
+    /// Whose place it is: each search is a page of its own.
+    private func placeID(_ page: SidebarItem) -> AnyHashable { [page, page == .search ? submittedQuery : ""] as [AnyHashable] }
 
     /// Which page shows, and what builds it anew in place (`page`'s ids).
     var pageIdentity: [AnyHashable] { [selection, account.homeOwner] }
@@ -368,14 +379,19 @@ private extension RootView {
         case .search:
             SearchView(query: submittedQuery, context: $searchContext).id(submittedQuery)
         case .collection(let id):
-            CollectionView(browseID: id)
+            CollectionView(browseID: id, kept: account.pages.page(.collection(id)), era: account.pages.era)
         case .artist(let id):
-            ArtistView(browseID: id)
+            ArtistView(browseID: id, kept: account.pages.page(.artist(id)), era: account.pages.era)
         case .explore:
-            BrowseView(browseID: "FEmusic_explore", title: "Explore")
+            browse("FEmusic_explore", title: "Explore")
         case .browse(let id, let params):
-            BrowseView(browseID: id, params: params)
+            browse(id, params: params)
         }
+    }
+
+    private func browse(_ id: String, params: String? = nil, title: String? = nil) -> BrowseView {
+        BrowseView(browseID: id, params: params, title: title, kept: account.pages.page(.browse(id, params: params)),
+                   era: account.pages.era)
     }
 
     var activeSearchContext: SearchContext {
@@ -392,14 +408,19 @@ private extension RootView {
     /// Back or Forward: the page we leave goes on the other list.
     private func travel(from: inout [Visit], to: inout [Visit]) {
         guard let page = from.popLast() else { return }
-        to.append(Visit(page: selection, query: submittedQuery, context: searchContext))
+        to.append(Visit(page: selection, query: submittedQuery, context: searchContext, place: places.current))
         if page.page == .search {
             submittedQuery = page.query
             searchContext = page.context
             query = page.query
         }
         traveling = true
-        selection = page.page
+        page.place.comeBack()
+        places.show(placeID(page.page), at: page.place)
+        // A page been to before is there at once; only a new one rises in.
+        var atOnce = Transaction()
+        atOnce.disablesAnimations = true
+        withTransaction(atOnce) { selection = page.page }
     }
 }
 

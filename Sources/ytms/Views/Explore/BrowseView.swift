@@ -6,12 +6,25 @@ import YTMKit
 /// chart two across, moods and genres as coloured chips, everything else as shelves.
 struct BrowseView: View {
     let browseID: String
-    var params: String?
+    let params: String?
     /// The heading, where the page has none of its own (Explore).
-    var title: String?
+    let title: String?
     @State private var page: BrowsePage?
     @State private var error: String?
     @State private var columns = 6
+    @Environment(Account.self) private var account
+    private let kept: PageStore.Kept<BrowsePage>?
+    private let era: Int
+
+    init(browseID: String, params: String? = nil, title: String? = nil, kept: PageStore.Kept<BrowsePage>? = nil,
+         era: Int = 0) {
+        self.browseID = browseID
+        self.params = params
+        self.title = title
+        self.kept = kept
+        self.era = era
+        _page = State(initialValue: kept?.page)
+    }
 
     var body: some View {
         SteadyScrollView {
@@ -49,9 +62,15 @@ struct BrowseView: View {
     }
 
     private func load() async {
+        guard page == nil || kept?.isFresh != true else { return }
         error = nil
         do {
-            page = try await ytm.browse(browseID, params: params)
+            let new = try await ytm.browse(browseID, params: params)
+            try Task.checkCancellation()
+            account.pages.keep(.init(page: new, read: .now), as: .browse(browseID, params: params), era: era)
+            if page?.shelves.says(theSameAs: new.shelves) != true { page = new }
+        } catch is CancellationError {
+        } catch where page != nil {   // last time's stays
         } catch {
             self.error = error.localizedDescription
         }

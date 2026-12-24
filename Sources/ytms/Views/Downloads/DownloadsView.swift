@@ -30,6 +30,7 @@ struct DownloadsView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
+        .keepsPlace()
         .pageStatus {
             if downloads.index.items.isEmpty && downloads.index.songs.isEmpty {
                 ContentUnavailableView("No downloads yet", systemImage: "arrow.down.circle",

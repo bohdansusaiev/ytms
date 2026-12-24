@@ -37,6 +37,7 @@ struct AllSongsView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 24)
         }
+        .keepsPlace()
         .contentShape(.rect)
         .onTapGesture { selection.clear() }
         .onChange(of: groupByDate) { selection.clear() }

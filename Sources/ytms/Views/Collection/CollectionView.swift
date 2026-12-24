@@ -6,7 +6,12 @@ import YTMKit
 struct CollectionView: View {
     let browseID: String
     @State private var page: CollectionPage?
-    @State private var songs = PlaylistSongs()
+    @State private var songs: PlaylistSongs
+    /// The page as it was last time, until it's been read again.
+    @State private var kept: PageStore.Kept<PageStore.Collection>?
+    /// What's shown now, to keep on leaving.
+    @State private var shown: PageStore.Kept<PageStore.Collection>?
+    private let era: Int
     @State private var error: String?
     @State private var selection = RowSelection<SongRow.ID>()
     @FocusState private var searchingSongs: Bool
@@ -15,6 +20,15 @@ struct CollectionView: View {
     @Environment(Account.self) private var account
     @Environment(Player.self) private var player
     @Environment(\.page) private var pageShown
+
+    init(browseID: String, kept: PageStore.Kept<PageStore.Collection>? = nil, era: Int = 0) {
+        self.browseID = browseID
+        self.era = era
+        _kept = State(initialValue: kept)
+        _shown = State(initialValue: kept)
+        _page = State(initialValue: kept?.page.page)
+        _songs = State(initialValue: PlaylistSongs(tracks: kept?.page.tracks ?? []))
+    }
 
     var body: some View {
         let displayed = songs.displayedTracks
@@ -47,7 +61,9 @@ struct CollectionView: View {
                 .padding(.horizontal, 4)
                 .padding(.bottom, 24)
             }
+            .keepsPlace()
         }
+        .onDisappear(perform: keep)
         .contentShape(.rect)
         .onTapGesture { selection.clear() }   // the page around the table, as in Finder
         .pageStatus {
@@ -104,31 +120,67 @@ struct CollectionView: View {
     }
 
     private func load() async {
-        let revision = songs.reloads
-        defer { if !Task.isCancelled { songs.finishedLoading(revision: revision) } }
+        let reload = songs.reloads
+        defer { if !Task.isCancelled { songs.finishedLoading(revision: reload) } }
+        let revision = account.saver.revision(of: browseID)
+        let last = kept
+        kept = nil
+        if let last {
+            let isCurrent = last.isFresh && last.page.isWhole && last.page.revision == revision
+            // The account's own can be changed elsewhere, and is shaped here: always as YouTube Music has it now.
+            songs.show(last.page.tracks, of: last.page.page, browseID: browseID, account: account,
+                       complete: isCurrent && !last.page.page.isEditable)
+            if isCurrent, !last.page.page.isEditable { return }
+        }
         do {
             let first = try await ytm.collection(browseID)
             try Task.checkCancellation()
-            page = first
             error = nil   // a load that failed before, now fine
-            var tracks = first.tracks, token = first.continuation
-            songs.show(tracks, of: first, browseID: browseID, account: account, complete: token == nil)
+            var tracks = first.tracks, token = first.continuation, count = 0
+            // Songs already up stay until all the new ones are here: a list cut to its first hundred would jump.
+            let waits = songs.tracks.count > tracks.count && token != nil
+            if !waits {
+                page = first
+                show(tracks, of: first, whole: token == nil, revision: revision)
+                count = tracks.count
+            }
             // ponytail: up to 50 more pages (~5,000 songs), one after another; load on scroll if
-            // bigger playlists show up.
+            // bigger playlists show up. Shown each time the list has doubled: every page's would draw it 50 times.
             for _ in 0..<50 {
-                guard let next = token else { break }
-                let more = try await ytm.collection(continuation: next)
+                guard let next = token, let more = try? await ytm.collection(continuation: next) else { break }
                 try Task.checkCancellation()
                 tracks += more.tracks
                 token = more.continuation
-                songs.show(tracks, of: first, browseID: browseID, account: account, complete: token == nil)
+                if !waits, token != nil, tracks.count >= 2 * count {
+                    show(tracks, of: first, whole: false, revision: revision)
+                    count = tracks.count
+                }
             }
+            try Task.checkCancellation()
+            if waits, token != nil, tracks.count < songs.tracks.count { return }   // cut short: the old list has more
+            guard waits || tracks.count > count else { return }
+            page = first
+            show(tracks, of: first, whole: token == nil, revision: revision)
         } catch is CancellationError {
         } catch YTMError.gone {
+            account.pages.forget(.collection(browseID))
+            shown = nil
             GonePage(player: player, account: account, page: pageShown).leave(browseID)
         } catch where page == nil {
             self.error = error.localizedDescription
-        } catch {}   // the first songs show; the rest stay unloaded
+        } catch {}   // what's up stays
+    }
+
+    private func show(_ tracks: [Track], of page: CollectionPage, whole: Bool, revision: Int) {
+        songs.show(tracks, of: page, browseID: browseID, account: account, complete: whole)
+        shown = .init(page: .init(page: page, tracks: tracks, isWhole: whole, revision: revision), read: .now)
+    }
+
+    /// As it's left, songs moved or taken out here included.
+    private func keep() {
+        guard var shown else { return }
+        shown.page.tracks = songs.tracks
+        account.pages.keep(shown, as: .collection(browseID), era: era)
     }
 
     /// Its row in Downloads; the songs are filled in as it downloads.

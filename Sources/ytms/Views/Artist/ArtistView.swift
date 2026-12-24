@@ -12,6 +12,16 @@ struct ArtistView: View {
     @Environment(Player.self) private var player
     @Environment(Account.self) private var account
     @Environment(\.page) private var page
+    /// When it was read, if it opened on the page from last time.
+    private let kept: PageStore.Kept<ArtistPage>?
+    private let era: Int
+
+    init(browseID: String, kept: PageStore.Kept<ArtistPage>? = nil, era: Int = 0) {
+        self.browseID = browseID
+        self.kept = kept
+        self.era = era
+        _artist = State(initialValue: kept?.page)
+    }
 
     var body: some View {
         SteadyScrollView {
@@ -69,11 +79,19 @@ struct ArtistView: View {
     }
 
     private func load() async {
+        guard artist == nil || kept?.isFresh != true else { return }
         error = nil
         do {
-            artist = try await ytm.artist(browseID)
+            let new = try await ytm.artist(browseID)
+            try Task.checkCancellation()
+            account.pages.keep(.init(page: new, read: .now), as: .artist(browseID), era: era)
+            // The same shelves again would only be drawn again, and what's unfolded would close.
+            if artist?.shelves.says(theSameAs: new.shelves) != true { artist = new }
+        } catch is CancellationError {
         } catch YTMError.gone {
+            account.pages.forget(.artist(browseID))
             GonePage(player: player, account: account, page: page).leave(browseID)
+        } catch where artist != nil {   // last time's stays
         } catch {
             self.error = error.localizedDescription
         }
