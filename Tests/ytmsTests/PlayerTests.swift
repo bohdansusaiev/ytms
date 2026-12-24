@@ -1,5 +1,6 @@
 import AVFoundation
 import os
+import Synchronization
 import Testing
 @testable import YTMKit
 @testable import ytms
@@ -47,6 +48,24 @@ struct PlayerTests {
     }
 
     /// A song that came late took the deck of the one skipped to meanwhile.
+    /// The next song in the queue is loaded already: picked from a list, it's not asked for again.
+    @Test func pickingTheSongThatsReadyPlaysItAtOnce() async throws {
+        let asked = Mutex<[String]>([])
+        let file = try await silence(seconds: 60)
+        let player = Player(resolve: { id in
+            asked.withLock { $0.append(id) }
+            return .local(file, duration: 60, loudnessDb: nil)
+        })
+        player.play(["a", "b"].map(song))
+        try await hears("a", player)
+        try await ready(player)
+        player.play(["x", "b", "c"].map(song), startingAt: 1)
+        try await hears("b", player)
+        try await ready(player)
+        #expect(asked.withLock(\.self) == ["a", "b", "c"])
+        #expect(player.index == 1)
+    }
+
     @Test func nextWhileASongIsLoading() async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])
         player.play(["a", "b"].map(song))

@@ -62,7 +62,14 @@ extension YTMClient {
     public func opusFragment(of stream: ResolvedStream, at index: Int) async throws -> Data {
         guard let opus = stream.opus, opus.segments.indices.contains(index) else { throw YTMError.noAudioStream }
         let segment = opus.segments[index]
-        let data = try await bytes(of: stream.url, segment.offset...(segment.offset + segment.size - 1), timeout: 15)
+        let end = segment.offset + segment.size
+        var data = Data()
+        if let start = stream.start, Int64(start.count) > segment.offset {   // here since the song was found, or most of it
+            data = start.subdata(in: Int(segment.offset)..<Int(min(end, Int64(start.count))))
+        }
+        if Int64(data.count) < segment.size {
+            data += try await bytes(of: stream.url, (segment.offset + Int64(data.count))...(end - 1), timeout: 15)
+        }
         guard let fragment = OpusRemux.fragment(data, sequence: UInt32(index + 1), timestampScale: opus.timestampScale)
         else { throw YTMError.badResponse("segment \(index) isn't whole clusters") }
         return fragment

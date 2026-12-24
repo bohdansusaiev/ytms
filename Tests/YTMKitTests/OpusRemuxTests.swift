@@ -67,6 +67,15 @@ struct OpusRemuxTests {
         #expect(OpusRemux.head(try webm("opus_251_head").prefix(259), fileLength: 3_433_755) == nil)
     }
 
+    /// Read with the header, in one request: all of the first ten seconds, never past the file's end.
+    @Test func theFirstSegmentComesWithTheHeader() {
+        let format: JSON = ["approxDurationMs": "200000"]
+        #expect(YTMClient.startEnd(format, length: 3_200_000, after: 599) == 599 + 184_000)
+        #expect(YTMClient.startEnd(format, length: 1_000, after: 599) == 656)
+        #expect(YTMClient.startEnd(["approxDurationMs": "8000"], length: 100_000, after: 599) == 99_999)
+        #expect(YTMClient.startEnd([:], length: 1_000, after: 599) == 599)
+    }
+
     /// Its URIs are relative, so it plays from wherever OpusServer puts it.
     @Test func playlistNamesItsSegments() {
         let segments = [10.001, 4.5].enumerated().map { YTMClient.Segment(offset: Int64($0), size: 1, duration: $1) }

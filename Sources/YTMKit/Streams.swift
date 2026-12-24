@@ -146,18 +146,26 @@ extension YTMClient {
     }
 
     /// itag 251 with its playlist, read from the WebM file's header and index (its first few hundred
-    /// bytes); nil where the song has no Opus or its header won't read, and AAC plays.
+    /// bytes) and its first ten seconds or so, in one request: it's what plays next. Nil where the song has no Opus or its header won't read, and AAC plays.
     func opusStream(_ player: JSON) async -> ResolvedStream? {
         guard let f = Self.audioFormat(player, itag: 251), let url = URL(string: f["url"].string ?? ""),
               let length = f["contentLength"].string.flatMap({ Int64($0) }),
               let index = Self.byteRange(f["indexRange"]),
-              let head = try? await bytes(of: url, 0...index.upperBound, timeout: 10),
-              let remux = OpusRemux.head(head, fileLength: length) else { return nil }
+              let head = try? await bytes(of: url, 0...Self.startEnd(f, length: length, after: index.upperBound),
+                                          timeout: 10),
+              let remux = OpusRemux.head(head.prefix(Int(index.upperBound) + 1), fileLength: length) else { return nil }
         var stream = Self.fileStream(f, url: url, player: player)
         stream.opus = remux
+        stream.start = head
         stream.segments = remux.segments
         stream.playlist = Self.opusPlaylist(remux.segments)
         return stream
+    }
+
+    /// Where a file's first segment ends, about: ten seconds of its bytes and a little over, past its index.
+    static func startEnd(_ format: JSON, length: Int64, after index: Int64) -> Int64 {
+        guard let ms = format["approxDurationMs"].string.flatMap(Double.init), ms > 0 else { return index }
+        return min(length - 1, index + Int64(Double(length) / ms * 10_000 * 1.15))
     }
 
     /// Whether googlevideo refuses this client's file bytes past 1 MiB on this network: one

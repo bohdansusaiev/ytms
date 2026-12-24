@@ -114,6 +114,8 @@ final class Player {
     @ObservationIgnored private var failures: [NSKeyValueObservation?] = [nil, nil]
     /// The idle deck holds this queue index, loaded and ready to start.
     @ObservationIgnored private var ready: (index: Int, deck: Int)?
+    /// That song: a new queue can have it elsewhere.
+    @ObservationIgnored private var readySong: String?
     @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var fading: Task<Void, Never>?
     /// Bumped on every jump, so a stream that resolves late for an old song is dropped, and Autoplay's songs don't
@@ -278,6 +280,17 @@ extension Player {
     func start(_ i: Int, at seconds: Double = 0, staysPaused: Bool = false, passesOver: Bool = false) {
         guard queue.indices.contains(i) else { return }
         if !passesOver { passedOver = 0 }
+        if seconds == 0, fade == nil, let ready, readySong == queue[i].videoID, !isExpired(deck: ready.deck) {
+            isPaused = isPaused && staysPaused
+            isPlaying = !isPaused
+            needsLoad = false
+            preparing?.cancel()
+            resolvingPrevious = nil
+            devLog("start \(queue[i].logged), already loaded")
+            cut(to: (i, ready.deck))
+            if position > 0 { seek(to: 0) }   // it waits where its music starts; picked, it plays from its first moment
+            return
+        }
         needsLoad = false
         generation += 1
         let gen = generation, deck = active, videoID = queue[i].videoID
@@ -350,6 +363,7 @@ extension Player {
     private func tick(deck n: Int, at time: CMTime) {
         guard n == active, seeking[n] == 0, let item = decks[n].currentItem else { return }
         position = time.seconds
+        if position > 0, item.preferredForwardBufferDuration > 0 { item.preferredForwardBufferDuration = 0 }
         reportIfDue(deck: n)
         if let askedAt, position > 0 {
             devLog(String(format: "playing after %.2fs", Date.now.timeIntervalSince(askedAt)))
@@ -424,6 +438,7 @@ extension Player {
             self.load(stream, on: deck)
             self.setGains(deck: deck, to: 0)
             self.ready = (n, deck)
+            self.readySong = videoID
             devLog("next ready: \(self.queue[n].logged) (\(stream.summary))")
             self.skipLeadingSilence(stream, on: deck, index: n)
         }
@@ -434,6 +449,9 @@ extension Player {
         if let url = OpusServer.shared.url(for: stream, deck: deck) {
             loaders[deck] = nil
             item = AVPlayerItem(url: url)
+            // Its first seconds are here already (`ResolvedStream.start`): enough to start on, a tenth of a second
+            // sooner. Once it's heard, macOS decides how far ahead to read (`tick`).
+            item.preferredForwardBufferDuration = 2
         } else if let playlist = stream.playlist {
             let (asset, loader) = PlaylistLoader.asset(playing: playlist)
             loaders[deck] = loader
@@ -452,7 +470,7 @@ extension Player {
         loudness[deck] = stream.loudnessDb
         live[deck] = stream.isLive
         if deck == active { isLive = stream.isLive }
-        item.audioTimePitchAlgorithm = .spectral   // keeps the pitch at other speeds; the best for music
+        item.audioTimePitchAlgorithm = pitchAlgorithm
         tracking[deck] = stream.tracking
         reported[deck] = false
         let id = ObjectIdentifier(item)
@@ -641,11 +659,16 @@ extension Player {
     private func applySound() {
         applyGains()
         for deck in decks {
+            deck.currentItem?.audioTimePitchAlgorithm = pitchAlgorithm
             deck.defaultRate = sound.speed
             if deck.rate != 0 { deck.rate = sound.speed }
         }
         publishNowPlaying()
     }
+
+    /// Keeps the pitch at other speeds, the best way for music. At its own speed there's nothing to keep, and a song
+    /// starts sooner without.
+    private var pitchAlgorithm: AVAudioTimePitchAlgorithm { sound.speed == 1 ? .varispeed : .spectral }
 
     /// Seconds to fade on a skip, or nil for a straight cut: until a song is heard, there's nothing to fade.
     private var skipFade: Double? {
