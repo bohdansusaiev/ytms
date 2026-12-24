@@ -105,7 +105,7 @@ struct YTMSApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             RootView()
-                .frame(minWidth: 980, minHeight: 600)
+                .frame(minWidth: SidebarFitsWindow.minWindowWidth, minHeight: 600)
                 .environment(player)
                 .environment(account)
                 .environment(downloads)

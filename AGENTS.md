@@ -222,8 +222,12 @@ Swift 6 language mode. Don't capture a mutable `var` in a `@Sendable`/`Task` clo
   a window with no title gets the compact bar, its buttons at 19. Its windows' corners are 10 pt, so the panels' are too
   (`WindowChrome.panelCornerRadius`). To see its layout on a newer Mac, mark a build with the older SDK:
   `vtool -set-build-version macos 15.0 15.5 -replace`, then sign it again.
+- **Sidebar.** On macOS 27 it reaches the window's edges, the page going by under its glass, as the system's do (WWDC26,
+  session 289); on macOS 15 and 26 it's a panel 8 pt inside them (`WindowChrome.sidebarFloats`). Its rows follow System
+  Settings' sidebar icon size (`SidebarRowMetrics`), and it goes grey while another window is in use. Under 980 pt the
+  window has no room for it and hides it (`SidebarFitsWindow`).
 - **Sidebar button.** Hidden: in the bar after the window buttons (`TopBar.hiddenSidebarLeadingInset`), on glass.
-  Shown: the panel's top right. The shortcut is View › Hide Sidebar ⌃⌘S (a focused `showsSidebar` binding),
+  Shown: the panel's top right, a pill on macOS 26 and round glass on macOS 27. The shortcut is View › Hide Sidebar ⌃⌘S (a focused `showsSidebar` binding),
   not one on the button.
 - **No `.toolbarVisibility(.visible, for: .windowToolbar)`.** It held the full-screen toolbar band down, so
   `FullScreenReveal.isShown` was always true and things meant to move with the menu bar never did.

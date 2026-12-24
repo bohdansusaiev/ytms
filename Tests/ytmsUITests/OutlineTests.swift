@@ -33,7 +33,8 @@ extension WindowTests {
             try await ytms.pageElements.control("Song 1").press()
             try await ytms.open("albums")
             expectOutline("player-\(style)", try await ytms.elements)
-            try await ytms.resize(NSSize(width: 980, height: 700))
+            // As many playlists fit in the sidebar whether it floats (macOS 26) or reaches the edges (macOS 27).
+            try await ytms.resize(NSSize(width: 980, height: 684))
             expectOutline("player-\(style)-narrow", try await ytms.elements)
         }
     }

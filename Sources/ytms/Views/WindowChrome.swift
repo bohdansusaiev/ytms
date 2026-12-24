@@ -12,6 +12,11 @@ struct Sidebar: View {
     let cover: Namespace.ID
     @Binding var showsUpNext: Bool
     var isPeek = false
+    /// Full screen: what's in it moves down for the window's buttons, its glass staying at the top. Nil while it
+    /// floats: then it all moves, from outside.
+    var reveal: FullScreenReveal?
+    @Environment(\.sidebarRowSize) private var rowSize
+    @Environment(\.appearsActive) private var appearsActive
     @Environment(Account.self) private var account
     @Environment(Downloads.self) private var downloads
     @AppStorage("playerStyle") private var style = PlayerStyle.toolbar
@@ -89,7 +94,8 @@ struct Sidebar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 14)
         .frame(maxHeight: .infinity, alignment: .top)
-        .modifier(PlayerSurface(cornerRadius: WindowChrome.sidebarCornerRadius))
+        .followsMenuBar(reveal)
+        .modifier(SidebarSurface(floats: isPeek || WindowChrome.sidebarFloats))
         .confirmsDeletion(of: doomed, isPresented: $confirmingDelete) { gone in
             if selection == .collection(gone.browseID) { selection = .home }
         }
@@ -157,17 +163,17 @@ struct Sidebar: View {
     /// `takesSongs`: songs are being dragged over it, as Finder's sidebar shows a folder about to take files.
     private func row(_ item: SidebarItem, _ title: Text, _ icon: String, takesSongs: Bool = false) -> some View {
         let selected = selection == item
+        let metrics = SidebarRowMetrics(rowSize)
         return Button { selection = item } label: {
             HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .foregroundStyle(takesSongs ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
-                    .frame(width: 18)
-                    .accessibilityHidden(true)
-                title.fontWeight(selected || takesSongs ? .semibold : .regular).lineLimit(1)
+                SidebarIcon(name: icon, isOnAccent: takesSongs)
+                title
+                    .font(.system(size: metrics.text, weight: selected || takesSongs ? .semibold : .regular))
+                    .lineLimit(1)
             }
-            .foregroundStyle(takesSongs ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(takesSongs ? AnyShapeStyle(.white) : AnyShapeStyle(appearsActive ? .primary : .secondary))
             .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: metrics.height, alignment: .leading)
             .background(.tint.opacity(takesSongs ? 1 : 0), in: .rect(cornerRadius: 10))
             .contentShape(.rect)
         }
@@ -245,8 +251,11 @@ enum WindowChrome {
     static let sideInset: CGFloat = 16
     static let panelWidth: CGFloat = 304
     /// Up Next's and Now Playing's panels, and the sidebar's: they sit just inside the window's corners, which
-    /// macOS 26 rounds far more than macOS 15 does (10 pt).
-    static let panelCornerRadius: CGFloat = if #available(macOS 26, *) { 24 } else { 10 }
+    /// macOS 26 rounds far more than macOS 15 does (10 pt), and macOS 27 less again.
+    static let panelCornerRadius: CGFloat =
+        if #available(macOS 27, *) { 14 } else if #available(macOS 26, *) { 24 } else { 10 }
+    /// macOS 27's sidebars reach the window's edges; macOS 26's float inside them.
+    static let sidebarFloats = if #available(macOS 27, *) { false } else { true }
     static let sidebarCornerRadius: CGFloat = if #available(macOS 26, *) { 22 } else { 10 }
 }
 
@@ -334,8 +343,11 @@ struct TopBar: View {
 /// The same control sits on the sidebar when open (as a corner-tucked pill) and in its own toolbar slot when closed.
 struct SidebarToggle: View {
     static let size: CGFloat = 36
-    static let pillWidth: CGFloat = 38
-    static let pillHeight: CGFloat = 26
+    /// On the sidebar: a pill tucked in its corner, or on macOS 27 the round glass of a toolbar's buttons.
+    static let pillWidth: CGFloat = WindowChrome.sidebarFloats ? 38 : size
+    static let pillHeight: CGFloat = WindowChrome.sidebarFloats ? 26 : size
+    /// How far in from the sidebar's edge.
+    static let pillInset: CGFloat = WindowChrome.sidebarFloats ? 6 : 8
 
     let showsSidebar: Bool
     let action: () -> Void
@@ -345,7 +357,7 @@ struct SidebarToggle: View {
             .labelStyle(.iconOnly)
             .buttonStyle(GlyphButtonStyle(size: showsSidebar ? Self.pillHeight : Self.size,
                                           width: showsSidebar ? Self.pillWidth : nil,
-                                          onGlass: !showsSidebar))
+                                          onGlass: !showsSidebar || !WindowChrome.sidebarFloats))
             .foregroundStyle(.primary)
             .help(showsSidebar ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")   // View › Hide Sidebar's
     }

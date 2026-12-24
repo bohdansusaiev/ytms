@@ -27,6 +27,13 @@ struct ToolbarLayoutTests {
         #expect(barWidth >= TopBar.compactThreshold)
     }
 
+    /// The narrowest window has no sidebar, and as much room for the bar as the narrowest with one.
+    @Test func theNarrowestWindowHasRoomForItsBar() {
+        let withSidebar = SidebarFitsWindow.roomForSidebar - 260 - 24
+        let without = SidebarFitsWindow.minWindowWidth - 16 - 16 - TopBar.hiddenSidebarLeadingInset
+        #expect(without >= withSidebar)
+    }
+
     @Test func topBarBackdropCentersOnTrafficLights() {
         #expect(WindowChrome.barHeight == 52)
         #expect(WindowChrome.topInset + WindowChrome.toolbarHeight / 2 == WindowChrome.barHeight / 2)

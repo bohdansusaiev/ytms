@@ -21,4 +21,15 @@ enum MainWindow {
         }
         NSApp.activate()
     }
+
+    /// Makes the front one at least this wide, as far as its screen goes: to the right, then to the left.
+    static func widen(to width: CGFloat) {
+        let main = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible }
+        guard let window = main, let screen = window.screen?.visibleFrame,
+              !window.styleMask.contains(.fullScreen) else { return }
+        var frame = window.frame
+        frame.size.width = min(max(frame.width, width), screen.width)
+        frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - frame.width))
+        window.setFrame(frame, display: true, animate: true)
+    }
 }

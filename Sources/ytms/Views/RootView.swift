@@ -59,7 +59,7 @@ struct RootView: View {
     private static let panelAnimation = Animation.snappy(duration: 0.3)
     private static let minSidebarWidth: CGFloat = 244
     private static let maxSidebarWidth: CGFloat = 420
-    private static let sidebarInset: CGFloat = 8
+    private static let sidebarInset: CGFloat = WindowChrome.sidebarFloats ? 8 : 0
     private static let collapsedLeadingInset = WindowChrome.sideInset
 
     private var effectiveSidebarWidth: CGFloat {
@@ -79,7 +79,8 @@ struct RootView: View {
     }
 
     private var contentLeading: CGFloat {
-        showsSidebar ? effectiveSidebarWidth + 3 * Self.sidebarInset : Self.collapsedLeadingInset
+        guard showsSidebar else { return Self.collapsedLeadingInset }
+        return effectiveSidebarWidth + 2 * Self.sidebarInset + (WindowChrome.sidebarFloats ? 8 : 16)
     }
 
     private var pageReach: CGFloat { 4 + contentLeading }
@@ -213,7 +214,8 @@ struct RootView: View {
             }
             if showsSidebar {
                 Sidebar(selection: $selection, query: $query, searchFocusRequest: searchFocusRequest,
-                        searchContext: activeSearchContext, search: search, cover: cover, showsUpNext: $showsUpNext)
+                        searchContext: activeSearchContext, search: search, cover: cover, showsUpNext: $showsUpNext,
+                        reveal: WindowChrome.sidebarFloats ? nil : reveal)
                     .frame(width: effectiveSidebarWidth)
                     .overlay(alignment: .trailing) {
                         PanelResizeEdge(width: $savedSidebarWidth,
@@ -221,26 +223,29 @@ struct RootView: View {
                                         edge: .trailing)
                     }
                     .padding(Self.sidebarInset)
-                    .followsMenuBar(reveal)   // full screen: the window buttons land in its top row
+                    // Full screen: the window buttons land in its top row.
+                    .followsMenuBar(WindowChrome.sidebarFloats ? reveal : nil)
                     .zIndex(1)   // over the page while the cover flies back into its player card
                     .transition(.slide(from: .leading, reduceMotion: reduceMotion)
                         .animation(reduceMotion ? nil : Self.panelAnimation))
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measuredWidth = $0 }
+        .modifier(SidebarFitsWindow(windowWidth: windowWidth, showsSidebar: $showsSidebar))
         .animation(reduceMotion ? nil : Self.panelAnimation, value: showsUpNext)
         .animation(reduceMotion ? nil : Self.panelAnimation, value: showsSidebar)
         .overlay(alignment: .topLeading) {
             if showsSidebar && !showsNowPlaying {
                 SidebarToggle(showsSidebar: true) { showsSidebar = false }
                     .padding(.top, WindowChrome.topInset + (WindowChrome.toolbarHeight - SidebarToggle.pillHeight) / 2)
-                    .padding(.leading, Self.sidebarInset + effectiveSidebarWidth - SidebarToggle.pillWidth - 6)
+                    .padding(.leading, Self.sidebarInset + effectiveSidebarWidth - SidebarToggle.pillWidth
+                             - SidebarToggle.pillInset)
                     .followsMenuBar(reveal)
             }
         }
         .overlay(alignment: .topLeading) {
             SidebarHoverPeek(enabled: sidebarHoverReveal, sidebarHidden: !showsSidebar && !showsNowPlaying,
-                             width: effectiveSidebarWidth, inset: Self.sidebarInset, selection: $selection,
+                             width: effectiveSidebarWidth, inset: 8, selection: $selection,
                              query: $query, searchFocusRequest: searchFocusRequest, searchContext: activeSearchContext,
                              search: search, cover: cover, showsUpNext: $showsUpNext, reveal: reveal)
         }

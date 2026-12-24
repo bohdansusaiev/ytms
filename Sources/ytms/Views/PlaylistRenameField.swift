@@ -7,6 +7,7 @@ struct PlaylistRenameField: View {
     let playlist: PlaylistCard
     let done: () -> Void
     @Environment(Account.self) private var account
+    @Environment(\.sidebarRowSize) private var rowSize
     @State private var name = ""
     @FocusState private var focused: Bool
     /// Kept or let go: losing the keyboard as the field goes mustn't do it again.
@@ -14,7 +15,7 @@ struct PlaylistRenameField: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "music.note.list").foregroundStyle(.tint).frame(width: 18).accessibilityHidden(true)
+            SidebarIcon(name: "music.note.list")
             TextField("Playlist Name", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
@@ -25,7 +26,7 @@ struct PlaylistRenameField: View {
                 }
         }
         .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: SidebarRowMetrics(rowSize).height, alignment: .leading)
         .onAppear {
             name = playlist.title
             focused = true
