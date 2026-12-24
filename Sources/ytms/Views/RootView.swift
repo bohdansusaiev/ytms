@@ -117,7 +117,9 @@ struct RootView: View {
     @AppStorage("sidebarHoverReveal") private var sidebarHoverReveal = false
     @AppStorage("sidebarWidth") private var savedSidebarWidth = Double(RootView.minSidebarWidth)
     @AppStorage("upNextPanelWidth") private var savedUpNextWidth = 0.0
-    @State private var windowWidth: CGFloat = 1280
+    @State private var measuredWidth: CGFloat = 1280
+    /// While the window zooms, the width it's on its way to: the panels keep theirs, and so does the page.
+    private var windowWidth: CGFloat { WindowZoom.shared.size?.width ?? measuredWidth }
     @FocusState private var pageHasFocus: Bool
     @Namespace private var cover
 
@@ -138,6 +140,7 @@ struct RootView: View {
                     .padding(.trailing, -pageTrailingReach)
                     .padding(.horizontal, 4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .holdsWhileZooming(sides: contentLeading + pageTrailingReach - 4)
                     .scrollBounceBehavior(.basedOnSize)
                     // Up Next or Sidebar coming or going: the page takes its new width at once without
                     // wobbling/reflowing mid-way, while the outer container shifts smoothly with the panel.
@@ -224,7 +227,7 @@ struct RootView: View {
                         .animation(reduceMotion ? nil : Self.panelAnimation))
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measuredWidth = $0 }
         .animation(reduceMotion ? nil : Self.panelAnimation, value: showsUpNext)
         .animation(reduceMotion ? nil : Self.panelAnimation, value: showsSidebar)
         .overlay(alignment: .topLeading) {

@@ -295,7 +295,7 @@ extension DevHarness {
         if arguments["menuBar"] != nil { Self.clickStatusItem() }
         if arguments["zoom"] as? Bool == true,   // as the green button or a double-click on the title bar
            let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
-            main.zoom(nil)
+            WindowZoom.shared.zoom(main)
         }
         if let full = arguments["fullScreen"] as? Bool,
            let main = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),

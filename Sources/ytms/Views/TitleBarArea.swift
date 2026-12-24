@@ -59,7 +59,7 @@ enum TitleBarDoubleClick {
         case "Minimize": window.miniaturize(nil)
         case "None": break
         // ponytail: "Fill" zooms too, which fills the screen here; Window › Fill has no public API.
-        default: window.zoom(nil)
+        default: WindowZoom.shared.zoom(window)
         }
     }
 }
