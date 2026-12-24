@@ -4,13 +4,14 @@ import YTMKit
 /// What was playing at quit, and Recently played.
 extension AppDatabase {
     /// Nothing playing: the queue goes, so the next launch opens on nothing.
-    func saveQueue(_ saved: SavedQueue?) throws {
+    /// `encoded`: its songs' JSON, if it's been made already.
+    func saveQueue(_ saved: SavedQueue?, encoded: [String?]? = nil) throws {
         try transaction {
             try exec("DELETE FROM queue; DELETE FROM playback")
             guard let saved else { return }
-            for (n, item) in saved.items.enumerated() {
-                try run("INSERT INTO queue (position, item) VALUES (?, ?)", [.int(Int64(n)), try json(item)])
-            }
+            try run("INSERT INTO queue (position, item) VALUES (?, ?)", each: saved.items.indices.map { n in
+                [.int(Int64(n)), try encoded?[n].map(Value.text) ?? json(saved.items[n])]
+            })
             try run("INSERT INTO playback (id, current, seconds, source) VALUES (1, ?, ?, ?)",
                     [.int(Int64(saved.index)), .double(saved.position), saved.source.map(Value.text) ?? .null])
         }

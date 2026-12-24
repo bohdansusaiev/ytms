@@ -195,14 +195,14 @@ struct CardView: View {
             // one download and decode (Covers), the blurred backdrop flattened for 120 Hz scrolling.
             ZStack {
                 Color.clear
-                    .overlay { ArtworkView(url: url) }
+                    .overlay { ArtworkView(url: url, size: .card) }
                     .scaleEffect(1.3)
                     .blur(radius: 16)
                     .brightness(-0.25)
                     .drawingGroup()
                 Color.clear
                     .aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay { ArtworkView(url: url) }
+                    .overlay { ArtworkView(url: url, size: .card) }
                     .clipped()
             }
             .background(.black)
@@ -221,7 +221,7 @@ struct CardView: View {
             LikedSongsCover()
         } else {
             // A row's artist picture (the Library's) is at most 120 px: ask for the card's size.
-            ArtworkView(url: item.isArtist ? url?.artwork(size: 400) : url)
+            ArtworkView(url: item.isArtist ? url?.artwork(size: 400) : url, size: .card)
         }
     }
 }
@@ -255,7 +255,7 @@ struct TrackRow: View {
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
         HStack(spacing: 11) {
-            ArtworkView(url: track.thumbnails.url(atLeast: 80))
+            ArtworkView(url: track.thumbnails.url(atLeast: 80), size: .row)
                 .frame(width: 40, height: 40)
                 .playingBars(isCurrent, isPlaying: player.isPlaying)
                 .clipShape(.rect(cornerRadius: 5))

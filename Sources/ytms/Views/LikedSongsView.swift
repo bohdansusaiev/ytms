@@ -89,7 +89,7 @@ struct CollectionHeader: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
-            ArtworkView(url: art)
+            ArtworkView(url: art, size: .card)
                 .frame(width: 188, height: 188)
                 .clipShape(.rect(cornerRadius: 10))
                 .shadow(color: .black.opacity(0.3), radius: 20, y: 16)

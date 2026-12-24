@@ -96,9 +96,27 @@ final class AppDatabase {
 
     /// One statement's rows, each its columns' values.
     func rows(_ sql: String, _ values: [Value] = []) throws -> [[Value]] {
+        try prepared(sql) { try rows(of: $0, values) }
+    }
+
+    /// Runs one statement again and again, with each of the lists of values.
+    func run(_ sql: String, each lists: [[Value]]) throws {
+        try prepared(sql) { statement in
+            for values in lists {
+                _ = try rows(of: statement, values)
+                sqlite3_reset(statement)
+            }
+        }
+    }
+
+    private func prepared<Result>(_ sql: String, _ body: (OpaquePointer) throws -> Result) throws -> Result {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw failure() }
         defer { sqlite3_finalize(statement) }
+        return try body(statement)
+    }
+
+    private func rows(of statement: OpaquePointer, _ values: [Value]) throws -> [[Value]] {
         for (n, value) in values.enumerated() {
             let i = Int32(n + 1)
             let code = switch value {

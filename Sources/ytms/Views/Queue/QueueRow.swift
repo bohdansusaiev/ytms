@@ -10,7 +10,7 @@ struct QueueRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ArtworkView(url: item.artworkURL)
+            ArtworkView(url: item.artworkURL, size: .row)
                 .frame(width: isCurrent ? 36 : 34, height: isCurrent ? 36 : 34)
                 .clipShape(.rect(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 1) {

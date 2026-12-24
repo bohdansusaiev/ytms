@@ -11,7 +11,7 @@ struct ArtistSongRow: View {
     var body: some View {
         let isCurrent = player.current?.videoID == track.videoID
         HStack(spacing: 12) {
-            ArtworkView(url: track.thumbnails.url(atLeast: 68))
+            ArtworkView(url: track.thumbnails.url(atLeast: 68), size: .row)
                 .frame(width: 34, height: 34)
                 .playingBars(isCurrent, isPlaying: player.isPlaying)
                 .clipShape(.rect(cornerRadius: 5))

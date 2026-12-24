@@ -145,6 +145,25 @@ final class LibraryIndex {
         loadedDates.merge(cached.loaded) { current, _ in current }
     }
 
+    /// Liked Music as last read, for whoever `restore` was for.
+    func keptLiked() async -> [Track]? {
+        guard let url = directory?.appending(path: "liked.json") else { return nil }
+        return await withCheckedContinuation { cont in
+            disk.async {
+                cont.resume(returning: (try? Data(contentsOf: url))
+                    .flatMap { try? JSONDecoder().decode([Track].self, from: $0) })
+            }
+        }
+    }
+
+    func keepLiked(_ tracks: [Track]) {
+        guard let directory else { return }
+        disk.async {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? JSONEncoder().encode(tracks).write(to: directory.appending(path: "liked.json"), options: .atomic)
+        }
+    }
+
     /// `edits`: the section's when these were asked for. A change since then isn't in them: they're left out, and the
     /// next load has it.
     func replace(_ section: LibrarySection, with items: [ShelfItem], asOf edits: Int?, at now: Date = .now) {
@@ -159,7 +178,7 @@ final class LibraryIndex {
                 datesChanged = true
             }
         }
-        sections[section] = unique
+        if sections[section] != unique { sections[section] = unique }   // the same again draws nothing
         loadedDates[section] = now
         write(unique, to: section, in: directory, dates: datesChanged, whole: true)
     }

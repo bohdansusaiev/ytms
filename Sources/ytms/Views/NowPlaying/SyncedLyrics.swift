@@ -23,7 +23,8 @@ struct SyncedLyrics: View {
                 // Room above the first line and below the last, so each can sit in the middle.
                 Color.clear.containerRelativeFrame(.vertical) { height, _ in height / 2 }
                 ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { n, line in
-                    SyncedLyricLine(line: line, isCurrent: n == current, distance: abs(n - focus),
+                    // Four away is as blurred as it gets: the lines past that aren't drawn again as the song goes.
+                    SyncedLyricLine(line: line, isCurrent: n == current, distance: min(4, abs(n - focus)),
                                     textSize: textSize, scale: scale)
                 }
                 if let source = lyrics.source {

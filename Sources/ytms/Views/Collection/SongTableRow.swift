@@ -61,7 +61,7 @@ struct SongTableRow: View {
                     titleCell(title(isCurrent))
                 } else {
                     titleCell(HStack(spacing: 10) {
-                        ArtworkView(url: track.thumbnails.url(atLeast: 64))
+                        ArtworkView(url: track.thumbnails.url(atLeast: 64), size: .row)
                             .frame(width: 32, height: 32)
                             .playingBars(isCurrent, isPlaying: player.isPlaying)
                             .clipShape(.rect(cornerRadius: 4))

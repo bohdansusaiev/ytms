@@ -323,18 +323,34 @@ struct ArtworkView: View {
     let url: URL?
     /// Shown while `url` loads or if it fails: the size YouTube gave, when `url` asks for a bigger one.
     var fallback: URL?
-    /// Kept here once loaded: `Covers` may let it go.
-    @State private var loaded: (url: URL, image: CGImage)?
+    /// How large it's shown: no more of the picture is kept than that takes.
+    var size = Covers.Size.full
+    /// The cover shown, kept here: `Covers` may let it go. Not observed: one that was there already draws once.
+    @State private var held = Held()
+    /// The last cover that came after the view did.
+    @State private var arrived: URL?
+
+    @MainActor private final class Held {
+        private var cover: (url: URL, image: CGImage)?
+
+        func image(_ url: URL, _ size: Covers.Size) -> CGImage? {
+            if cover?.url != url { cover = Covers.cached(url, size).map { (url, $0) } }
+            return cover?.image
+        }
+
+        func keep(_ image: CGImage, of url: URL) { cover = (url, image) }
+    }
 
     var body: some View {
         let source = url?.unboxed
+        let _ = arrived
         // A cover already decoded shows at once, without a frame of placeholder.
-        let image = source.flatMap { loaded?.url == $0 ? loaded?.image : Covers.cached($0) }
+        let image = source.flatMap { held.image($0, size) }
         Group {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else if let fallback {   // loading, or there's no bigger one: the size YouTube gave, likely cached
-                ArtworkView(url: fallback)
+                ArtworkView(url: fallback, size: size)
             } else {
                 Rectangle().fill(.quaternary)
             }
@@ -344,7 +360,9 @@ struct ArtworkView: View {
     }
 
     private func load(_ source: URL?) async {
-        guard let source, let image = await Covers.image(for: source) else { return }
-        loaded = (source, image)
+        guard let source, held.image(source, size) == nil,
+              let image = await Covers.image(for: source, size), !Task.isCancelled else { return }
+        held.keep(image, of: source)
+        arrived = source
     }
 }

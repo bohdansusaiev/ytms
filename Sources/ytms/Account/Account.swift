@@ -129,16 +129,20 @@ final class Account {
         await library.restore(identity, restricted: restrictedMode)
         guard !Task.isCancelled else { return }
         isLoadingLibrary = true
+        await showKept()
+        guard !Task.isCancelled else { return }
         defer { if self.session === session { isLoadingLibrary = false } }
         do {
+            // All at once: the playlists and likes needn't wait for the account's name.
+            async let loadingPlaylists: Void = retrying("load playlists") { try await self.loadPlaylists() }
+            async let loadingLiked: Void = retrying("load Liked Songs") { try await self.loadLiked() }
             let info = try await ytm.account()
             guard !Task.isCancelled else { return }
             self.info = info
             library.refresh(olderThan: Self.libraryAge)
             if identity.pageID == nil { remember(info, as: saved.id) }
             async let list = try? ytm.accountList()
-            async let loadingPlaylists: Void = retrying("load playlists") { try await self.loadPlaylists() }
-            await retrying("load Liked Songs") { try await self.loadLiked() }   // like buttons show unliked until then
+            await loadingLiked
             await loadingPlaylists
             let listed = await list
             guard !Task.isCancelled, let index = accounts.firstIndex(where: { $0.id == saved.id }) else { return }
@@ -230,8 +234,25 @@ final class Account {
     func loadLiked() async throws {
         let tracks = try await ytm.likedSongs()
         try Task.checkCancellation()   // another account since
-        liked = tracks
-        likedIDs = Set(tracks.map(\.videoID))
+        library.keepLiked(tracks)
+        show(liked: tracks)
+    }
+
+    private func show(liked tracks: [Track]) {
+        if liked != tracks { liked = tracks }   // the same again draws nothing
+        let ids = Set(tracks.map(\.videoID))
+        if likedIDs != ids { likedIDs = ids }
+    }
+
+    /// The playlists and likes of the last time, until this launch's have come.
+    private func showKept() async {
+        let kept = (library.sections[.playlists] ?? []).compactMap {
+            if case .playlist(let card) = $0 { card } else { nil }
+        }
+        if playlists.isEmpty, !kept.isEmpty { playlists = kept }
+        let owner = session
+        guard let tracks = await library.keptLiked(), session === owner, liked == nil else { return }
+        show(liked: tracks)
     }
 
     private func retitle(_ browseID: String, _ title: String) {
@@ -404,6 +425,9 @@ extension Account {
         }
         return accounts.first.map { Identity(account: $0.id) }
     }
+
+    /// Signed in when ytms was last open, and not back in yet: nobody's signed out.
+    var isSigningBackIn: Bool { !hasRestored && !isSignedIn && savedIdentity != nil }
 
     /// Whose Home shows. While ytms signs back in at launch, already the account's: its last feed, not a signed-out
     /// one for the moment that takes.

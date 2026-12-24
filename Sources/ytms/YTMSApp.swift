@@ -69,7 +69,8 @@ struct YTMSApp: App {
         HangWatch.shared.start()   // from the first moment, so a slow launch shows too
         #endif
         // Artwork comes through AsyncImage → URLSession.shared; give it room to stay cached.
-        URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
+        // On disk: in memory, `Covers` has them decoded.
+        URLCache.shared = URLCache(memoryCapacity: 8 << 20, diskCapacity: 512 << 20)
         let downloads = Downloads()
         _downloads = State(initialValue: downloads)
         let player = Player(resolve: { try await YTMSApp.stream($0, downloads: downloads) },
@@ -200,8 +201,9 @@ struct YTMSApp: App {
     private func load() async {
         guard !hasLoaded else { return }
         hasLoaded = true
-        await downloads.load()   // first: offline, it's all there is to play
+        async let loadingDownloads: Void = downloads.load()   // offline, it's all there is to play
         await account.restore()
+        await loadingDownloads
         await downloads.refreshPlaylists()
         Task(priority: .utility) { await downloads.repairArtists() }
     }

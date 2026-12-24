@@ -45,7 +45,7 @@ struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     row(.home, "Home", "house")
                     row(.explore, "Explore", "safari")
-                    if account.isSignedIn {
+                    if account.isSignedIn || account.isSigningBackIn {
                         row(.playlists, "Playlists", "square.grid.2x2")
                         heading("Library")
                         row(.allSongs, "Songs", "music.note")
@@ -59,7 +59,7 @@ struct Sidebar: View {
                                     .padding(.trailing, 8)
                             }
                         PlaylistsHeading(newPlaylist: newPlaylist)
-                        if account.playlists.isEmpty && account.isLoadingLibrary { PlaylistRowsLoading() }
+                        if account.playlists.isEmpty && (account.isLoadingLibrary || account.isSigningBackIn) { PlaylistRowsLoading() }
                         LazyVStack(alignment: .leading, spacing: 2) {
                             ForEach(account.playlists, id: \.browseID) { playlist in
                                 if renaming == playlist.browseID {

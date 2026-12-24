@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var account: Account?
     var updates: UpdateChecker?
     var openWindow: OpenWindowAction?
+    private var covering: Task<Void, Never>?
 
     /// Before launch finishes, so a click on an update notification that launched ytms still arrives.
     /// Unbundled (`swift run`) there's no notification center to be the delegate of.
@@ -27,6 +28,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         if !NSApp.isHidden { saveMiniPlayer() }
         do { try database?.saveQueue(player?.saved) } catch { devLog("database: couldn't save the queue: \(error)") }
+    }
+
+    /// Half a minute with no window in view (covered, minimised, another Space): the covers kept for scrolling go.
+    func applicationDidChangeOcclusionState(_ notification: Notification) {
+        covering?.cancel()
+        guard !NSApp.occlusionState.contains(.visible) else { return }
+        covering = Task {
+            try? await Task.sleep(for: .seconds(30))
+            guard !Task.isCancelled else { return }
+            Covers.letGo()
+        }
     }
 
     private func saveMiniPlayer() {

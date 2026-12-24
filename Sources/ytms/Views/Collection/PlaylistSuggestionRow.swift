@@ -11,7 +11,7 @@ struct PlaylistSuggestionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ArtworkView(url: track.thumbnails.url(atLeast: 72))
+            ArtworkView(url: track.thumbnails.url(atLeast: 72), size: .row)
                 .frame(width: 36, height: 36)
                 .clipShape(.rect(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 1) {

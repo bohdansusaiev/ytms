@@ -8,7 +8,7 @@ struct MixCard: View {
     var body: some View {
         Color.clear
             .frame(height: 120)
-            .overlay { ArtworkView(url: item.thumbnails.url(atLeast: 400)) }
+            .overlay { ArtworkView(url: item.thumbnails.url(atLeast: 400), size: .card) }
             .overlay {
                 LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
             }

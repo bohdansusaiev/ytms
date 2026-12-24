@@ -15,7 +15,7 @@ struct HistoryRow: View {
         let isCurrent = player.current?.videoID == track.videoID
         Button(action: play) {
             HStack(spacing: 12) {
-                ArtworkView(url: track.thumbnails.url(atLeast: 68))
+                ArtworkView(url: track.thumbnails.url(atLeast: 68), size: .row)
                     .frame(width: 34, height: 34)
                     .playingBars(isCurrent, isPlaying: player.isPlaying)
                     .clipShape(.rect(cornerRadius: 5))

@@ -12,7 +12,7 @@ struct DownloadRow: View {
     var body: some View {
         Button(action: primaryAction) {
             HStack(spacing: 12) {
-                ArtworkView(url: item.artworkURL)
+                ArtworkView(url: item.artworkURL, size: .row)
                     .frame(width: 38, height: 38)
                     .clipShape(.rect(cornerRadius: 5))
                 VStack(alignment: .leading, spacing: 1) {
