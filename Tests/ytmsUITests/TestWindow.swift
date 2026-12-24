@@ -1,6 +1,7 @@
 import AppKit
 import ObjectiveC
 import SwiftUI
+import YTMKit
 import Testing
 @testable import TestSupport
 @testable import ytms
@@ -43,6 +44,7 @@ import Testing
     private init(_ library: FakeYouTube.Library, size: NSSize, signedIn: Bool, animates: Bool,
                  style: PlayerStyle) async throws {
         URLProtocol.registerClass(FakeYouTube.self)
+        YouTubeConnection.pretend = [FakeYouTube.self]
         FakeYouTube.library = library
         let defaults = UserDefaults.standard
         savedSettings = defaults.persistentDomain(forName: Self.settings) ?? [:]

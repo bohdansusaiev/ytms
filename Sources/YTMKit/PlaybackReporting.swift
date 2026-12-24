@@ -26,7 +26,7 @@ extension YTMClient {
         let cpn = String((0..<16).map { _ in alphabet.randomElement()! })
         let pings = [Self.ping(tracking.playback, cpn: cpn, played: played),
                      tracking.watchtime.flatMap { Self.ping($0, cpn: cpn, played: played, watched: true) }]
-        for url in pings.compactMap(\.self) {
+        for url in pings.compactMap(\.self) where YouTubeConnection.isYouTube(url) {   // the session goes with it
             var request = URLRequest(url: url, timeoutInterval: 15)
             request.httpShouldHandleCookies = false
             request.setValue(ClientProfile.webRemix.userAgent, forHTTPHeaderField: "User-Agent")

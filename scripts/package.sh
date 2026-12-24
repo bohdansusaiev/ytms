@@ -172,9 +172,16 @@ if [ "$APP_NAME" = ytms-e2e ]; then
     # Never in front, in the Dock or in the menu bar: the person at this Mac goes on with what they're doing.
     /usr/libexec/PlistBuddy -c "Add :LSBackgroundOnly bool true" "$APP/Contents/Info.plist"
 else
-    codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS" "$WIDGETS"
+    codesign --force --sign "$IDENTITY" --options runtime --entitlements "$ENTITLEMENTS" "$WIDGETS"
 fi
-codesign --force --sign "$IDENTITY" "$APP"
+# The hardened runtime: no other program puts code in ytms or reads its memory. A debug build lets tools in (sample, lldb).
+APP_ENTITLEMENTS=Packaging/App.entitlements
+if [ "$CONFIG" = debug ]; then
+    APP_ENTITLEMENTS="$(mktemp)"
+    cp Packaging/App.entitlements "$APP_ENTITLEMENTS"
+    /usr/libexec/PlistBuddy -c "Add :com.apple.security.get-task-allow bool true" "$APP_ENTITLEMENTS"
+fi
+codesign --force --sign "$IDENTITY" --options runtime --entitlements "$APP_ENTITLEMENTS" "$APP"
 
 echo "▸ Verifying signature…"
 codesign --verify --strict "$APP"

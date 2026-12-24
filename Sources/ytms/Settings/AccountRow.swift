@@ -31,7 +31,7 @@ struct AccountRow: View {
                 .confirmationDialog("Sign out of \(saved.displayName)?", isPresented: $confirmingSignOut) {
                     Button("Sign Out", role: .destructive, action: signOut)
                 } message: {
-                    Text("ytms forgets this account’s session on this Mac. Your downloads stay.")
+                    Text("ytms forgets this account’s session, searches and plays on this Mac. Your downloads stay.")
                 }
         }
     }

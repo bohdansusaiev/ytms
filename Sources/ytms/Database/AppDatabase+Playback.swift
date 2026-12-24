@@ -51,6 +51,16 @@ extension AppDatabase {
         }
     }
 
+    /// What these accounts played and searched for.
+    func forgetRecents(of accounts: [String]) throws {
+        try transaction {
+            for account in accounts {
+                try run("DELETE FROM recently_played WHERE account = ?", [.text(account)])
+                try run("DELETE FROM recent_search WHERE account = ?", [.text(account)])
+            }
+        }
+    }
+
     func removeRecentlyPlayed(_ id: String, for account: String) throws {
         try run("DELETE FROM recently_played WHERE account = ? AND id = ?", [.text(account), .text(id)])
     }

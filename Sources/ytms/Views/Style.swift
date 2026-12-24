@@ -161,16 +161,6 @@ extension View {
             environment(\.colorScheme, .dark)
         }
     }
-
-    /// The window grows and shrinks from its top right. macOS 15 has no such anchor: there it keeps
-    /// its top left.
-    @ViewBuilder func resizeAnchoredTopTrailing() -> some View {
-        if #available(macOS 26, *) {
-            windowResizeAnchor(.topTrailing)
-        } else {
-            self
-        }
-    }
 }
 
 extension ToolbarContent {

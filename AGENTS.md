@@ -21,6 +21,7 @@ ids, itags), never translate its code.
 ```bash
 swift build                 # compile; the source of truth
 swift test                  # Swift Testing; YTMKit tests run offline against recorded fixtures
+./scripts/test.sh           # the same tests, in processes side by side: under a minute (--fuzz 200: more rounds)
 ./scripts/e2e.sh            # end-to-end tests: launches ytms-e2e.app, an app of its own, on a pretend YouTube Music
 swift run ytms              # launch the app unbundled (no Dock identity; its title bar is an old app's: see package.sh)
 ./scripts/package.sh        # build release + assemble and ad-hoc sign dist/ytms.app (--open to launch)
@@ -69,6 +70,12 @@ swift run ytms              # launch the app unbundled (no Dock identity; its ti
   may read through a sandbox exception (not an app group, so ad-hoc builds work too), and reloads the timelines.
   The buttons are `AudioPlaybackIntent`s in `Sources/WidgetShared`, so they run in the app's process;
   package.sh makes their `Metadata.appintents` with Xcode's `appintentsmetadataprocessor`.
+- **The Google session** goes to YouTube alone and is kept in the Keychain alone. A signed request uses
+  `YouTubeConnection.session` (no disk cache, no cookie store, nothing personal sent on to another host), never
+  `URLSession.shared`: its cache writes the headers to disk. Only pictures use that one. Keychain writes go through
+  `SavedSessions`, which keeps a late answer from putting back a session signed out of.
+- **Hardened runtime:** package.sh signs with it, so no other program can read ytms's memory. `Packaging/App.entitlements`
+  lets JavaScriptCore compile, without which the challenge solver runs several times slower.
 - **No warnings.** Every target treats compiler warnings as errors (Package.swift's `strict`), and lint.sh runs
   SwiftLint `--strict`, so a warning fails `swift build` here and CI's build, test and lint jobs. Fix it where it
   shows up, before committing. Silence one only where the fix is worse, with a comment saying why (Player.swift's

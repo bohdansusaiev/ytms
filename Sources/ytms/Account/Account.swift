@@ -51,13 +51,6 @@ final class Account {
     /// Restricted Mode as requests carry it (Settings › Account): Home reloads on it, as on signing in.
     private(set) var restrictedMode = UserDefaults.standard.bool(forKey: "restrictedMode")
 
-    /// Keychain writes, in order and off the main thread and the request path: a write can wait on
-    /// macOS asking whether ytms may use its own item, and nothing else should wait with it.
-    nonisolated private static let saving = DispatchQueue(label: "ytms.keychain", qos: .utility)
-
-    nonisolated private static func save(_ cookies: String?, as key: String) {
-        saving.async { Keychain.set(cookies, for: key) }
-    }
     @ObservationIgnored private var session: YouTubeSession?
     /// Switching to an account: a newer switch cancels it, so the old account's library never lands on the new one.
     @ObservationIgnored private var activation: Task<Void, Never>?
@@ -71,6 +64,9 @@ final class Account {
     @ObservationIgnored private(set) lazy var saver = PlaylistSaver(account: self)
     /// The last change to each thing in the library, while it's on its way: the next one to it waits (`setInLibrary`).
     @ObservationIgnored var libraryEdits: [ShelfItem.ID: (id: UUID, task: Task<Bool, Never>)] = [:]
+
+    /// Deletes what's kept on this Mac of what these accounts (`recentlyPlayedScope`) searched for and played.
+    @ObservationIgnored var forgetRecents: ([String]) -> Void = { _ in }
 
     init() { DiagnosticLog.shared.setSecrets(accounts.flatMap(\.secrets)) }
 
@@ -99,7 +95,7 @@ final class Account {
     /// already here replaces it.
     func signIn(cookies: String) async {
         let added = SavedAccount(id: UUID().uuidString)
-        Self.save(cookies, as: added.key)
+        SavedSessions.shared.save(cookies, as: added.key)
         accounts.append(added)
         await use(Identity(account: added.id), cookies: cookies)
     }
@@ -119,7 +115,9 @@ final class Account {
         if cookies == nil { cookies = await savedCookies(saved) }
         guard let cookies, !Task.isCancelled else { return }
         let key = saved.key
-        let session = YouTubeSession(cookies: cookies, pageID: identity.pageID) { Account.save($0, as: key) }
+        let session = YouTubeSession(cookies: cookies, pageID: identity.pageID) {
+            SavedSessions.shared.save($0, as: key)
+        }
         self.session = session
         forgetLibrary()
         await ytm.setAuth(session)
@@ -189,14 +187,14 @@ final class Account {
         }
         for twin in twins {
             library.forget(account: twin.id)
-            Self.save(nil, as: twin.key)
+            SavedSessions.shared.forget(twin.key)
         }
         accounts.removeAll { twins.contains($0) }
     }
 
     /// A session Google no longer knows: the account goes, and the alert says so and offers to sign in again.
     private func ended(_ saved: SavedAccount) async {
-        await signOut(saved.id)
+        await signOut(saved.id, forgetsRecents: false)   // it may be back in a minute
         problem = saved.name.isEmpty ? "Your YouTube session ended. Sign in again."
             : "Your YouTube session for \(saved.name) ended. Sign in again."
         sessionEnded = true
@@ -430,9 +428,17 @@ extension Account {
     /// it; "" signed out; nil until that's known (at launch, or signed in but the account not loaded).
     var recentlyPlayedScope: String? {
         guard isSignedIn else { return hasRestored ? "" : nil }
-        guard let info else { return nil }
-        return SHA256.hash(data: Data((info.handle ?? info.name).utf8)).prefix(8)
-            .map { String(format: "%02x", $0) }.joined()
+        return info.map { Self.scope(of: $0.handle ?? $0.name) }
+    }
+
+    private static func scope(of who: String) -> String {
+        SHA256.hash(data: Data(who.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// An account's own and its channels'.
+    private func scopes(of saved: SavedAccount) -> [String] {
+        let names = [saved.handle ?? saved.name] + saved.channels.map { $0.handle ?? $0.name }
+        return names.filter { !$0.isEmpty }.map(Self.scope)
     }
 
     /// Signs out of the account in use.
@@ -441,11 +447,12 @@ extension Account {
     }
 
     /// Forgets an account and its session on this Mac. The one in use: the next one is, or none and ytms is signed
-    /// out.
-    func signOut(_ id: String) async {
+    /// out. What it searched for and played goes too, unless its session only ended.
+    func signOut(_ id: String, forgetsRecents: Bool = true) async {
         guard let gone = accounts.first(where: { $0.id == id }) else { return }
         library.forget(account: id)
-        Self.save(nil, as: gone.key)
+        SavedSessions.shared.forget(gone.key)
+        if forgetsRecents { forgetRecents(scopes(of: gone)) }
         accounts.removeAll { $0.id == id }
         guard identity?.account == id else { return }
         if let next = accounts.first { return await use(Identity(account: next.id)) }

@@ -28,12 +28,12 @@ public actor YTMClient {
     let visitors: VisitorStore?
 
     /// - Parameters:
-    ///   - session: what every request goes through; cookies are never stored or sent by it.
+    ///   - session: what every request goes through; it stores no cookies and no answers.
     ///   - hl, gl: language and country of titles and results.
     ///   - timeZone: sent as the web client does (YouTube Music uses it for "today" and history).
     ///   - restrictedMode: YouTube's Restricted Mode, which leaves explicit songs out.
     ///   - visitors: keeps the anonymous visitor ID between launches; without it each launch asks for one.
-    public init(session: URLSession = .shared, hl: String = "en", gl: String = "US",
+    public init(session: URLSession = YouTubeConnection.session, hl: String = "en", gl: String = "US",
                 timeZone: TimeZone = .current, restrictedMode: Bool = false, auth: (any InnerTubeAuth)? = nil,
                 visitors: VisitorStore? = nil) {
         self.session = session

@@ -44,6 +44,27 @@ struct PlayheadTests {
         #expect(player.duration == 777)
     }
 
+    /// With no window in view the clock is said once a second, not ten times, and is still right when it's asked.
+    @Test func theClockIsSaidLessWhileNobodyLooks() async throws {
+        let file = try silence(seconds: 20)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let player = makePlayer(file)
+        var said = [true: 0, false: 0]
+        for seen in [true, false] {
+            player.isSeen = { seen }
+            player.play([song("a", 20)])
+            try await wait { player.position > 0.3 }
+            let watching = Task { await observeChanges { player.position } _: { _ in said[seen, default: 0] += 1 } }
+            let from = player.position
+            try await wait { player.position > from + 2 }
+            watching.cancel()
+            #expect(player.position - from < 2.5, "asked, it's right")
+        }
+        player.togglePlay()
+        #expect(said[true, default: 0] >= 12)
+        #expect((1...4).contains(said[false, default: 0]))
+    }
+
     private func wait(for done: () -> Bool) async throws {
         for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(50)) }
     }

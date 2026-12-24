@@ -142,7 +142,8 @@ actor ChallengeSolver {
     }
 
     /// Run EJS on the player script; its output is the preprocessed player.
-    /// ponytail: blocks a pool thread for the ~3 s this takes, once per player version.
+    /// Blocks a pool thread for as long as this takes, once per player version: about 3 s when JavaScriptCore can't
+    /// compile (Packaging/App.entitlements).
     static func preprocess(_ player: String) throws -> String {
         guard let lib = resource("yt.solver.lib.min"), let core = resource("yt.solver.core.min") else {
             throw failure("solver scripts missing from the bundle")

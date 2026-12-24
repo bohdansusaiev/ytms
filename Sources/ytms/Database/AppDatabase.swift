@@ -11,6 +11,9 @@ final class AppDatabase {
 
     struct Failure: Error, CustomStringConvertible {
         let description: String
+        var code: Int32 = SQLITE_ERROR
+        /// The file is no database, or a broken one: no later launch would open it either.
+        var isDamage: Bool { [SQLITE_CORRUPT, SQLITE_NOTADB].contains(code & 0xFF) }
     }
 
     nonisolated static let file = URL.applicationSupportDirectory.appending(path: "ytms/ytms.sqlite")
@@ -33,8 +36,26 @@ final class AppDatabase {
         db = handle
         // A debug build and the installed app can share the file: wait for the other's write, don't fail.
         sqlite3_busy_timeout(db, 1000)
-        try exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL")
-        try migrate()
+        do {
+            try exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL")
+            try migrate()
+        } catch {
+            sqlite3_close(db)
+            throw error
+        }
+    }
+
+    /// The database at `file`; one that's damaged is put aside, and a new one takes its place.
+    static func open(_ file: URL) throws -> AppDatabase {
+        do { return try AppDatabase(at: file) } catch let failure as Failure where failure.isDamage {
+            devLog("database: damaged, starting a new one: \(failure)")
+            let path = file.path(percentEncoded: false), aside = path + ".damaged"
+            for end in ["", "-wal", "-shm"] {   // the new one mustn't read the old one's
+                try? FileManager.default.removeItem(atPath: aside + end)
+                try? FileManager.default.moveItem(atPath: path + end, toPath: aside + end)
+            }
+            return try AppDatabase(at: file)
+        }
     }
 
     // MARK: - Schema
@@ -149,7 +170,9 @@ final class AppDatabase {
         }
     }
 
-    private func failure() -> Failure { Failure(description: String(cString: sqlite3_errmsg(db))) }
+    private func failure() -> Failure {
+        Failure(description: String(cString: sqlite3_errmsg(db)), code: sqlite3_errcode(db))
+    }
 
     /// SQLite copies the text before the call returns.
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)

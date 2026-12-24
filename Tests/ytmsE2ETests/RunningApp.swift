@@ -22,8 +22,8 @@ import Testing
             // The harness starts with the window.
             try await waitUntil("its window opens") { (try? await ytms.state()) != nil }
             try await ytms.call("control", ["action": "volume", "level": 0])
-            // The harness can answer a moment before macOS has the window on screen.
-            try await waitUntil("its window is on screen") { !ytms.windows.isEmpty }
+            // The harness can answer a moment before macOS has the window.
+            try await waitUntil("macOS has its window") { !ytms.windows.isEmpty }
             #expect(ytms.windows.allSatisfy { $0.level < 0 }, "over the person's windows")
             result = .success(try await body(ytms))
         } catch {
@@ -185,10 +185,12 @@ import Testing
 
     /// Its windows on screen as macOS lists them; a level below 0 is behind every ordinary window.
     var windows: [(frame: CGRect, level: Int)] {
-        let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+        // In every Space: with an app in full screen, the person is in another than the window opens in.
+        let all = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[CFString: Any]] ?? []
         return all.filter { $0[kCGWindowOwnerPID] as? pid_t == pid }.compactMap { window in
             guard let bounds = window[kCGWindowBounds] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds),
-                  let level = window[kCGWindowLayer] as? Int else { return nil }
+                  let level = window[kCGWindowLayer] as? Int,
+                  frame.width >= 600, frame.height >= 400 else { return nil }   // not what AppKit keeps out of sight
             return (frame, level)
         }
     }

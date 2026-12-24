@@ -2,6 +2,7 @@
 import AppKit
 import os
 import SwiftUI
+import YTMKit
 
 /// ytms-e2e, the debug build the end-to-end tests launch (Tests/ytmsE2ETests, `package.sh --e2e`). It keeps apart from
 /// the ytms and ytms-dev on the same Mac: its data is in a home the tests give it (`CFFIXED_USER_HOME`), it leaves the
@@ -28,6 +29,7 @@ final class E2E: URLProtocol, @unchecked Sendable {
             exit(1)
         }
         URLProtocol.registerClass(E2E.self)
+        YouTubeConnection.pretend = [E2E.self]
         // If it's brought to the front all the same it goes at once, and leaves word for the tests (RunningApp.with).
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
                                                queue: nil) { _ in

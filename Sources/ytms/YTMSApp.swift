@@ -26,7 +26,7 @@ struct YTMSApp: App {
         #if DEBUG
         E2E.start()
         #endif
-        do { return try AppDatabase(at: AppDatabase.file) } catch {
+        do { return try AppDatabase.open(AppDatabase.file) } catch {
             devLog("database: \(error)")
             return nil
         }
@@ -70,7 +70,7 @@ struct YTMSApp: App {
         #endif
         // Artwork comes through AsyncImage → URLSession.shared; give it room to stay cached.
         // On disk: in memory, `Covers` has them decoded.
-        URLCache.shared = URLCache(memoryCapacity: 8 << 20, diskCapacity: 512 << 20)
+        URLCache.shared = CoverCache.make()
         let downloads = Downloads()
         _downloads = State(initialValue: downloads)
         let player = Player(resolve: { try await YTMSApp.stream($0, downloads: downloads) },
@@ -84,6 +84,10 @@ struct YTMSApp: App {
             }
             player.recent.load(from: database)
             account.searches.load(from: database)
+            account.forgetRecents = { accounts in
+                for account in accounts { UserDefaults.standard.removeObject(forKey: "recentPlaylists." + account) }
+                do { try database.forgetRecents(of: accounts) } catch { devLog("database: couldn't forget: \(error)") }
+            }
             let saver = QueueSaver(player: player, database: database)
             saver.start()
             _queueSaver = State(initialValue: saver)

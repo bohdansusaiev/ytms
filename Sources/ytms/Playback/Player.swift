@@ -32,7 +32,21 @@ final class Player {
     private(set) var queue: [QueueItem] = []
     private(set) var index: Int?
     private(set) var isPlaying = false
-    private(set) var position: Double = 0
+    /// Said ten times a second while ytms can be seen, else once: every view that shows it would be drawn again, for
+    /// nobody. Read, it's always right.
+    private(set) var position: Double {
+        get {
+            access(keyPath: \.position)
+            return clock
+        }
+        set {
+            withMutation(keyPath: \.position) { clock = newValue }
+            shownClock = newValue
+        }
+    }
+    @ObservationIgnored private var clock = 0.0
+    @ObservationIgnored private var shownClock = 0.0
+    @ObservationIgnored var isSeen: () -> Bool = { WindowsInView.any }
     /// Each deck's seeks not yet done: until they are, its clock still tells the old time, which would pull the
     /// playhead back from where it was let go, then forward again. They go with the deck's player (`install`):
     /// one let go of mid-seek may never say it's done, and the clock would be ignored from then on.
@@ -211,6 +225,7 @@ extension Player {
         if !isPlaying, isExpired(deck: active) { return start(index ?? i, at: position) }
         isPlaying.toggle()
         isPaused = !isPlaying
+        position = clock   // as it stopped, if nobody was looking
         if isPlaying { decks[active].play() } else { decks[active].pause() }
         publishNowPlaying()
     }
@@ -386,7 +401,7 @@ extension Player {
 
     private func tick(deck n: Int, at time: CMTime) {
         guard n == active, seeking[n] == 0, let item = decks[n].currentItem else { return }
-        position = time.seconds
+        play(on: time.seconds)
         reportIfDue(deck: n)
         // Away from where it was put, so it's heard.
         let isHeard = askedAt.map { abs(position - $0.position) > 0.05 } ?? (position > 0)
@@ -413,6 +428,11 @@ extension Player {
               Crossfade.length(reason: .natural, settings: fadeSettings, sameAlbum: sameAlbum) != nil
         else { return }
         crossfade(to: ready, length: max(0.1, left), isNatural: true)
+    }
+
+    /// The clock has moved on by itself.
+    private func play(on seconds: Double) {
+        if abs(seconds - shownClock) >= 1 || isSeen() { position = seconds } else { clock = seconds }
     }
 
     /// Nil until it's known.

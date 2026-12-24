@@ -26,7 +26,8 @@ public actor YouTubeSession: InnerTubeAuth {
     ///   - authUser: which signed-in Google account (`X-Goog-AuthUser`), 0 for the first.
     ///   - pageID: a brand channel to act as (`X-Goog-PageId`); nil for the account's own.
     ///   - onCookiesChanged: the new full header, whenever `Set-Cookie` or rotation changes it.
-    public init(cookies: String, authUser: Int = 0, pageID: String? = nil, session: URLSession = .shared,
+    public init(cookies: String, authUser: Int = 0, pageID: String? = nil,
+                session: URLSession = YouTubeConnection.session,
                 onCookiesChanged: @escaping @Sendable (String) -> Void) {
         self.jar = Self.parse(cookies)
         self.authUser = authUser
