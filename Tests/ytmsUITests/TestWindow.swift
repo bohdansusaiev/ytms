@@ -8,7 +8,9 @@ import Testing
 /// Every test with a window, one after another: they share the process's settings and `FakeYouTube`.
 @MainActor @Suite(.serialized) struct WindowTests {
     /// And one run after another on one Mac, whichever folder it's from: they'd share the settings and the account's files.
-    private static let turn = flock(open(NSTemporaryDirectory() + "ytms-ui-tests.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX)
+    /// Runs with homes of their own (`CFFIXED_USER_HOME`) share neither, and go side by side.
+    private static let turn = flock(open(folder + "/ytms-ui-tests.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX)
+    private static let folder = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? NSTemporaryDirectory()
 
     init() { _ = Self.turn }
 }

@@ -23,7 +23,7 @@ extension WindowTests {
         var fuzz = Fuzz(seed: seed)
         let library = FakeYouTube.Library(&fuzz)
         let bars = fuzz.chance(75) ? NSScroller.Style.legacy : .overlay
-        let size = NSSize(width: fuzz.int(980...1900), height: fuzz.int(600...1200))
+        let size = NSSize(width: fuzz.int(880...1900), height: fuzz.int(600...1200))
         try await TestWindow.with(library, size: size, scrollBars: bars, animates: fuzz.chance(50),
                                   player: fuzz.pick(PlayerStyle.allCases)) { ytms in
             if fuzz.chance(30) { try await ytms.ask(["upNext": true]) }
