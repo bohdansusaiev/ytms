@@ -3,10 +3,11 @@ import SwiftUI
 import YTMKit
 
 /// Songs as a table: Title (with the cover), Artist, Album, Time, and a "…" menu on hover. An album's is
-/// numbered instead: #, Title, Time. Rows are chosen as in Finder and Music (`RowSelection`), in the Mac's own
-/// selection colour; ⌘A chooses them all and Escape none. A double-click or Return plays; a song menu and ⇧⌘S
-/// act on every row chosen. On the account's own playlist (`shaping`) each row has a handle: rows drag to a new
-/// place, several at once, ⌥⌘↑ and ⌥⌘↓ move them, and ⌫ takes them out.
+/// numbered instead: #, Title, Time. A click plays the song and chooses its row, which stays with the music as it
+/// goes on to the next. ⌘- and ⇧-click choose without playing (`RowSelection`), in the Mac's own selection colour;
+/// ⌘A chooses them all and Escape none. Return plays; a song menu and ⇧⌘S act on every row chosen. On the
+/// account's own playlist (`shaping`) each row has a handle: rows drag to a new place, several at once, ⌥⌘↑ and
+/// ⌥⌘↓ move them, and ⌫ takes them out.
 struct SongTable: View {
     let tracks: [Track]
     let source: String
@@ -42,7 +43,13 @@ struct SongTable: View {
         return (handles ? [.fixed(14)] : []) + cells + (likes ? [.fixed(44)] : []) + [.fixed(76)]
     }
 
-    private var rowHeight: CGFloat { numbered ? 38 : 46 }
+    /// Room for a cover of `coverSize`; an album's rows have none.
+    static func rowHeight(numbered: Bool) -> CGFloat { numbered ? 44 : 54 }
+    static let coverSize: CGFloat = 40
+    /// A point over the Mac's 13, for reading a long list from further off.
+    static let textSize: CGFloat = 14
+
+    private var rowHeight: CGFloat { Self.rowHeight(numbered: numbered) }
 
     private var albums: Bool { tracks.contains { $0.album != nil } }
 
@@ -106,6 +113,9 @@ struct SongTable: View {
             }
             pointer.row = lines[Int(at.y / rowHeight)]?.id
         }
+        .onChange(of: player.current?.videoID) { old, new in
+            selection.follow(from: old, to: new, in: rows.map { ($0.id, $0.track.videoID) })
+        }
         .onAppear { pointer.start(pick) }
         .onDisappear { pointer.stop() }
     }
@@ -146,14 +156,15 @@ struct SongTable: View {
         .accessibilityHidden(true)
     }
 
-    /// The modifier keys say how the click chooses; the second click of a double-click plays the row too.
+    /// The modifier keys say how the click chooses; one without them plays the row. The second click of a double-click
+    /// does nothing more: it would pause the song the first one started.
     private func click(_ row: SongRow, in rows: [SongRow]) {
         let keys = NSEvent.modifierFlags
         let command = keys.contains(.command), shift = keys.contains(.shift)
         hasFocus = true
         selection.click(row.id, command: command, shift: shift, in: rows.map(\.id))
         guard !command, !shift else { return }
-        if (NSApp.currentEvent?.clickCount ?? 1) >= 2 { play(row.track) } else { player.expect(row.track.videoID) }
+        if (NSApp.currentEvent?.clickCount ?? 1) < 2 { play(row.track) }
     }
 
     /// A right-click on a row not chosen.

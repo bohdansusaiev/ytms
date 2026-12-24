@@ -61,10 +61,10 @@ struct SongTableRow: View {
                     titleCell(title(isCurrent))
                 } else {
                     titleCell(HStack(spacing: 10) {
-                        ArtworkView(url: track.thumbnails.url(atLeast: 64), size: .row)
-                            .frame(width: 32, height: 32)
+                        ArtworkView(url: track.thumbnails.url(atLeast: 80), size: .row)
+                            .frame(width: SongTable.coverSize, height: SongTable.coverSize)
                             .playingBars(isCurrent, isPlaying: player.isPlaying)
-                            .clipShape(.rect(cornerRadius: 4))
+                            .clipShape(.rect(cornerRadius: 5))
                         title(isCurrent)
                     })
                     artistLinks.foregroundStyle(.secondary)
@@ -98,8 +98,9 @@ struct SongTableRow: View {
                 Color.clear.frame(width: 24)
             }
         }
+        .font(.system(size: SongTable.textSize))
         .padding(.horizontal, 10)
-        .frame(height: number == nil ? 46 : 38)
+        .frame(height: SongTable.rowHeight(numbered: number != nil))
         .foregroundStyle(isSelected && isEmphasized ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .background(background(isCurrent), in: .rect(cornerRadius: 7))
         .contentShape(.rect)
@@ -175,7 +176,7 @@ struct SongTableRow: View {
         }
     }
 
-    /// The title, for VoiceOver: a button that plays the song (as a double-click does), Select to choose the row
+    /// The title, for VoiceOver: a button that plays the song (as a click does), Select to choose the row
     /// or not, and whether it is.
     private func titleCell(_ content: some View) -> some View {
         content

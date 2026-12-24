@@ -70,6 +70,8 @@ right.
   has the same menu everywhere: `SongMenu`, in its order.
 - **Keys**: a common action has a shortcut, in the menu bar too. Escape closes or clears the nearest thing and nothing
   more. Return does what the highlighted thing would do on a click.
+- **A click on a song plays it**, in every list. In a `SongTable` its row is chosen too, and that goes on with the music;
+  ⌘- and ⇧-click choose rows without playing.
 - **Nothing moves under the person**: results that come in late don't push what's being read, and clearing a field
   doesn't leave the page.
 - **Remember choices about the view** (a sort, a grouping) between visits.

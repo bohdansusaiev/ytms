@@ -63,6 +63,30 @@ struct RowSelectionTests {
         #expect(chosen.ids == ["d"])
     }
 
+    /// Next: the row chosen goes on with the music, to the nearest one with the new song; to none if it isn't here.
+    @Test func theRowThatPlaysStaysChosen() {
+        let rows = zip(["a", "b", "c", "d", "e"], ["one", "two", "one", "three", "two"]).map { (id: $0, song: $1) }
+        var chosen = RowSelection<String>()
+        chosen.click("c")
+        chosen.follow(from: "one", to: "two", in: rows)
+        #expect(chosen.ids == ["b"])
+        chosen.follow(from: "two", to: "one", in: rows)
+        #expect(chosen.ids == ["c"], "the one below, of two as near")
+        chosen.follow(from: "one", to: "elsewhere", in: rows)
+        #expect(chosen.isEmpty)
+    }
+
+    @Test func rowsChosenForSomethingElseStay() {
+        let rows = zip(["a", "b", "c"], ["one", "two", "three"]).map { (id: $0, song: $1) }
+        var chosen = RowSelection<String>()
+        chosen.pick("c")   // a right-click, while the first plays
+        chosen.follow(from: "one", to: "two", in: rows)
+        #expect(chosen.ids == ["c"])
+        chosen.selectAll(["a", "b", "c"])
+        chosen.follow(from: "one", to: "two", in: rows)
+        #expect(chosen.ids == ["a", "b", "c"])
+    }
+
     /// A playlist's row is its entry, which stays with the song as it moves. Elsewhere rows are told apart by place
     /// and song: the same song twice is two rows, and a row's id survives the list loading more below it.
     @Test func rowsWithTheSameSong() {

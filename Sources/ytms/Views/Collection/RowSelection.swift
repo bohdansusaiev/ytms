@@ -33,6 +33,18 @@ struct RowSelection<ID: Hashable>: Equatable {
         anchor = id
     }
 
+    /// The song that plays has changed: where its row alone was chosen, the new song's is now, the nearest of `rows`
+    /// that has it, or none is. Rows chosen for something else stay.
+    mutating func follow<Song: Equatable>(from old: Song?, to new: Song?, in rows: [(id: ID, song: Song)]) {
+        guard let old, let new, ids.count == 1, let from = rows.firstIndex(where: { ids.contains($0.id) }),
+              rows[from].song == old else { return }
+        let next = rows.indices.filter { rows[$0].song == new }
+            .min { (abs($0 - from), -$0) < (abs($1 - from), -$1) }   // twice as near: the one below, as Next goes
+        guard let next else { return clear() }
+        ids = [rows[next].id]
+        anchor = rows[next].id
+    }
+
     mutating func selectAll(_ order: [ID]) {
         ids = Set(order)
         if anchor == nil { anchor = order.first }
