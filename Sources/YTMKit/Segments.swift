@@ -64,7 +64,7 @@ extension YTMClient {
         let segment = opus.segments[index]
         let end = segment.offset + segment.size
         var data = Data()
-        if let start = stream.start, Int64(start.count) > segment.offset {   // here since the song was found, or most of it
+        if let start = stream.start, Int64(start.count) > segment.offset {   // here already, or most of it
             data = start.subdata(in: Int(segment.offset)..<Int(min(end, Int64(start.count))))
         }
         if Int64(data.count) < segment.size {

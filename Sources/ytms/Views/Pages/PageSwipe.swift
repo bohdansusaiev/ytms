@@ -98,9 +98,9 @@ private final class SwipeAreaView: NSView {
               intent.isSwipe(began: event.phase.contains(.began), across: event.scrollingDeltaX,
                              along: event.scrollingDeltaY, canGoBack: canGoBack, canGoForward: canGoForward),
               !scrollsAcross(under: event) else { return false }
-        event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount],
-                              dampenAmountThresholdMin: canGoForward ? -1 : 0, max: canGoBack ? 1 : 0) {
-            [weak self] amount, phase, isComplete, _ in
+        let least: CGFloat = canGoForward ? -1 : 0, most: CGFloat = canGoBack ? 1 : 0
+        event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: least,
+                              max: most) { [weak self] amount, phase, isComplete, _ in
             MainActor.assumeIsolated {
                 self?.moved(isComplete ? 0 : amount)
                 if phase == .ended, amount != 0 { self?.go(amount > 0) }

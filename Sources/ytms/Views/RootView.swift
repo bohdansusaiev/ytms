@@ -351,7 +351,9 @@ private extension RootView {
     }
 
     /// Whose place it is: each search is a page of its own.
-    private func placeID(_ page: SidebarItem) -> AnyHashable { [page, page == .search ? submittedQuery : ""] as [AnyHashable] }
+    private func placeID(_ page: SidebarItem) -> AnyHashable {
+        [page, page == .search ? submittedQuery : ""] as [AnyHashable]
+    }
 
     /// Which page shows, and what builds it anew in place (`page`'s ids).
     var pageIdentity: [AnyHashable] { [selection, account.homeOwner] }

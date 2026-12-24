@@ -204,6 +204,7 @@ struct YTMSApp: App {
         async let loadingDownloads: Void = downloads.load()   // offline, it's all there is to play
         await account.restore()
         await loadingDownloads
+        if !player.isPlaying, let song = player.current { player.expect(song.videoID) }
         await downloads.refreshPlaylists()
         Task(priority: .utility) { await downloads.repairArtists() }
     }

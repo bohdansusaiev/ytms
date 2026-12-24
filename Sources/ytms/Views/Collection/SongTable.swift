@@ -152,7 +152,8 @@ struct SongTable: View {
         let command = keys.contains(.command), shift = keys.contains(.shift)
         hasFocus = true
         selection.click(row.id, command: command, shift: shift, in: rows.map(\.id))
-        if !command, !shift, (NSApp.currentEvent?.clickCount ?? 1) >= 2 { play(row.track) }
+        guard !command, !shift else { return }
+        if (NSApp.currentEvent?.clickCount ?? 1) >= 2 { play(row.track) } else { player.expect(row.track.videoID) }
     }
 
     /// A right-click on a row not chosen.

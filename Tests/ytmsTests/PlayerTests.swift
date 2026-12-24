@@ -66,6 +66,42 @@ struct PlayerTests {
         #expect(player.index == 1)
     }
 
+    /// Chosen in a list, a song is on its way before the click that plays it; that click doesn't ask again.
+    @Test func aSongThatsExpectedIsFoundOnce() async throws {
+        let asked = Mutex<[String]>([])
+        let file = try await silence(seconds: 60)
+        let player = Player(resolve: { id in
+            asked.withLock { $0.append(id) }
+            return .local(file, duration: 60, loudnessDb: nil)
+        })
+        player.expect("a")
+        player.expect("a")
+        try await wait { asked.withLock(\.count) == 1 }
+        #expect(!player.isPlaying && player.current == nil)
+        player.play([song("a")])
+        try await hears("a", player)
+        player.expect("a")   // it's playing
+        #expect(asked.withLock(\.self) == ["a"])
+        player.play([song("b")])
+        try await hears("b", player)
+        #expect(asked.withLock(\.self) == ["a", "b"])
+    }
+
+    /// Offline when it was chosen: Play tries again.
+    @Test func aSongExpectedInVainIsAskedForAgain() async throws {
+        let asked = Mutex(0)
+        let file = try await silence(seconds: 60)
+        let player = Player(resolve: { _ in
+            let times = asked.withLock { $0 += 1; return $0 }
+            if times == 1 { throw URLError(.notConnectedToInternet) }
+            return .local(file, duration: 60, loudnessDb: nil)
+        })
+        player.expect("a")
+        try await wait { asked.withLock(\.self) == 1 }
+        player.play([song("a")])
+        try await hears("a", player)
+    }
+
     @Test func nextWhileASongIsLoading() async throws {
         let player = try await makePlayer(["a": 9, "b": 8, "c": 7], wait: ["a": 300])
         player.play(["a", "b"].map(song))

@@ -117,13 +117,15 @@ final class Player {
     /// That song: a new queue can have it elsewhere.
     @ObservationIgnored private var readySong: String?
     @ObservationIgnored private var preparing: Task<Void, Never>?
+    /// A song that may be played any moment, its stream on its way (`expect`).
+    @ObservationIgnored private var expected: (videoID: String, stream: Task<ResolvedStream, any Error>)?
     @ObservationIgnored private var fading: Task<Void, Never>?
     /// Bumped on every jump, so a stream that resolves late for an old song is dropped, and Autoplay's songs don't
     /// bring another jump.
     @ObservationIgnored private var generation = 0 { didSet { resumeAfterTopUp = false } }
     @ObservationIgnored private var unshuffled: [QueueItem] = []
-    /// When the current song was asked for, until it's heard (for the dev log's timings).
-    @ObservationIgnored private var askedAt: Date?
+    /// When the current song was asked for, and from where, until it's heard.
+    @ObservationIgnored private var askedAt: (time: Date, position: Double)?
     /// The current song isn't loaded (it's from the last launch, the queue ended on it, or it wouldn't load): Play
     /// loads it, from where the playhead is.
     @ObservationIgnored private var needsLoad = false
@@ -307,13 +309,13 @@ extension Player {
         isPlaying = !isPaused
         publishNowPlaying()
         let asked = Date.now
-        askedAt = asked
+        askedAt = (asked, seconds)
         let song = queue[i].logged
         devLog("start \(song)")
         Task { [weak self] in
             guard let self else { return }
             do {
-                let stream = try await self.resolve(videoID)
+                let stream = try await self.takeExpected(videoID)
                 guard gen == self.generation else { return }
                 devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
                 self.passedOver = 0
@@ -347,6 +349,28 @@ extension Player {
         }
     }
 
+    /// This song may be played any moment (it's chosen in a list, or the last launch left off on it): its stream is
+    /// found now, so that Play only has to load it. One at a time, and each only once: nobody else asks for it.
+    func expect(_ videoID: String) {
+        guard expected?.videoID != videoID, needsLoad || current?.videoID != videoID,
+              ready == nil || readySong != videoID else { return }
+        expected?.stream.cancel()
+        expected = (videoID, Task { [resolve] in try await resolve(videoID) })
+    }
+
+    /// The song's stream: the one expected, unless it failed or has run out since.
+    private func takeExpected(_ videoID: String) async throws -> ResolvedStream {
+        let early = expected
+        expected = nil
+        if let early, early.videoID == videoID {
+            if let stream = try? await early.stream.value,
+               stream.expiresAt.map({ $0 > .now.addingTimeInterval(30) }) ?? true { return stream }
+        } else {
+            early?.stream.cancel()
+        }
+        return try await resolve(videoID)
+    }
+
     /// YouTube won't play this song, whatever comes of the others. Not so offline, or signed out.
     private static func isRefusal(_ error: any Error) -> Bool {
         switch error {
@@ -363,10 +387,12 @@ extension Player {
     private func tick(deck n: Int, at time: CMTime) {
         guard n == active, seeking[n] == 0, let item = decks[n].currentItem else { return }
         position = time.seconds
-        if position > 0, item.preferredForwardBufferDuration > 0 { item.preferredForwardBufferDuration = 0 }
         reportIfDue(deck: n)
-        if let askedAt, position > 0 {
-            devLog(String(format: "playing after %.2fs", Date.now.timeIntervalSince(askedAt)))
+        // Away from where it was put, so it's heard.
+        let isHeard = askedAt.map { abs(position - $0.position) > 0.05 } ?? (position > 0)
+        if isHeard, item.preferredForwardBufferDuration > 0 { item.preferredForwardBufferDuration = 0 }
+        if isHeard, let askedAt {
+            devLog(String(format: "playing after %.2fs", Date.now.timeIntervalSince(askedAt.time)))
             self.askedAt = nil
             if let was = OutputBuffer.lengthen() { devLog("audio cycle \(was) → \(OutputBuffer.frames) frames") }
         }

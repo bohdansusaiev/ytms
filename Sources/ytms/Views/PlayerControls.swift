@@ -343,9 +343,8 @@ struct ArtworkView: View {
 
     var body: some View {
         let source = url?.unboxed
-        let _ = arrived
-        // A cover already decoded shows at once, without a frame of placeholder.
-        let image = source.flatMap { held.image($0, size) }
+        // A cover already decoded shows at once, without a frame of placeholder; one that arrives draws this again.
+        let image = source.flatMap { [arrived] in _ = arrived; return held.image($0, size) }
         Group {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()

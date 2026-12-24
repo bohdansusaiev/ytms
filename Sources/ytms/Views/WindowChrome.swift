@@ -59,7 +59,9 @@ struct Sidebar: View {
                                     .padding(.trailing, 8)
                             }
                         PlaylistsHeading(newPlaylist: newPlaylist)
-                        if account.playlists.isEmpty && (account.isLoadingLibrary || account.isSigningBackIn) { PlaylistRowsLoading() }
+                        if account.playlists.isEmpty, account.isLoadingLibrary || account.isSigningBackIn {
+                            PlaylistRowsLoading()
+                        }
                         LazyVStack(alignment: .leading, spacing: 2) {
                             ForEach(account.playlists, id: \.browseID) { playlist in
                                 if renaming == playlist.browseID {

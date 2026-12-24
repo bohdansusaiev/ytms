@@ -136,6 +136,15 @@ extension YTMClient {
             hls.isLive = true
             return hls
         }
+        // Whether files are cut off is asked while the Opus file's start is read, not after.
+        var opus = opus
+        if opus, let hls, cutOff[client.name] == nil, let probed = Self.fileStream(player, itag: 251) {
+            async let opusFile = opusStream(player)
+            async let refused = isCutOff(probed, client: client)
+            if let file = await opusFile { return await refused ? hls : file }
+            if await refused { cutOff[client.name] = nil }   // the Opus file only: the AAC file is asked about itself
+            opus = false
+        }
         let opusFile = opus ? await opusStream(player) : nil
         guard let file = opusFile ?? Self.fileStream(player) else {
             guard let hls else { throw YTMError.noAudioStream }
@@ -146,7 +155,8 @@ extension YTMClient {
     }
 
     /// itag 251 with its playlist, read from the WebM file's header and index (its first few hundred
-    /// bytes) and its first ten seconds or so, in one request: it's what plays next. Nil where the song has no Opus or its header won't read, and AAC plays.
+    /// bytes) and its first ten seconds or so, in one request: it's what plays next. Nil where the song has no Opus
+    /// or its header won't read, and AAC plays.
     func opusStream(_ player: JSON) async -> ResolvedStream? {
         guard let f = Self.audioFormat(player, itag: 251), let url = URL(string: f["url"].string ?? ""),
               let length = f["contentLength"].string.flatMap({ Int64($0) }),
@@ -208,8 +218,8 @@ extension YTMClient {
     // MARK: Reading the player response
 
     /// itag 140 (AAC-LC 128 kbps in MP4) with a plain URL.
-    static func fileStream(_ player: JSON) -> ResolvedStream? {
-        guard let f = audioFormat(player, itag: 140), let url = URL(string: f["url"].string ?? "") else { return nil }
+    static func fileStream(_ player: JSON, itag: Int = 140) -> ResolvedStream? {
+        guard let f = audioFormat(player, itag: itag), let url = URL(string: f["url"].string ?? "") else { return nil }
         return fileStream(f, url: url, player: player)
     }
 
