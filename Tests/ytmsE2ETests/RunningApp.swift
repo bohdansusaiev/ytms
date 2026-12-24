@@ -22,7 +22,9 @@ import Testing
             // The harness starts with the window.
             try await waitUntil("its window opens") { (try? await ytms.state()) != nil }
             try await ytms.call("control", ["action": "volume", "level": 0])
-            #expect(!ytms.windows.isEmpty && ytms.windows.allSatisfy { $0.level < 0 }, "over the person's windows")
+            // The harness can answer a moment before macOS has the window on screen.
+            try await waitUntil("its window is on screen") { !ytms.windows.isEmpty }
+            #expect(ytms.windows.allSatisfy { $0.level < 0 }, "over the person's windows")
             result = .success(try await body(ytms))
         } catch {
             result = .failure(error)
