@@ -226,7 +226,7 @@ struct CardView: View {
     }
 }
 
-/// Lifts a card a little under the pointer, with a springy settle.
+/// Lifts a card a little under the pointer, settling softly.
 struct CardHover: ViewModifier {
     var isOn = true
     @State private var hovering = false
@@ -240,7 +240,7 @@ struct CardHover: ViewModifier {
             .contentShape(.rect)
             .scaleEffect(lifted ? 1.025 : 1)
             .offset(y: lifted ? -3 : 0)
-            .animation(.spring(duration: 0.45, bounce: 0.4), value: hovering)
+            .animation(.snappy(duration: 0.35), value: hovering)
             .onRestingHover { hovering = $0 }
     }
 }
@@ -412,7 +412,7 @@ struct ShelfView: View {
         if let fullList = shelf.fullList {
             page?.wrappedValue = .collection(fullList)
         } else {
-            withAnimation(.smooth) { unfolding = unfolding == .open ? .closed : .open }
+            withMotion { unfolding = unfolding == .open ? .closed : .open }
         }
     }
 

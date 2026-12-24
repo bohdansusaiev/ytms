@@ -247,7 +247,7 @@ struct SearchView: View {
                 }
                 if let seeAll, leadsOn {
                     SearchSeeAllCard(title: seeAllTitle, isArtist: isArtistGrid) {
-                        withAnimation(.smooth) { context = seeAll }
+                        withMotion { context = seeAll }
                     }
                 }
             }
@@ -290,7 +290,7 @@ private extension SearchView {
     }
 
     func seeAllLink(title: String, target: SearchContext) -> some View {
-        Button("See all") { withAnimation(.smooth) { context = target } }
+        Button("See all") { withMotion { context = target } }
             .buttonStyle(.plain)
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -298,7 +298,7 @@ private extension SearchView {
     }
 
     func togglePreview(_ scope: SearchScope) {
-        withAnimation(.smooth) {
+        withMotion {
             if expandedPreviews.remove(scope) != nil { return }
             expandedPreviews.insert(scope)
         }
@@ -307,10 +307,10 @@ private extension SearchView {
     func toggleGroup(_ group: SearchHitGroup) {
         let kind = group.kind
         if expandedGroups.contains(kind) {
-            withAnimation(.smooth) { _ = expandedGroups.remove(kind) }
+            withMotion { _ = expandedGroups.remove(kind) }
             return
         }
-        withAnimation(.smooth) { _ = expandedGroups.insert(kind) }
+        withMotion { _ = expandedGroups.insert(kind) }
         guard expandedData[kind] == nil, !loadingGroups.contains(kind) else { return }
         loadingGroups.insert(kind)
         let currentQuery = query
@@ -348,11 +348,11 @@ private extension SearchView {
                 nextPage = try await ytm.search(continuation: token)
             }
             guard !Task.isCancelled else { return }
-            withAnimation(.smooth) { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: hasMore) }
+            withMotion { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: hasMore) }
         } catch {
             if !Task.isCancelled {
                 // What came shows, and See all leads to the page that says what's wrong and tries again.
-                withAnimation(.smooth) { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: true) }
+                withMotion { expandedData[kind] = ExpandedGroup(hits: merged, hasMore: true) }
             }
         }
     }

@@ -99,7 +99,7 @@ struct ArtistVideos: View {
         if let all = shelf.fullList {
             page?.wrappedValue = .collection(all)
         } else {
-            withAnimation(.smooth) { isOpen.toggle() }
+            withMotion { isOpen.toggle() }
         }
     }
 

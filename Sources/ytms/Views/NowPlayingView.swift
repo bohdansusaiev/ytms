@@ -172,7 +172,7 @@ struct NowPlayingView: View {
                 ForEach(NowPlayingTab.allCases) { item in
                     let selected = showsPanel && tab == item
                     Button {
-                        withAnimation(.spring(duration: 0.35, bounce: 0.15)) {
+                        withMotion(.snappy(duration: 0.35)) {
                             if selected {
                                 showsPanel = false
                             } else {

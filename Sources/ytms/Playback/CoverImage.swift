@@ -78,9 +78,5 @@ enum Covers {
     }
 
     /// Nothing of ytms shows: what's in view keeps its covers, the rest are read from disk when they're next needed.
-    /// Memory that's free by then goes back to macOS, which counts it as ytms's until it does.
-    static func letGo() {
-        cache.removeAllObjects()
-        malloc_zone_pressure_relief(nil, 0)
-    }
+    static func letGo() { cache.removeAllObjects() }
 }

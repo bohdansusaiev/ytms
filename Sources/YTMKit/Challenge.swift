@@ -176,7 +176,7 @@ actor ChallengeSolver {
     static func solvers(_ code: String) throws -> JSContext {
         let context = JSContext()!
         context.setObject(code, forKeyedSubscript: "_code" as NSString)
-        context.evaluateScript("var _result = {n: null, sig: null}; Function('_result', _code)(_result);")
+        context.evaluateScript("var _result = {n: null, sig: null}; Function('_result', _code)(_result); _code = null;")
         if let error = context.exception { throw failure("preprocessed player: \(error)") }
         return context
     }

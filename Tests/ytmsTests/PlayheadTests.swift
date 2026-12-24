@@ -44,6 +44,20 @@ struct PlayheadTests {
         #expect(player.duration == 777)
     }
 
+    /// Crossfade is out of the app for now: Next is a cut, whatever is saved.
+    @Test func nothingFadesWhileCrossfadeIsNotOffered() async throws {
+        let file = try silence(seconds: 20)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let player = makePlayer(file)
+        #expect(!player.offersCrossfade)
+        player.play([song("a", 20), song("b", 20)])
+        try await wait { player.position > 0.2 && player.decks.allSatisfy { $0.currentItem != nil } }
+        #expect(!player.fadeSettings.enabled)
+        player.next()
+        #expect(player.current?.videoID == "b" && player.fade == nil)
+        player.togglePlay()
+    }
+
     /// With no window in view the clock is said once a second, not ten times, and is still right when it's asked.
     @Test func theClockIsSaidLessWhileNobodyLooks() async throws {
         let file = try silence(seconds: 20)

@@ -19,6 +19,10 @@ struct CrossfadeSettings: Codable, Sendable, Equatable {
     var curve: FadeCurve = .equalPower
     var gaplessAlbums = true
     var quickFadeOnSkip = true
+
+    /// Crossfade is out of the app for now (24 December 2026): songs follow each other without a gap, and its settings
+    /// and menus are hidden. What was chosen stays saved. True brings it all back.
+    static let isOffered = false
 }
 
 extension CrossfadeSettings {

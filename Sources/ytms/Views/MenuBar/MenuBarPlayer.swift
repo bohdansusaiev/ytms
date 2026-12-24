@@ -21,7 +21,7 @@ struct MenuBarPlayer: View {
             }
             Divider()
             VStack(spacing: 0) {
-                CrossfadeMenu()
+                if CrossfadeSettings.isOffered { CrossfadeMenu() }
                 SleepTimerMenu()
                 Button(action: openMain) {
                     MenuRowLabel(title: "Open ytms") { Text("⌘0") }

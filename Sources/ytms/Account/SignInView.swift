@@ -7,6 +7,7 @@ struct SignInView: View {
     let onSignedIn: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var done = false
+    @State private var web = Web()
     /// The page shown: whom a password typed into it goes to.
     @State private var page: URL?
 
@@ -27,8 +28,8 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity)
                 .padding(8)
             Divider()
-            SignInWebView(start: Self.start, userAgent: Self.userAgent, onLoad: finishIfSignedIn,
-                          onShow: { page = $0 })
+            SignInWebView(start: Self.start, userAgent: Self.userAgent, onMake: { web.view = $0 },
+                          onLoad: finishIfSignedIn, onShow: { page = $0 })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack {
@@ -36,13 +37,27 @@ struct SignInView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button("Cancel", role: .cancel, action: close)
                     .keyboardShortcut(.cancelAction)
             }
             .padding(12)
         }
         .frame(width: 480, height: 700)
+        .onDisappear(perform: empty)   // closed some other way
     }
+
+    private func close() {
+        empty()
+        dismiss()
+    }
+
+    private func empty() {
+        guard let view = web.view else { return }
+        web.view = nil
+        Task { await SignInWebView.empty(view) }
+    }
+
+    @MainActor private final class Web { weak var view: WKWebView? }
 
     private func finishIfSignedIn(_ web: WKWebView) {
         guard !done, web.url?.host == "music.youtube.com" else { return }
@@ -53,7 +68,7 @@ struct SignInView: View {
             guard !done, cookies.contains(where: { $0.name == "SAPISID" }) else { return }
             done = true
             onSignedIn(cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; "))
-            dismiss()
+            close()
         }
     }
 

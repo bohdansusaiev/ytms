@@ -72,10 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let song else { return }
             Task { await player.playRadio(from: song) }
         })
-        let crossfade = player.settings
-        menu.addItem(ActionMenuItem("Crossfade · \(Int(crossfade.length)) s", checked: crossfade.enabled) {
-            player.settings.enabled.toggle()
-        })
+        if CrossfadeSettings.isOffered {
+            let crossfade = player.settings
+            menu.addItem(ActionMenuItem("Crossfade · \(Int(crossfade.length)) s", checked: crossfade.enabled) {
+                player.settings.enabled.toggle()
+            })
+        }
         return menu
     }
 }

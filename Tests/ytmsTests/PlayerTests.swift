@@ -340,6 +340,7 @@ struct PlayerTests {
             }
             return .local(file, duration: 9, loudnessDb: nil)
         })
+        player.offersCrossfade = true   // only a fade loads it beforehand, and so tries twice
         player.play(["a", "b"].map(song), startingAt: 1)
         try await hears("b", player)
         player.skipToPreviousTrack()
@@ -478,6 +479,7 @@ struct PlayerTests {
             try await Task.sleep(for: .milliseconds(wait[id] ?? 0))
             return songs[id]!
         }, radio: radio, report: report)
+        player.offersCrossfade = true
         return player   // at full volume: the files are silent
     }
 }

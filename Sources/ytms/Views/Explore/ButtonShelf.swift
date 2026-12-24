@@ -40,7 +40,7 @@ struct ButtonShelf: View {
     }
 
     private func toggleExpanded() {
-        withAnimation(.smooth) { expanded.toggle() }
+        withMotion { expanded.toggle() }
     }
 
     private func open(_ button: BrowseButton) {

@@ -34,16 +34,7 @@ struct ArtistView: View {
                         ArtistHero(artist: artist, browseID: browseID)
                     }
                     if let top = artist.topSongs {
-                        HStack(alignment: .top, spacing: 28) {
-                            let art = (artist.portrait.isEmpty ? artist.banner : artist.portrait).url(atLeast: 120)
-                            ArtistTopSongs(artistID: browseID, tracks: top, allSongs: artist.songsPlaylist,
-                                           source: artist.name, artworkURL: art)
-                            if let shelf = artist.videos {
-                                LatestVideo(videos: shelf.items.compactMap(\.track), source: artist.name,
-                                            startsRadio: shelf.playsAlone)
-                                    .frame(width: 400)
-                            }
-                        }
+                        head(of: artist, songs: top)
                     }
                     ForEach(artist.sections) { shelf in
                         if shelf.id == artist.videos?.id {
@@ -76,6 +67,29 @@ struct ArtistView: View {
                                thumbnails: $0.portrait.isEmpty ? $0.banner : $0.portrait))
         })
         .task(id: browseID) { await load() }
+    }
+
+    /// Top songs beside the latest video; above it where the page has no room for both (a narrow window with Up Next).
+    @ViewBuilder private func head(of artist: ArtistPage, songs: [Track]) -> some View {
+        let art = (artist.portrait.isEmpty ? artist.banner : artist.portrait).url(atLeast: 120)
+        let top = ArtistTopSongs(artistID: browseID, tracks: songs, allSongs: artist.songsPlaylist,
+                                 source: artist.name, artworkURL: art)
+        if let shelf = artist.videos {
+            let latest = LatestVideo(videos: shelf.items.compactMap(\.track), source: artist.name,
+                                     startsRadio: shelf.playsAlone)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 28) {
+                    top.frame(minWidth: 330, idealWidth: 330)   // its heading and buttons on one line
+                    latest.frame(width: 400)
+                }
+                VStack(alignment: .leading, spacing: 28) {
+                    top
+                    latest.frame(maxWidth: 560)
+                }
+            }
+        } else {
+            top
+        }
     }
 
     private func load() async {

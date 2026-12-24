@@ -407,7 +407,7 @@ struct GlyphButtonStyle: ButtonStyle {
                 }
                 .opacity(isEnabled ? 1 : 0.4)
                 .scaleEffect(configuration.isPressed ? 0.92 : 1)
-                .animation(.spring(duration: 0.3, bounce: 0.5), value: configuration.isPressed)
+                .animation(.snappy(duration: 0.25), value: configuration.isPressed)
                 .contentShape(.capsule)
                 .onHover { hovering = $0 }
         }

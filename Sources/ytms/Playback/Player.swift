@@ -64,6 +64,8 @@ final class Player {
     private(set) var source: String?
     /// What was played from lately (Home's Recently played).
     let recent = RecentlyPlayed()
+    /// `CrossfadeSettings.isOffered`; tests of the fades turn it on.
+    @ObservationIgnored var offersCrossfade = CrossfadeSettings.isOffered
     var settings = CrossfadeSettings.saved { didSet { settings.save() } }
     var sound = SoundSettings.saved { didSet { sound.save(); applySound() } }
     var repeats = Repeat.off {
@@ -418,7 +420,7 @@ extension Player {
         // Smart: the fade ends where the music does, not after a silent outro.
         let musicEnd = settings.start == .smart ? min(duration, musicEnds[n] ?? duration) : duration
         let left = (musicEnd - position) / Double(sound.speed)   // seconds, at this speed
-        guard fade == nil, repeats != .one, isPlaying, let ready, let i = index, duration > 0,
+        guard offersCrossfade, fade == nil, repeats != .one, isPlaying, let ready, let i = index, duration > 0,
               !isExpired(deck: ready.deck) else { return }
         let sameAlbum = sameAlbum(i, ready.index)
         // At most half the song coming in, or a short one would be over before it's shown. That, and whether AirPlay
@@ -938,7 +940,8 @@ extension Player {
         musicEnds[deck] = nil
         edgeTasks[deck].forEach { $0.cancel() }   // the song they were about has gone
         edgeTasks[deck] = []
-        guard settings.start == .smart, let musicEdge, let item = decks[deck].currentItem else { return }
+        guard offersCrossfade, settings.start == .smart, let musicEdge,
+              let item = decks[deck].currentItem else { return }
         let id = ObjectIdentifier(item)
         edgeTasks[deck].append(Task { [weak self] in
             guard let end = await musicEdge(stream, true), let self, self.holds(id, on: deck) else { return }
@@ -950,7 +953,8 @@ extension Player {
     /// The next song starts where its music does, unless it carries straight on from this one (an album
     /// played gapless).
     private func skipLeadingSilence(_ stream: ResolvedStream, on deck: Int, index n: Int) {
-        guard settings.start == .smart, let musicEdge, let i = index, let item = decks[deck].currentItem,
+        guard offersCrossfade, settings.start == .smart, let musicEdge, let i = index,
+              let item = decks[deck].currentItem,
               !(settings.gaplessAlbums && sameAlbum(i, n)) else { return }
         let id = ObjectIdentifier(item)
         edgeTasks[deck].append(Task { [weak self] in

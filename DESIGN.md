@@ -93,7 +93,8 @@ could still work, one item, and thousands.
 
 ## Motion
 
-Springs, short. A page rises in (`.rise`), a panel slides from its edge (`.slide`), a card lifts a little under the
+Springs, short, and Apple's own: `.smooth` for what opens out, `.snappy` for what answers a click or the pointer.
+`withMotion` in place of `withAnimation`. A page rises in (`.rise`), a panel slides from its edge (`.slide`), a card lifts a little under the
 pointer (`CardHover`). Every one has a Reduce Motion form: a fade, or nothing. Nothing animates in a hidden window.
 
 ## Parts to use

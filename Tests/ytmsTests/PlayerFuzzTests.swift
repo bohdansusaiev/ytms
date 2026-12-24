@@ -84,6 +84,7 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             silentEdges ? (atEnd ? stream.duration.map { $0 - 0.3 } : 0.3) : nil
         })
         self.fuzz = fuzz
+        player.offersCrossfade = self.fuzz.chance(70)
         keepingDefaults { player.autoplay = self.fuzz.chance(50) }
     }
 
@@ -386,7 +387,7 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             try rule(player.repeats != .one || skips || wasRefused, "a song that repeats isn't followed by another")
             try rule(follows(index, was), "a song is followed by the next that plays (\(was) by \(index))")
             // One that's running keeps its length when the setting changes.
-            let fade = max(player.settings.enabled ? player.settings.length : 0, player.fade?.length ?? 0)
+            let fade = max(player.offersCrossfade && player.settings.enabled ? player.settings.length : 0, player.fade?.length ?? 0)
             try rule(skips || wasRefused || seen.clock + since + fade + 0.6 > length(before),
                      "a song plays to its end")
             arrive()

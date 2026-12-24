@@ -34,8 +34,7 @@ struct SongTable: View {
     /// Where they'd go: the gap above that row.
     @State private var gap: Int?
 
-    /// Without `albums` (no row has one: a podcast's episodes, a playlist of videos) there's no Album column; `likes`
-    /// has one for them.
+    /// Without `albums` (`showsAlbums`) there's no Album column; `likes` has one for them.
     static func columns(numbered: Bool, handles: Bool = false, albums: Bool = true,
                         likes: Bool = false) -> [Columns.Width] {
         let cells: [Columns.Width] = numbered ? [.fixed(28), .share(1)]
@@ -51,10 +50,17 @@ struct SongTable: View {
 
     private var rowHeight: CGFloat { Self.rowHeight(numbered: numbered) }
 
-    private var albums: Bool { tracks.contains { $0.album != nil } }
+    /// Whether there's an Album column: with an album on a quarter of the rows or more. YouTube Music names none for a
+    /// music video or a podcast's episode, and a column blank but for a song or two takes its room from the titles.
+    /// Those songs' menus still lead to their albums.
+    static func showsAlbums(_ tracks: [Track]) -> Bool {
+        let named = tracks.count { $0.album != nil }
+        return named > 0 && named * 4 >= tracks.count
+    }
 
     var body: some View {
-        header
+        let albums = Self.showsAlbums(tracks)
+        header(albums: albums)
         let rows = tracks.enumerated().map { SongRow(index: $0.offset, track: $0.element) }
         let chosen = rows.filter { selection.contains($0.id) }
         let chosenTracks = chosen.map(\.track)
@@ -131,7 +137,7 @@ struct SongTable: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private var header: some View {
+    private func header(albums: Bool) -> some View {
         let likes = shaping?.sortsByLikes == true
         return HStack(spacing: 12) {
             Columns(widths: Self.columns(numbered: numbered, handles: shaping != nil, albums: albums, likes: likes)) {

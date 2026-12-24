@@ -70,7 +70,7 @@ struct HistoryView: View {
             do {
                 try await ytm.removeFromHistory(token)
                 guard owner == account.identity else { return }
-                withAnimation {
+                withMotion {
                     account.library.history = sections?.compactMap { section in
                         var section = section
                         section.items.removeAll { $0.id == item.id }

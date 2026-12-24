@@ -103,7 +103,7 @@ struct CollectionView: View {
 
     /// Add Songs: down to the search, ready to type in.
     private func addSongs(_ scroller: ScrollViewProxy) {
-        withAnimation { scroller.scrollTo(Self.addSongsID, anchor: .top) }
+        withMotion { scroller.scrollTo(Self.addSongsID, anchor: .top) }
         searchingSongs = true
     }
 

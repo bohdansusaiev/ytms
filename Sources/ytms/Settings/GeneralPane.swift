@@ -25,7 +25,7 @@ struct GeneralPane: View {
             Section("Menu bar and notifications") {
                 Toggle(isOn: $showsMenuBarExtra) {
                     Text("Show ytms in the menu bar")
-                    Text("Now playing, Up Next and crossfade, one click away.")
+                    Text("Now playing and Up Next, one click away.")
                 }
                 Toggle("Show the song's title next to it", isOn: $showsMenuBarTitle)
                     .disabled(!showsMenuBarExtra)

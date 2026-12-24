@@ -44,6 +44,17 @@ extension WindowTests {
         }
     }
 
+    /// With Up Next open in a narrow window the video beside Top songs left them 21 pt: the heading ran down the page a
+    /// letter at a time.
+    @Test func topSongsHaveRoomInANarrowWindow() async throws {
+        try await TestWindow.with(.init(), size: NSSize(width: 1080, height: 900)) { ytms in
+            try await ytms.ask(["upNext": true])
+            try await ytms.open("UC1")
+            let heading = try #require(try await ytms.pageElements.all.first { $0.label == "Top songs" })
+            #expect(heading.frame.height < 40, "\(heading.frame.size)")
+        }
+    }
+
     /// A page is as tall in a short window, with a scroll bar, as in a tall one without. Where it's shorter, as smaller
     /// covers make it, a window just between the two has a bar come and go without end (`SteadyScrollView`). Taller,
     /// as text that wraps makes it, the bar stays.
