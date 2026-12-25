@@ -109,6 +109,15 @@ extension AnyTransition {
 // MARK: macOS 26 only
 
 extension View {
+    /// A picker's choices side by side, or in a pop-up where they don't all fit: segments never shrink, and one row of
+    /// them too wide makes the page, and the bar over it, wider than the window.
+    func segmentsOrMenu() -> some View {
+        ViewThatFits(in: .horizontal) {
+            fixedSize().pickerStyle(.segmented)
+            fixedSize().pickerStyle(.menu)
+        }
+    }
+
     /// A bar over the top of this view that its scroll view runs on under, the content starting below it:
     /// a safe-area bar, so macOS draws its scroll edge blur under the bar, soft (on its own, a window's is
     /// hard: a line under the bar). macOS 15 has no such bar: an inset, with `TopBarBackdrop` for the blur.

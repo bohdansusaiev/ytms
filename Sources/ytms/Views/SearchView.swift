@@ -100,9 +100,8 @@ struct SearchView: View {
             Picker("Scope", selection: $context.scope) {
                 ForEach(availableScopes, id: \.self) { Text($0.label).tag($0) }
             }
-            .pickerStyle(.segmented)
             .labelsHidden()
-            .fixedSize()
+            .segmentsOrMenu()
 
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {

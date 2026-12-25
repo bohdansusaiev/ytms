@@ -120,6 +120,18 @@ extension WindowTests {
         }
     }
 
+    /// In the narrowest window, Up Next open, the choices on Search and Downloads held the bar wider than the window.
+    @Test func theBarFitsTheNarrowestWindow() async throws {
+        try await TestWindow.with(Self.small, size: NSSize(width: 980, height: 700)) { ytms in
+            try await ytms.ask(["upNext": true])
+            for page in ["downloads", "search"] {
+                if page == "search" { try await ytms.ask(["query": "queen"]) } else { try await ytms.open(page) }
+                let account = try await ytms.elements.control("Account")
+                #expect(ytms.window.frame.maxX - account.frame.maxX == 16, "\(page)")
+            }
+        }
+    }
+
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {
         try await TestWindow.with(Self.small) { ytms in
