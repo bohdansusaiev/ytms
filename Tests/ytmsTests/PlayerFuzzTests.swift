@@ -218,7 +218,8 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             if player.current?.id == wanted { arrive() }
         } else {
             ordered = []   // its songs come in a page at a time
-            if !goesOn { isPaused = false }   // a new queue plays
+            // A new queue plays: also where the song it was asked for was passed over meanwhile.
+            if !goesOn || isRefused(seed) { isPaused = false }
             arrive()
         }
     }
@@ -380,16 +381,33 @@ private struct Broken: Error, CustomStringConvertible { let description: String 
             let again = player.repeats == .one && (skips || seen.clock + since + 0.6 > length(current))
             try rule(player.position > seen.position - 0.05 || loops || again || ended, "the playhead doesn't jump back")
         } else if current.id != wanted {
-            try rule(player.repeats != .one || skips, "a song that repeats isn't followed by another")
-            try rule(index == was + 1 || index == 0 && was == seen.queue.count - 1 && player.repeats == .all,
-                     "a song is followed by the next (\(was) by \(index))")
+            // One YouTube won't play is passed over, for the one after it.
+            let wasRefused = isRefused(before)
+            try rule(player.repeats != .one || skips || wasRefused, "a song that repeats isn't followed by another")
+            try rule(follows(index, was), "a song is followed by the next that plays (\(was) by \(index))")
             // One that's running keeps its length when the setting changes.
             let fade = max(player.settings.enabled ? player.settings.length : 0, player.fade?.length ?? 0)
-            try rule(skips || seen.clock + since + fade + 0.6 > length(before), "a song plays to its end")
+            try rule(skips || wasRefused || seen.clock + since + fade + 0.6 > length(before),
+                     "a song plays to its end")
             arrive()
         } else {
             arrive()
         }
+    }
+
+    private func isRefused(_ item: QueueItem) -> Bool { songs[item.videoID]!.kind == .isRefused }
+
+    /// Whether the song at `index` is the one after that at `was`, but for those YouTube won't play.
+    private func follows(_ index: Int, _ was: Int) -> Bool {
+        var next = was
+        for _ in player.queue {
+            next += 1
+            if next == player.queue.count, player.repeats == .all { next = 0 }
+            guard next < player.queue.count else { return false }
+            if next == index { return true }
+            guard isRefused(player.queue[next]) else { return false }
+        }
+        return false
     }
 
     /// What's heard is the song shown, or in a fade that one and the next.
