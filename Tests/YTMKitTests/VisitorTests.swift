@@ -52,6 +52,23 @@ import Testing
         #expect(store.visitorID == "visitor2")
     }
 
+    /// Whether an account's own files are cut off says whether it's Premium: what comes in after switching accounts was
+    /// taken for the new one's.
+    @Test func anAnswerAboutTheLastAccountComesLate() async throws {
+        Pretend.reset()
+        let client = YTMClient(session: Pretend.session)
+        var file = try await client.stream(videoID: "song")
+        file.visitorData = nil   // as an account's own has none
+        Pretend.reset(refusing: ["visitor1"], holding: "/visitor1/song")
+        let account = await client.accounts
+        async let isCutOff = client.isCutOff(file, client: .webRemix, for: account)
+        while !Pretend.isHolding { try await Task.sleep(for: .milliseconds(1)) }
+        await client.setAuth(YouTubeSession(cookies: "SAPISID=x", session: Pretend.session) { _ in })
+        Pretend.letGo()
+        #expect(await isCutOff)
+        #expect(await client.cutOff[ClientProfile.webRemix.name] == nil)
+    }
+
     /// Two decks' files, the song's and the next one's, let through by the probe and refused partway: the second's
     /// refusal put every song on HLS, though the new ID's files hadn't been tried.
     @Test func bothDecksAreRefusedPartway() async throws {
