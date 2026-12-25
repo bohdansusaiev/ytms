@@ -216,9 +216,11 @@ final class Downloads {
 
     /// A row: its songs go to the Trash, but for those another row holds too.
     func remove(_ item: DownloadItem) {
+        // The songs the row here lists: a page's own item for it lists none.
+        let songs = index.items.first { $0.id == item.id }?.videoIDs ?? []
         index.items.removeAll { $0.id == item.id }
         let held = Set(index.items.flatMap(\.videoIDs))
-        discard(item.videoIDs.filter { !held.contains($0) })
+        discard(songs.filter { !held.contains($0) })
     }
 
     /// Remove the standalone row first. Without one, remove the song from every collection.
