@@ -53,6 +53,14 @@ extension WindowTests {
         }
     }
 
+    /// With macOS's Keyboard navigation on, a row's names are links before the pointer gets there: for Tab.
+    @Test func outlineWithKeyboardNavigation() async throws {
+        try await TestWindow.with(Self.small, tabsEverywhere: true) { ytms in
+            try await ytms.open("VLPL1")
+            expectOutline("VLPL1-keyboard", try await ytms.pageElements)
+        }
+    }
+
     @Test func outlineOfSearch() async throws {
         try await TestWindow.with(Self.small) { ytms in
             try await ytms.ask(["query": "queen"])

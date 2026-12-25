@@ -23,12 +23,14 @@ import Testing
     private static let settings = ProcessInfo.processInfo.processName
 
     /// Runs `body` with a window on `library`, then puts the settings back and deletes what the app kept on disk.
-    /// Without `animates`, every change is there at once: half a second less for each page opened.
+    /// Without `animates`, every change is there at once: half a second less for each page opened. `tabsEverywhere` is
+    /// macOS's Keyboard navigation setting, whatever it is on this Mac.
     static func with(_ library: FakeYouTube.Library, size: NSSize = NSSize(width: 1280, height: 800),
                      scrollBars: NSScroller.Style = .legacy, signedIn: Bool = true,
-                     animates: Bool = false, player: PlayerStyle = .toolbar,
+                     animates: Bool = false, tabsEverywhere: Bool = false, player: PlayerStyle = .toolbar,
                      _ body: (TestWindow) async throws -> Void) async throws {
         ScrollBars.use(scrollBars)
+        KeyboardNavigation.use(tabsEverywhere)
         let window = try await TestWindow(library, size: size, signedIn: signedIn, animates: animates, style: player)
         do { try await body(window) } catch {
             window.close()
@@ -112,6 +114,13 @@ import Testing
         if quiet < 8 { throw NeverSettles(window: window.frame.size, page: page?.documentView?.frame.size ?? .zero) }
     }
 
+    /// Rests the pointer on the middle of an element or, with nil, off the window.
+    func point(at element: Element?) async throws {
+        let place = element.map { window.convertPoint(fromScreen: NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        PretendPointer.move(to: place, in: try #require(window.contentView))
+        try await settle()
+    }
+
     struct NeverSettles: Error { let window: NSSize, page: NSSize }
 
     /// How long the main thread has worked so far. Waiting, and whatever else the Mac is doing, don't count.
@@ -155,6 +164,59 @@ import Testing
             method_setImplementation(method, imp_implementationWithBlock(answer))
         }
         NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+    }
+}
+
+/// Settings › Keyboard › Keyboard navigation: Tab goes to every control. macOS reads it once a process, so its answer is
+/// replaced.
+@MainActor enum KeyboardNavigation {
+    private static var isOn = false
+    private static let replaced: Void = {
+        guard let method = class_getInstanceMethod(NSApplication.self,
+                                                   #selector(getter: NSApplication.isFullKeyboardAccessEnabled)) else { return }
+        let answer: @convention(block) (AnyObject) -> Bool = { _ in MainActor.assumeIsolated { isOn } }
+        method_setImplementation(method, imp_implementationWithBlock(answer))
+    }()
+
+    static func use(_ on: Bool) {
+        replaced
+        isOn = on
+    }
+}
+
+/// The pointer as the window hears of it, with the real one left alone: a window off screen never gets it.
+final class PretendPointer: NSEvent {
+    private var kind = NSEvent.EventType.mouseMoved, place = NSPoint.zero, area: NSTrackingArea?
+    private var over: NSWindow?, number = 0
+    override var type: NSEvent.EventType { kind }
+    override var locationInWindow: NSPoint { place }
+    override var window: NSWindow? { over }
+    override var windowNumber: Int { number }
+    override var trackingArea: NSTrackingArea? { area }
+    override var timestamp: TimeInterval { ProcessInfo.processInfo.systemUptime }
+    override var modifierFlags: NSEvent.ModifierFlags { [] }
+
+    /// SwiftUI takes no notice of a pointer that's hidden, as it is while someone types.
+    private static let neverHidden: Void = {
+        guard let method = class_getClassMethod(NSCursor.self, NSSelectorFromString("_isHidden")) else { return }
+        let no: @convention(block) (AnyObject) -> Bool = { _ in false }
+        method_setImplementation(method, imp_implementationWithBlock(no))
+    }()
+
+    /// To a place in the view's window, or off it.
+    @MainActor static func move(to place: NSPoint?, in view: NSView) {
+        neverHidden
+        if view.trackingAreas.isEmpty { view.updateTrackingAreas() }
+        func event(_ kind: NSEvent.EventType) -> NSEvent {
+            let event = PretendPointer()
+            (event.kind, event.place) = (kind, place ?? NSPoint(x: -10, y: -10))
+            (event.over, event.number) = (view.window, view.window?.windowNumber ?? 0)
+            event.area = view.trackingAreas.first { $0.owner === view }
+            return event
+        }
+        guard place != nil else { return view.mouseExited(with: event(.mouseExited)) }
+        view.mouseEntered(with: event(.mouseEntered))
+        view.mouseMoved(with: event(.mouseMoved))
     }
 }
 

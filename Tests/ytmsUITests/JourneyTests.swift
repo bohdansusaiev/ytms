@@ -109,6 +109,41 @@ extension WindowTests {
         }
     }
 
+    /// A song's artist and album open their pages once the pointer has been on its row. The row that scrolls away under it
+    /// isn't still marked when it comes back.
+    @Test func aRowsNamesOpenTheirPages() async throws {
+        var library = Self.library(of: 200)
+        library.liked = library.songs.map { song in
+            var song = song
+            song.links = true
+            return song
+        }
+        try await TestWindow.with(library) { ytms in
+            @MainActor func shown(_ role: String, _ name: String = "") async throws -> [Element] {
+                try await ytms.pageElements.all.filter { $0.role == role && $0.label.hasPrefix(name) }
+            }
+            try await ytms.open("liked")
+            #expect(try await shown("Button", "Artist ").isEmpty, "only text, for speed")
+            let menus = try await shown("MenuButton").count
+            try await ytms.point(at: ytms.pageElements.control("Song 2"))
+            #expect(try await shown("Button", "Artist ").map { $0.label } == ["Artist 2"])
+            #expect(try await shown("MenuButton").count == menus + 1, "the row's …")
+
+            let page = try #require(ytms.page)
+            try await ytms.scroll(page, to: 1)
+            try await ytms.point(at: nil)
+            try await ytms.scroll(page, to: 0)
+            #expect(try await shown("MenuButton").count == menus)
+
+            try await ytms.press("Artist 2")
+            #expect(FakeYouTube.asked.contains("browse UCArtist 2"))
+            try await ytms.open("liked")
+            try await ytms.point(at: ytms.pageElements.control("Song 3"))
+            try await ytms.press("Album")
+            #expect(FakeYouTube.asked.contains("browse MPREb_Album"))
+        }
+    }
+
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {
         try await TestWindow.with(Self.small) { ytms in
