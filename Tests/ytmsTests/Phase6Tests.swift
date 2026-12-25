@@ -32,7 +32,8 @@ struct Phase6Tests {
     @MainActor @Test func topSongsSnapshotSharedOwnershipAndSummary() {
         let folder = FileManager.default.temporaryDirectory.appending(path: "ytms-top10-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
-        let downloads = Downloads(indexURL: folder.appending(path: "downloads.json"))
+        let downloads = Downloads(indexURL: folder.appending(path: "downloads.json"), folder: folder,
+                                  fetch: { _, _ in throw URLError(.notConnectedToInternet) })
 
         let t1 = track("t1")
         let t2 = track("t2")

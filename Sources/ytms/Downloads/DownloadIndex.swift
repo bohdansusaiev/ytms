@@ -18,12 +18,20 @@ struct DownloadIndex: Codable, Equatable, Sendable {
         }
     }
 
-    /// Forgets the songs whose file is gone (deleted in Finder, say).
+    /// Forgets the songs whose file is gone (deleted in Finder, say). Not those on a drive that isn't connected.
     mutating func dropMissingFiles() {
-        let gone = songs.values.filter { song in
-            song.file.map { !FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) } ?? false
-        }
+        let gone = songs.values.filter { $0.file.map(Self.isGone) ?? false }
         for song in gone { removeSong(song.videoID) }
+    }
+
+    /// Whether `file` was deleted, rather than being on a drive that's away: then the file is most likely still there.
+    static func isGone(_ file: URL) -> Bool {
+        guard !FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return false }
+        let parts = file.pathComponents   // "/", "Volumes", the drive, …
+        guard parts.count > 3, parts[1] == "Volumes" else { return true }
+        let drive = URL(filePath: "/Volumes", directoryHint: .isDirectory).appending(path: parts[2])
+            .resolvingSymlinksInPath()   // the startup disk is a link to "/"
+        return (try? drive.resourceValues(forKeys: [.isVolumeKey]).isVolume) == true
     }
 
     /// The rows that hold songs saved with a wrong artist, each with those songs.

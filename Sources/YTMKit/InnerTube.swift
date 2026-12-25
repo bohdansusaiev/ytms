@@ -114,6 +114,17 @@ public enum YTMError: Error, Sendable, Hashable, LocalizedError {
         case .signedOut: "You're signed out of YouTube. Sign in again."
         }
     }
+
+    /// Whether YouTube won't ever give the song, so there's no use in asking again. Not when it says to try later
+    /// (asked for too much at once) or takes ytms for a bot, nor when it lists nothing to play: what it offers changes.
+    public var isFinal: Bool {
+        switch self {
+        case .unplayable(let reason): !["try again", "reloaded"].contains(where: reason.lowercased().contains)
+        case .loginRequired(let reason): reason.lowercased().contains("private")
+        case .ageRestricted, .premiumOnly, .gone: true
+        case .http, .badResponse, .noAudioStream, .signedOut: false
+        }
+    }
 }
 
 // MARK: - Transport

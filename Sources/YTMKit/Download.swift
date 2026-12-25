@@ -1,15 +1,17 @@
 import Foundation
 
 public enum DownloadError: Error, Sendable, Hashable, LocalizedError {
-    /// Live, or only offered as HLS on this network (googlevideo's 1 MiB cut-off): no file to keep.
+    /// Live: no file to keep.
     case streamOnly
+    /// Only offered as HLS here for now (googlevideo's 1 MiB cut-off): another time or network may give the file.
+    case fileRefused
     /// googlevideo stopped sending the file, or sent another one, part way.
     case interrupted
 
     public var errorDescription: String? {
         switch self {
-        case .streamOnly: "YouTube only streams this one here (a live stream, or no file it will hand over), "
-            + "so it can't be downloaded."
+        case .streamOnly: "It's a live stream, so it can't be downloaded."
+        case .fileRefused: "YouTube isn't handing over this song's file right now. ytms tries again at the next launch."
         case .interrupted: "YouTube stopped sending the file part way. Try again later."
         }
     }
@@ -58,8 +60,9 @@ extension YTMClient {
 
     /// The file to download, resolved; `length`, when given, is the one already part-fetched.
     private func downloadableFile(_ videoID: String, length: Int64? = nil) async throws -> ResolvedStream {
-        let stream = try await resolveStream(videoID: videoID)
-        guard !stream.isHLS, let size = stream.contentLength, size > 0 else { throw DownloadError.streamOnly }
+        let stream = try await resolveStream(videoID: videoID, toKeep: true)
+        guard !stream.isLive else { throw DownloadError.streamOnly }
+        guard !stream.isHLS, let size = stream.contentLength, size > 0 else { throw DownloadError.fileRefused }
         if let length, size != length { throw DownloadError.interrupted }
         return stream
     }

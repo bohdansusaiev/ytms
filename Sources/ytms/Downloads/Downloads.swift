@@ -22,27 +22,40 @@ final class Downloads {
     static let defaultFolder = URL.musicDirectory.appending(path: "ytms", directoryHint: .isDirectory)
     private static let limit = 2
     private let indexURL: URL
+    typealias Fetch = @Sendable (SongDownload, @escaping @Sendable (Double) -> Void) async throws -> DownloadedSong
+    /// Both injected by tests: the app asks YouTube, and saves where Settings says.
+    private let fetch: Fetch
+    private let givenFolder: URL?
     /// Index writes, in order, off the main thread.
     nonisolated static let saving = DispatchQueue(label: "ytms.downloads", qos: .utility)
 
     @ObservationIgnored private var queue: [String] = []
     @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
+    /// Songs someone asked for since launch: only these say so when they fail.
+    @ObservationIgnored private var asked: Set<String> = []
     @ObservationIgnored private var loaded = false
     @ObservationIgnored private var refreshed = false
 
-    init(indexURL: URL = URL.applicationSupportDirectory.appending(path: "ytms/downloads.json")) {
+    init(indexURL: URL = URL.applicationSupportDirectory.appending(path: "ytms/downloads.json"), folder: URL? = nil,
+         fetch: @escaping Fetch = { try await $0.run(client: ytm, progress: $1) }) {
         self.indexURL = indexURL
+        givenFolder = folder
+        self.fetch = fetch
     }
 
     // MARK: - What's here
 
-    /// Downloaded or on its way.
-    func contains(_ videoID: String) -> Bool { index.songs[videoID] != nil }
+    /// Downloaded or on its way. Not one that failed and waits to be tried again: it can be asked for.
+    func contains(_ videoID: String) -> Bool { isDownloaded(videoID) || progress[videoID] != nil }
 
     /// On disk and ready to play offline.
     func isDownloaded(_ videoID: String) -> Bool { index.songs[videoID]?.file != nil }
 
-    func contains(item id: String) -> Bool { index.items.contains { $0.id == id } }
+    /// All of it downloaded, or some of it on its way.
+    func contains(item id: String) -> Bool {
+        guard let item = index.items.first(where: { $0.id == id }) else { return false }
+        return progress(of: item) != nil || item.videoIDs.allSatisfy(isDownloaded)
+    }
 
     /// Bytes on disk.
     func size(of item: DownloadItem) -> Int64 {
@@ -84,11 +97,12 @@ final class Downloads {
 
     func files(_ item: DownloadItem) -> [URL] { item.videoIDs.compactMap { index.songs[$0]?.file } }
 
-    /// A downloaded song's file, to play offline. One deleted in Finder is forgotten.
+    /// A downloaded song's file, to play offline. One deleted in Finder is forgotten; one on a drive that's away isn't,
+    /// and streams meanwhile.
     func localStream(_ videoID: String) -> ResolvedStream? {
         guard let song = index.songs[videoID], let file = song.file else { return nil }
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
-            index.removeSong(videoID)
+            if DownloadIndex.isGone(file) { index.removeSong(videoID) }
             return nil
         }
         return .local(file, duration: song.duration, loudnessDb: song.loudnessDb)
@@ -98,32 +112,38 @@ final class Downloads {
 
     /// A song on its own: a row of its own.
     func download(_ track: Track) {
-        guard !index.items.contains(where: { $0.id == track.videoID && $0.kind == .song }) else { return }
-        index.items.insert(DownloadItem(id: track.videoID, kind: .song, title: track.title,
-                                        subtitle: track.artists.map(\.name).joined(separator: ", "),
-                                        artworkURL: track.thumbnails.url(atLeast: 120), videoIDs: [track.videoID]),
-                           at: 0)
-        enqueue([track])
+        download(DownloadItem(id: track.videoID, kind: .song, title: track.title,
+                              subtitle: track.artists.map(\.name).joined(separator: ", "),
+                              artworkURL: track.thumbnails.url(atLeast: 120), videoIDs: []), tracks: [track])
     }
 
-    /// An album or a playlist, whole: one row listing `tracks`, the ones not here yet queued.
+    /// An album or a playlist, whole: one row listing `tracks`, the ones not here yet queued. One that's listed
+    /// already keeps its songs, and tries those that failed again.
     func download(_ item: DownloadItem, tracks: [Track]) {
-        guard !contains(item: item.id) else { return }
-        var item = item
-        item.videoIDs = Self.unique(tracks.map(\.videoID))
-        index.items.insert(item, at: 0)
-        enqueue(tracks)
+        if let listed = index.items.first(where: { $0.id == item.id }) {
+            asked.formUnion(listed.videoIDs)
+            enqueue(listed.videoIDs)
+        } else {
+            var item = item
+            item.videoIDs = Self.unique(tracks.map(\.videoID))
+            index.items.insert(item, at: 0)
+            asked.formUnion(item.videoIDs)
+            enqueue(tracks)
+        }
     }
 
     private func enqueue(_ tracks: [Track]) {
-        var songs = index.songs, progress = self.progress
-        for track in tracks where songs[track.videoID] == nil {
-            songs[track.videoID] = DownloadedSong(track)
-            queue.append(track.videoID)
-            progress[track.videoID] = 0
-        }
+        var songs = index.songs
+        for track in tracks where songs[track.videoID] == nil { songs[track.videoID] = DownloadedSong(track) }
         index.songs = songs
-        self.progress = progress
+        enqueue(tracks.map(\.videoID))
+    }
+
+    /// Queues those of the index's songs that aren't here or on their way.
+    private func enqueue(_ ids: [String]) {
+        let missing = Self.unique(ids).filter { !contains($0) }
+        queue += missing
+        progress.merge(missing.map { ($0, 0) }) { old, _ in old }
         pump()
     }
 
@@ -136,10 +156,18 @@ final class Downloads {
                 continue
             }
             let job = SongDownload(song: song, albumArtist: albumArtist(of: song), folder: folder, lyrics: savesLyrics)
-            let began = Date.now
             running[id] = Task {
                 do {
-                    let done = try await job.run(client: ytm) { share in
+                    try await SongDownload.check(job.folder)
+                } catch {   // the rest would be fetched for nothing too
+                    guard !Task.isCancelled else { return }
+                    for id in self.queue { self.progress[id] = nil }
+                    self.queue = []
+                    return self.failed(id, error)
+                }
+                let began = Date.now
+                do {
+                    let done = try await self.fetch(job) { share in
                         Task { @MainActor in self.advance(id, to: share) }
                     }
                     let took = Date.now.timeIntervalSince(began)
@@ -147,7 +175,8 @@ final class Downloads {
                            + (done.size ?? 0).formatted(.byteCount(style: .file)))
                     self.finished(done)
                 } catch {
-                    self.failed(id, error)
+                    // Removed: by now it may have been asked for again, and that one goes on.
+                    if !Task.isCancelled { self.failed(id, error) }
                 }
             }
         }
@@ -174,12 +203,13 @@ final class Downloads {
         progress[id] = nil
         defer { pump() }
         if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
-        devLog("download of \(loggedSong(index.songs[id]?.title, id)) failed: \(error)")
-        if problem == nil, let song = index.songs[id] {
+        devLog("download of \(loggedSong(index.songs[id]?.title, id)) failed: \(Self.logged(error))")
+        if asked.remove(id) != nil, problem == nil, let song = index.songs[id] {
             problem = "“\(song.title)” couldn't download. \(error.localizedDescription)"
         }
-        // Offline, say: it stays listed, and downloads at the next launch. Otherwise it can't be had.
-        if !(error is URLError) { index.removeSong(id) }
+        // Mostly it passes (offline, a server error, a full disk): it stays listed, and is tried again when it's asked
+        // for, or at the next launch.
+        if Self.isFinal(error) { index.removeSong(id) }
     }
 
     // MARK: - Removing
@@ -233,17 +263,16 @@ final class Downloads {
 
     // MARK: - Launch
 
-    /// Reads the index, forgetting files deleted in Finder, and carries on with whatever was still
-    /// downloading when ytms quit. Once, at launch.
+    /// Reads the index, forgetting files deleted in Finder. Once, at launch.
     func load() async {
         guard !loaded else { return }
         loaded = true
         index = await Self.readIndex(from: indexURL)
-        let pending = Self.unique(index.items.flatMap(\.videoIDs).filter { index.songs[$0]?.file == nil })
-        queue += pending
-        for id in pending { progress[id] = 0 }
-        pump()
     }
+
+    /// Carries on with whatever was still downloading when ytms quit, or had failed. Once, at launch, after signing in:
+    /// before, a Premium song is refused, and given up.
+    func resume() { enqueue(index.items.flatMap(\.videoIDs)) }
 
     @concurrent nonisolated private static func readIndex(from indexURL: URL) async -> DownloadIndex {
         var index = DownloadIndex.read(from: indexURL)
@@ -286,8 +315,8 @@ final class Downloads {
     // MARK: - Settings › Downloads
 
     private var folder: URL {
-        UserDefaults.standard.string(forKey: "downloadFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
-            ?? Self.defaultFolder
+        givenFolder ?? UserDefaults.standard.string(forKey: "downloadFolder")
+            .map { URL(filePath: $0, directoryHint: .isDirectory) } ?? Self.defaultFolder
     }
 
     private var savesLyrics: Bool { UserDefaults.standard.object(forKey: "downloadLyrics") as? Bool ?? true }
@@ -306,6 +335,22 @@ final class Downloads {
     private static func unique(_ ids: [String]) -> [String] {
         var seen = Set<String>()
         return ids.filter { seen.insert($0).inserted }
+    }
+}
+
+// What a failure means.
+extension Downloads {
+    /// Whether YouTube won't ever give the song, so there's no use in asking again.
+    nonisolated static func isFinal(_ error: any Error) -> Bool {
+        (error as? YTMError)?.isFinal ?? (error as? DownloadError == .streamOnly)
+    }
+
+    /// An error in a log line. The system's by number: a file's names its path, so the drive, the artist, the album.
+    nonisolated static func logged(_ error: any Error) -> String {
+        if error is YTMError || error is DownloadError { return "\(error)" }
+        let error = error as NSError
+        return ([error] + error.underlyingErrors.map { $0 as NSError }).map { "\($0.domain) \($0.code)" }
+            .joined(separator: ", ")
     }
 }
 
