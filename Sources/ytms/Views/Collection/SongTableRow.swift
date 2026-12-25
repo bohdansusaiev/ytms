@@ -29,7 +29,6 @@ struct SongTableRow: View {
     var albums = true
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
-    @Environment(\.page) private var page
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
@@ -67,8 +66,8 @@ struct SongTableRow: View {
                             .clipShape(.rect(cornerRadius: 4))
                         title(isCurrent)
                     })
-                    artistLinks.foregroundStyle(.secondary)
-                    if albums { albumLink.foregroundStyle(.secondary) }
+                    names(track.artists.nameParts)
+                    if albums { names(track.album.map { [NamePart(text: $0.name, item: track.albumItem)] } ?? []) }
                 }
                 if likes, let shaping { SongLikes(songs: shaping.songs, videoID: track.videoID) }
                 HStack(spacing: 6) {
@@ -138,41 +137,10 @@ struct SongTableRow: View {
         wasHovered || voiceOver || switchControl || NSApp?.isFullKeyboardAccessEnabled == true
     }
 
-    /// Each artist's name, opening their page; one without a page is plain text.
-    @ViewBuilder private var artistLinks: some View {
-        if hasLinks {
-            linkedArtists
-        } else {
-            Text(track.artists.map(\.name).joined(separator: ", ")).frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var linkedArtists: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(track.artists.enumerated()), id: \.offset) { n, artist in
-                if n > 0 { Text(", ") }
-                if let id = artist.browseID, let item = artist.artistItem {
-                    Button(artist.name) { page?.wrappedValue = .artist(id) }
-                        .buttonStyle(RowLinkStyle())
-                        .contextMenu { LibraryMenu(item: item) }
-                } else {
-                    Text(artist.name)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The album's name, opening its page.
-    @ViewBuilder private var albumLink: some View {
-        if hasLinks, let album = track.album, let id = album.browseID, let item = track.albumItem {
-            Button(album.name) { page?.wrappedValue = .collection(id) }
-                .buttonStyle(RowLinkStyle())
-                .contextMenu { LibraryMenu(item: item) }
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Text(track.album?.name ?? "").frame(maxWidth: .infinity, alignment: .leading)
-        }
+    private func names(_ parts: [NamePart]) -> some View {
+        NameLine(parts: parts, isLinked: hasLinks)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The title, for VoiceOver: a button that plays the song (as a double-click does), Select to choose the row
