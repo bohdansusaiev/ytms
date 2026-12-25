@@ -120,6 +120,19 @@ struct DownloadFailureTests {
         #expect(setup.youTube.asked.sorted() == ["a", "a", "b", "c", "c"], "not the one that's here")
     }
 
+    /// Remove Download on an album's own page took its row away and left its songs on the disk: the page's item for it
+    /// lists no songs.
+    @Test func removedOnItsPageAnAlbumTakesItsSongs() async {
+        let setup = Setup(), downloads = setup.downloads
+        defer { setup.delete() }
+        downloads.download(album, tracks: tracks("a", "b"))
+        downloads.download(tracks("b")[0])
+        await finish(downloads)
+        downloads.remove(album)
+        #expect(downloads.index.items.map(\.id) == ["b"])
+        #expect(Array(downloads.index.songs.keys) == ["b"], "but the one with a row of its own")
+    }
+
     /// Cancelling a song and asking for it again: the first one's end isn't the second one's.
     @Test func aCancelledDownloadLeavesTheNextOneAlone() async throws {
         let setup = Setup(), downloads = setup.downloads

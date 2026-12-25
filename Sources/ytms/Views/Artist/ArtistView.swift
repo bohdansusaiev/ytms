@@ -28,7 +28,7 @@ struct ArtistView: View {
                             let art = (artist.portrait.isEmpty ? artist.banner : artist.portrait).url(atLeast: 120)
                             ArtistTopSongs(artistID: browseID, tracks: top, allSongs: artist.songsPlaylist,
                                            source: artist.name, artworkURL: art)
-                            if let shelf = artist.videos {
+                            if hasRoomBeside, let shelf = artist.videos {
                                 LatestVideo(videos: shelf.items.compactMap(\.track), source: artist.name,
                                             startsRadio: shelf.playsAlone)
                                     .frame(width: 400)
@@ -37,8 +37,8 @@ struct ArtistView: View {
                     }
                     ForEach(artist.sections) { shelf in
                         if shelf.id == artist.videos?.id {
-                            ArtistVideos(shelf: shelf, source: artist.name, besideSongs: artist.topSongs != nil,
-                                         columns: columns)
+                            ArtistVideos(shelf: shelf, source: artist.name,
+                                         besideSongs: artist.topSongs != nil && hasRoomBeside, columns: columns)
                         } else {
                             let videos = shelf.items.allSatisfy { $0.track?.isVideo == true }
                             ShelfView(shelf: shelf, columns: columns, startsRadio: videos && shelf.playsAlone,
@@ -67,6 +67,10 @@ struct ArtistView: View {
         })
         .task(id: browseID) { await load() }
     }
+
+    /// Room for the latest video beside Top songs, some 350 pt or more for the songs. In a narrower page it's with the
+    /// other videos, or the songs are squeezed to a letter a line, and the page is taller than it says it is.
+    private var hasRoomBeside: Bool { columns >= 5 }
 
     private func load() async {
         error = nil

@@ -11,11 +11,16 @@ struct ArtistHero: View {
     @Environment(Player.self) private var player
     @Environment(\.playOrigin) private var origin
     @State private var showsAbout = false
+    @State private var room = Room.names
+
+    /// What there's room for: the buttons with their names, their icons, or those with Subscribe on a line of its own.
+    /// By the width, as asking whether they fit (`ViewThatFits`) makes them twice.
+    private enum Room { case names, icons, twoLines }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 22) {
             ArtworkView(url: artist.portrait.url(atLeast: 300) ?? artist.banner.url(atLeast: 300))
-                .frame(width: 150, height: 150)
+                .frame(width: room == .twoLines ? 100 : 150, height: room == .twoLines ? 100 : 150)
                 .clipShape(.circle)
                 .shadow(color: .black.opacity(0.45), radius: 20, y: 14)
             VStack(alignment: .leading, spacing: 6) {
@@ -34,14 +39,11 @@ struct ArtistHero: View {
                         .fontWeight(.semibold)
                         .popover(isPresented: $showsAbout) { ArtistAbout(artist: artist, bio: bio) }
                 }
-                HStack(spacing: 8) {
-                    Button("Play", systemImage: "play.fill", action: playAll)
-                        .buttonStyle(.borderedProminent)
-                    Group {
-                        Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
-                        if artist.radio != nil {
-                            Button("Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
-                        }
+                let lines = room == .twoLines ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                lines {
+                    if room == .names { playButtons } else { playButtons.labelStyle(.iconOnly) }
+                    HStack(spacing: 8) {
                         if let channelID = artist.channelID {
                             SubscribeButton(artist: artist.card(browseID), channelID: channelID,
                                             isSubscribed: artist.isSubscribed)
@@ -49,6 +51,7 @@ struct ArtistHero: View {
                         }
                         ArtistLinkMenu(browseID: browseID)
                     }
+                    .fixedSize()
                     .buttonStyle(.bordered)
                     .tint(.primary)   // plain pills, as in the design; the accent is Play's
                 }
@@ -59,7 +62,8 @@ struct ArtistHero: View {
             }
         }
         .padding(EdgeInsets(top: 0, leading: 24, bottom: 22, trailing: 24))
-        .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
+        // Never wider than the page: the shelves under it would be laid out as wide, and taller than the page knows.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
         .background {
             Color.clear
                 .overlay { ArtworkView(url: artist.banner.url(atLeast: 1000)) }
@@ -75,6 +79,25 @@ struct ArtistHero: View {
                 .accessibilityHidden(true)
         }
         .clipShape(.rect(cornerRadius: 22))
+        .onGeometryChange(for: Room.self) { page in
+            page.size.width < 550 ? .twoLines : page.size.width < 640 ? .icons : .names
+        } action: { room = $0 }
+    }
+
+    private var playButtons: some View {
+        HStack(spacing: 8) {
+            Button("Play", systemImage: "play.fill", action: playAll)
+                .buttonStyle(.borderedProminent)
+            Group {
+                Button("Shuffle", systemImage: "shuffle", action: shuffleAll)
+                if artist.radio != nil {
+                    Button("Radio", systemImage: "dot.radiowaves.left.and.right", action: startRadio)
+                }
+            }
+            .buttonStyle(.bordered)
+            .tint(.primary)
+        }
+        .fixedSize()
     }
 
     /// "1.39M monthly audience · 113K subscribers", from whichever of the two YouTube Music gives.

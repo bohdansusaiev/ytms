@@ -89,9 +89,8 @@ struct DownloadsView: View {
             Picker("Filter", selection: $filter) {
                 ForEach(DownloadFilter.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            .pickerStyle(.segmented)
             .labelsHidden()
-            .fixedSize()
+            .segmentsOrMenu()
 
             HStack(spacing: 12) {
                 HStack(spacing: 8) {

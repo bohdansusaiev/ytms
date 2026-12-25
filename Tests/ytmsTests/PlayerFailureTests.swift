@@ -35,6 +35,23 @@ struct PlayerFailureTests {
         #expect(player.current?.videoID == "d" && player.isPlaying && player.lastError == nil)
     }
 
+    /// So is the first that Autoplay adds, when the music waits for it at the queue's end.
+    @Test func autoplaysFirstSongIsPassedOverToo() async throws {
+        let file = try await silence(seconds: 9)
+        let player = Player(resolve: { id in
+            if id == "b" { throw YTMError.unplayable("removed") }
+            return .local(file, duration: 9, loudnessDb: nil)
+        }, radio: { _ in
+            try await Task.sleep(for: .milliseconds(100))
+            return Player.RadioSongs(items: ["b", "c"].map(song), more: nil)
+        })
+        keepingDefaults { player.autoplay = true }
+        player.play([song("a")])
+        player.next()
+        try await wait { player.current?.videoID == "c" && player.position > 0 }
+        #expect(player.current?.videoID == "c" && player.isPlaying && player.lastError == nil)
+    }
+
     /// Offline, all of them fail: the queue stays where it is. So does a song that was picked.
     @Test func otherFailuresStopThere() async throws {
         let offline = try await makePlayer(refused: ["b", "c"], error: URLError(.notConnectedToInternet))

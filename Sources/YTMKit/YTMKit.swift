@@ -24,6 +24,8 @@ public actor YTMClient {
     var renewedVisitor = false
     /// The signed-in account's Premium status, once `account()` has learned it.
     var isPremium: Bool?
+    /// How many accounts there have been: an answer that comes after a switch is about the one before.
+    var accounts = 0
     let solver: ChallengeSolver
     let visitors: VisitorStore?
 
@@ -48,6 +50,7 @@ public actor YTMClient {
     public func setAuth(_ auth: (any InnerTubeAuth)?) {
         if self.auth != nil { forgetVisitor() }   // at launch there's none yet, and the one kept is this account's
         self.auth = auth
+        accounts += 1
         web = nil
         webTask = nil
         anonymousWeb = nil   // one visitor ID across two accounts would tie them together

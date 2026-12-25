@@ -33,9 +33,9 @@ extension YTMClient {
         guard auth != nil, isPremium != false else { return nil }
         if cutOff[ClientProfile.webRemix.name] != true {
             do {
-                let stream = try await webStream(videoID: videoID)
+                let account = accounts, stream = try await webStream(videoID: videoID)
                 let end = (stream.contentLength ?? 0) - 1024
-                if await !isCutOff(stream, client: .webRemix, at: end) { return stream }
+                if await !isCutOff(stream, client: .webRemix, at: end, for: account) { return stream }
             } catch let error as YTMError where error.isFinal {
                 return nil
             }
@@ -195,10 +195,13 @@ extension YTMClient {
     /// ranged GET at `offset`, just past the mark by default (403 there means cut off).
     /// The answer is about the visitor ID the file was asked for with, and only kept while that's the one in use: songs
     /// load side by side, and one's refusal can come after another's has had the ID replaced.
+    /// An account's own file has none: its answer is about `account`, the one it was asked for with (`accounts`).
     /// ponytail: probed once per client and visitor ID; per song if networks flip mid-run.
-    func isCutOff(_ file: ResolvedStream, client: ClientProfile, at offset: Int64 = cutOffOffset) async -> Bool {
+    func isCutOff(_ file: ResolvedStream, client: ClientProfile, at offset: Int64 = cutOffOffset,
+                  for account: Int? = nil) async -> Bool {
         guard let length = file.contentLength, length > Self.cutOffOffset else { return false }
-        if let known = cutOff[client.name], isCurrent(file.visitorData) { return known }
+        func isCurrent() -> Bool { account ?? accounts == accounts && self.isCurrent(file.visitorData) }
+        if let known = cutOff[client.name], isCurrent() { return known }
         var request = URLRequest(url: file.url, timeoutInterval: 10)
         request.httpShouldHandleCookies = false
         request.setValue(client.userAgent, forHTTPHeaderField: "User-Agent")
@@ -207,7 +210,7 @@ extension YTMClient {
         guard let (_, response) = try? await session.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode,
               status == 403 || (200..<300).contains(status) else { return false }
-        if isCurrent(file.visitorData) {
+        if isCurrent() {
             cutOff[client.name] = status == 403
             // The next launch asks anew.
             if status == 403, client.name != ClientProfile.webRemix.name { forgetVisitor() }
@@ -221,7 +224,7 @@ extension YTMClient {
     /// is asked for, and probed, under a new one; after that, these clients' files count as cut off and their HLS
     /// plays, for the rest of the run. Not for a `file` of the old ID, such as a next song loaded before it went: that
     /// one only has to be asked for again.
-    /// ponytail: one new visitor ID per run; any later refusal (an expired URL's too) means HLS until relaunch.
+    /// ponytail: one new visitor ID per run; any later refusal means HLS until relaunch.
     public func fileRefused(_ file: ResolvedStream? = nil) {
         guard isCurrent(file?.visitorData) else { return }
         forgetVisitor()

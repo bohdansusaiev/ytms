@@ -759,7 +759,7 @@ extension Player {
             self.publishNowPlaying(queueChanged: true)
             if self.resumeAfterTopUp, let i = self.index {
                 self.resumeAfterTopUp = false
-                self.start(i + 1, staysPaused: true)
+                self.start(i + 1, staysPaused: true, passesOver: true)
             } else if self.ready?.index != self.nextIndex() {
                 self.prepareNext()
             }
