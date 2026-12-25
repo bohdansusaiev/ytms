@@ -20,7 +20,7 @@ public actor YTMClient {
     var anonymousWeb: WebConfig?
     /// Per client name: whether googlevideo cuts its file URLs off at 1 MiB here.
     var cutOff: [String: Bool] = [:]
-    /// `fileRefused` has given the anonymous clients a new visitor ID this run.
+    /// The anonymous clients have been given a new visitor ID this run, their files having been refused.
     var renewedVisitor = false
     /// The signed-in account's Premium status, once `account()` has learned it.
     var isPremium: Bool?
