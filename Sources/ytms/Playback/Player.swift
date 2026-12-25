@@ -102,6 +102,12 @@ final class Player {
     /// Smart crossfade: where each deck's song really ends, once it's known, and the looks that find out.
     @ObservationIgnored private var musicEnds: [Double?] = [nil, nil]
     @ObservationIgnored private var edgeTasks: [[Task<Void, Never>]] = [[], []]
+    /// When each deck's stream stops working (`expiresAt`): one paused overnight won't play on.
+    @ObservationIgnored private var expiries: [Date?] = [nil, nil]
+    /// Songs passed over in a row because YouTube won't play them.
+    @ObservationIgnored private var passedOver = 0
+    /// So many and the music stops: something else is wrong.
+    private static let mostPassedOver = 10
     /// Each deck's playlist loader, which its asset only holds weakly.
     @ObservationIgnored private var loaders: [PlaylistLoader?] = [nil, nil]
     /// Watches each deck's item for a stream that won't load (a 403, say).
@@ -198,6 +204,7 @@ extension Player {
         guard let i = index else { return }
         if needsLoad { return start(i, at: position) }
         if fade != nil { finishFade() }
+        if !isPlaying, isExpired(deck: active) { return start(index ?? i, at: position) }
         isPlaying.toggle()
         isPaused = !isPlaying
         if isPlaying { decks[active].play() } else { decks[active].pause() }
@@ -206,16 +213,17 @@ extension Player {
 
     func next() {
         if fade != nil { return finishFade() }   // a skip mid-fade lands on the incoming song
-        if let ready, !needsLoad {
+        if let ready, !needsLoad, !isExpired(deck: ready.deck) {
             if let length = skipFade {
                 crossfade(to: ready, length: length)
             } else {
                 cut(to: ready)
             }
         } else if let n = nextIndex() {
-            start(n, staysPaused: true)
-        } else if toppingUp != nil {
-            resumeAfterTopUp = true
+            start(n, staysPaused: true, passesOver: true)
+        } else {
+            topUp()   // the last try may have failed
+            if toppingUp != nil { resumeAfterTopUp = true }
         }
     }
 
@@ -265,9 +273,11 @@ extension Player {
     }
 
     /// Jumps to a queue index with a straight cut, `seconds` into it, and plays, unless the music's paused and
-    /// `staysPaused`: for songs that weren't picked, but come next or before.
-    func start(_ i: Int, at seconds: Double = 0, staysPaused: Bool = false) {
+    /// `staysPaused`: for songs that weren't picked, but come next or before. One that comes next
+    /// and YouTube won't play is passed over (`passesOver`), for the song after it.
+    func start(_ i: Int, at seconds: Double = 0, staysPaused: Bool = false, passesOver: Bool = false) {
         guard queue.indices.contains(i) else { return }
+        if !passesOver { passedOver = 0 }
         needsLoad = false
         generation += 1
         let gen = generation, deck = active, videoID = queue[i].videoID
@@ -293,6 +303,7 @@ extension Player {
                 let stream = try await self.resolve(videoID)
                 guard gen == self.generation else { return }
                 devLog(String(format: "resolved in %.2fs: ", Date.now.timeIntervalSince(asked)) + stream.summary)
+                self.passedOver = 0
                 self.load(stream, on: deck)
                 // Past the mark, it went into History when it got there last time.
                 if seconds > 0, seconds >= min(30, self.duration / 2) { self.reported[deck] = true }
@@ -310,6 +321,11 @@ extension Player {
             } catch {
                 guard gen == self.generation else { return }
                 devLog("couldn't play \(song): \(error)")
+                if passesOver, Self.isRefusal(error), self.passedOver < Self.mostPassedOver,
+                   let next = self.nextIndex(), next != self.index {
+                    self.passedOver += 1
+                    return self.start(next, staysPaused: true, passesOver: true)
+                }
                 self.lastError = error.localizedDescription
                 self.isPlaying = false
                 self.needsLoad = true
@@ -318,7 +334,18 @@ extension Player {
         }
     }
 
+    /// YouTube won't play this song, whatever comes of the others. Not so offline, or signed out.
+    private static func isRefusal(_ error: any Error) -> Bool {
+        switch error {
+        case YTMError.unplayable, YTMError.ageRestricted, YTMError.premiumOnly, YTMError.noAudioStream, YTMError.gone:
+            true
+        default: false
+        }
+    }
+
     // MARK: - Decks
+
+    private func isExpired(deck n: Int) -> Bool { expiries[n].map { $0 < .now.addingTimeInterval(30) } ?? false }
 
     private func tick(deck n: Int, at time: CMTime) {
         guard n == active, seeking[n] == 0, let item = decks[n].currentItem else { return }
@@ -336,7 +363,8 @@ extension Player {
         // Smart: the fade ends where the music does, not after a silent outro.
         let musicEnd = settings.start == .smart ? min(duration, musicEnds[n] ?? duration) : duration
         let left = (musicEnd - position) / Double(sound.speed)   // seconds, at this speed
-        guard fade == nil, repeats != .one, isPlaying, let ready, let i = index, duration > 0 else { return }
+        guard fade == nil, repeats != .one, isPlaying, let ready, let i = index, duration > 0,
+              !isExpired(deck: ready.deck) else { return }
         let sameAlbum = sameAlbum(i, ready.index)
         // At most half the song coming in, or a short one would be over before it's shown. That, and whether AirPlay
         // rules the fade out (`fadeSettings` asks each deck), only once one could start.
@@ -364,11 +392,12 @@ extension Player {
         } else if repeats == .one, !isLive {   // a live stream has no start to go back to
             reported[active] = false   // each time is a play of its own
             seek(to: 0)                // and plays on from there
-        } else if let ready {
+        } else if let ready, !isExpired(deck: ready.deck) {
             cut(to: ready)   // gapless: the next song is already loaded
         } else if let n = nextIndex() {
-            start(n, staysPaused: true)
+            start(n, staysPaused: true, passesOver: true)
         } else {
+            topUp()   // the last try may have failed
             isPlaying = false
             clear(deck: active)   // played to its end: it would stay there
             position = 0
@@ -419,6 +448,7 @@ extension Player {
                 item.forwardPlaybackEndTime = CMTime(seconds: seconds, preferredTimescale: 1000)
             }
         }
+        expiries[deck] = stream.expiresAt
         loudness[deck] = stream.loudnessDb
         live[deck] = stream.isLive
         if deck == active { isLive = stream.isLive }
@@ -588,6 +618,7 @@ extension Player {
     /// and let go off the main thread. AVFoundation can hold `replaceCurrentItem` and the item's release
     /// until a download that's slow to come lets go, which froze the app while a song was loading.
     private func clear(deck n: Int) {
+        expiries[n] = nil
         live[n] = false
         if n == active { isLive = false }
         let old = ClearedDeck(player: decks[n], ticker: tickers[n], failure: failures[n])
@@ -694,8 +725,15 @@ extension Player {
         guard from != toppedUpFrom else { return }
         toppedUpFrom = from
         toppingUp = Task { [weak self] in
-            var page = (try? await radio(from)) ?? RadioSongs(items: [], more: nil)
+            let first = try? await radio(from)
             guard let self, !Task.isCancelled else { return }
+            guard var page = first else {   // to be asked again, from the last song's radio
+                self.toppingUp = nil
+                self.toppedUpFrom = nil
+                self.station = nil
+                self.resumeAfterTopUp = false
+                return
+            }
             var queued = Set(self.queue.map(\.videoID))
             var more: [QueueItem] = []
             for _ in 0..<3 {
