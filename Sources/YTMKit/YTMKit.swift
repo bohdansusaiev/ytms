@@ -20,28 +20,33 @@ public actor YTMClient {
     var anonymousWeb: WebConfig?
     /// Per client name: whether googlevideo cuts its file URLs off at 1 MiB here.
     var cutOff: [String: Bool] = [:]
-    /// `fileRefused` has given the anonymous clients a new visitor ID this run.
+    /// The anonymous clients have been given a new visitor ID this run, their files having been refused.
     var renewedVisitor = false
     /// The signed-in account's Premium status, once `account()` has learned it.
     var isPremium: Bool?
     let solver: ChallengeSolver
+    let visitors: VisitorStore?
 
     /// - Parameters:
     ///   - session: what every request goes through; cookies are never stored or sent by it.
     ///   - hl, gl: language and country of titles and results.
     ///   - timeZone: sent as the web client does (YouTube Music uses it for "today" and history).
     ///   - restrictedMode: YouTube's Restricted Mode, which leaves explicit songs out.
+    ///   - visitors: keeps the anonymous visitor ID between launches; without it each launch asks for one.
     public init(session: URLSession = .shared, hl: String = "en", gl: String = "US",
-                timeZone: TimeZone = .current, restrictedMode: Bool = false, auth: (any InnerTubeAuth)? = nil) {
+                timeZone: TimeZone = .current, restrictedMode: Bool = false, auth: (any InnerTubeAuth)? = nil,
+                visitors: VisitorStore? = nil) {
         self.session = session
         self.context = RequestContext(hl: hl, gl: gl, timeZone: timeZone, restricted: restrictedMode)
         self.auth = auth
         self.solver = ChallengeSolver(session: session)
+        self.visitors = visitors
     }
 
     /// Sign in (a session) or out (nil); takes effect from the next request. What was learned
     /// about the last account (its visitor ID, Premium, whether its files play) is dropped.
     public func setAuth(_ auth: (any InnerTubeAuth)?) {
+        if self.auth != nil { forgetVisitor() }   // at launch there's none yet, and the one kept is this account's
         self.auth = auth
         web = nil
         webTask = nil

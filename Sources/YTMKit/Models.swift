@@ -349,6 +349,8 @@ public struct ResolvedStream: Sendable, Hashable {
     var segments: [YTMClient.Segment]?
     /// For Opus (itag 251, in WebM): how its segments become MP4 fragments, which AVFoundation plays.
     var opus: OpusRemux.Head?
+    /// The anonymous visitor ID an app client's file was asked for with; nil for the account's own.
+    var visitorData: String?
 
     /// For Opus: the MP4 header its playlist's segments (`opusFragment(of:at:)`) play under. Nil for AAC.
     public var opusInitSegment: Data? { opus?.initSegment }
