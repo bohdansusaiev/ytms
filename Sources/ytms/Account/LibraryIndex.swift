@@ -106,7 +106,8 @@ final class LibraryIndex {
         let folder = root.appending(path: key(account))
         if directory?.deletingLastPathComponent().path == folder.path { reset() }
         if home?.owner.identity?.account == account { home = nil }
-        disk.async { try? FileManager.default.removeItem(at: folder) }
+        // Waited for: read again at once, Home would find the feed it's to forget.
+        disk.sync { _ = try? FileManager.default.removeItem(at: folder) }
     }
 
     private static let indexed: [LibrarySection] = [.songs, .artists, .subscriptions, .albums]

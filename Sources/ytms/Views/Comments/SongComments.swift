@@ -141,11 +141,13 @@ final class SongComments {
     private func loadReplies(_ commentID: String, token: String) async {
         let videoID = videoID
         let page = try? await ytm.comments(token)
-        guard videoID == self.videoID else { return }
+        // Changed as a copy: `threads[id]?.replies = threads[id]…` reads `threads` while changing it, and crashes.
+        guard videoID == self.videoID, var thread = threads[commentID] else { return }
         // Each once: a reply just posted here can be among YouTube's next ones too.
-        threads[commentID]?.replies = ((threads[commentID]?.replies ?? []) + (page?.comments ?? [])).uniqued(by: \.id)
-        threads[commentID]?.continuation = page?.continuation ?? (page == nil ? token : nil)   // failed: offer it again
-        threads[commentID]?.isLoading = false
+        thread.replies = (thread.replies + (page?.comments ?? [])).uniqued(by: \.id)
+        thread.continuation = page?.continuation ?? (page == nil ? token : nil)   // failed: offer it again
+        thread.isLoading = false
+        threads[commentID] = thread
     }
 
     /// How the account rates it: as given here, else as YouTube sent it.

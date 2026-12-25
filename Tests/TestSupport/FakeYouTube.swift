@@ -109,7 +109,9 @@ extension FakeYouTube {
             let filter = ["EgWKAQII": "search_songs", "EgWKAQIQ": "search_videos"][params.map { String($0.prefix(8)) } ?? ""]
             return recorded(filter ?? "search")
         case "player": return player(what)
-        case "next": return recorded("radio")
+        case "next":
+            // A song's comments when asked for by that name, a comment's replies by the token recorded with it.
+            return recorded(what == "comments" ? what : what.hasPrefix("Eg0S") ? "comment_replies" : "radio")
         case "/api/stats/playback", "/api/stats/watchtime": return [:]
         case "music/get_search_suggestions": return recorded("search_suggestions")
         default: return nil

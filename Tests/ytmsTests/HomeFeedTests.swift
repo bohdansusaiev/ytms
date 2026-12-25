@@ -31,14 +31,15 @@ import YTMKit
     }
 
     /// Signed out of, an account leaves no feed behind.
-    @Test func goesWithItsAccount() async throws {
+    @Test func goesWithItsAccount() {
         defer { try? FileManager.default.removeItem(at: root) }
-        let library = LibraryIndex(root: root)
-        library.keepHome(feed("Listen again"), of: mine)
-        library.forget(account: "me")
-        #expect(library.homeFeed(of: mine) == nil)
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(LibraryIndex(root: root).homeFeed(of: mine) == nil)
+        for _ in 0..<50 {   // read at once: the file was there still, about every other time
+            let library = LibraryIndex(root: root)
+            library.keepHome(feed("Listen again"), of: mine)
+            library.forget(account: "me")
+            #expect(library.homeFeed(of: mine) == nil)
+            #expect(LibraryIndex(root: root).homeFeed(of: mine) == nil)
+        }
     }
 
     @Test func isReadAgainAfterHalfAnHour() {

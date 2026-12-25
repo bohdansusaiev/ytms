@@ -31,6 +31,8 @@ final class Account {
     private(set) var likedIDs: Set<String> = []
     /// Songs explicitly disliked in this session, so menus offer Remove Dislike instead of Dislike.
     private(set) var dislikedIDs: Set<String> = []
+    /// The last rating of each song still on its way to YouTube.
+    @ObservationIgnored private var ratings: [String: UUID] = [:]
     /// The sidebar's playlists, as YouTube Music lists them; Liked Music aside (that's Liked Songs).
     private(set) var playlists: [PlaylistCard] = [] {
         didSet { library.replace(.playlists, with: playlists.map(ShelfItem.playlist), asOf: nil) }
@@ -78,7 +80,7 @@ final class Account {
         restored = true
         // The one session ytms kept before it took several accounts becomes the first.
         var first: String?
-        if accounts.isEmpty, let cookies = await Self.cookies(for: SavedAccount(id: "").key) {
+        if accounts.isEmpty, let cookies = try? await Self.cookies(for: SavedAccount(id: "").key) {
             accounts = [SavedAccount(id: "")]
             first = cookies
         }
@@ -88,7 +90,9 @@ final class Account {
 
     /// This build's own sessions only: the dev build signs in on its own. A copy of the released app's session
     /// ended within hours, most likely as the two apps each refreshed one Google session's cookies.
-    @concurrent nonisolated private static func cookies(for key: String) async -> String? { Keychain.string(for: key) }
+    @concurrent nonisolated private static func cookies(for key: String) async throws -> String? {
+        try Keychain.string(for: key)
+    }
 
     /// A new account, from the sign-in sheet: it's the one in use after it. Signing in again to an account that's
     /// already here replaces it.
@@ -111,9 +115,8 @@ final class Account {
         guard let saved = accounts.first(where: { $0.id == identity.account }) else { return }
         problem = nil
         var cookies = given
-        if cookies == nil { cookies = await Self.cookies(for: saved.key) }
-        guard let cookies else { return await ended(saved) }
-        guard !Task.isCancelled else { return }
+        if cookies == nil { cookies = await savedCookies(saved) }
+        guard let cookies, !Task.isCancelled else { return }
         let key = saved.key
         let session = YouTubeSession(cookies: cookies, pageID: identity.pageID) { Account.save($0, as: key) }
         self.session = session
@@ -148,6 +151,19 @@ final class Account {
         } catch {
             if !Task.isCancelled { problem = error.localizedDescription }
         }
+    }
+
+    /// The account's saved session. Nil when there's none, and the account has ended, or when it can't be read.
+    private func savedCookies(_ saved: SavedAccount) async -> String? {
+        do {
+            if let cookies = try await Self.cookies(for: saved.key) { return cookies }
+            await ended(saved)
+        } catch {
+            // Not that the session has ended: the account stays, to be picked again or tried at the next launch.
+            if let refused = error as? Keychain.Refused { devLog("keychain: refused, \(refused.status)") }
+            if !Task.isCancelled { fail("read the saved session", error) }
+        }
+        return nil
     }
 
     /// The account's own name, picture and Premium, for the menu while another is in use.
@@ -216,24 +232,29 @@ final class Account {
         likedIDs = Set(tracks.map(\.videoID))
     }
 
-    /// Renames one of the account's playlists: the sidebar and its page show the new name at once, and the old one
-    /// again if YouTube Music says no.
-    @discardableResult
-    func renamePlaylist(_ browseID: String, to title: String) async -> Bool {
-        let owner = session
-        let before = playlists
+    private func retitle(_ browseID: String, _ title: String) {
         playlists = playlists.map { card in
             card.browseID != browseID ? card : PlaylistCard(browseID: card.browseID, title: title,
                                                             subtitle: card.subtitle, thumbnails: card.thumbnails,
                                                             isEditable: card.isEditable)
         }
+    }
+
+    /// Renames one of the account's playlists: the sidebar and its page show the new name at once, and the old one
+    /// again if YouTube Music says no.
+    @discardableResult
+    func renamePlaylist(_ browseID: String, to title: String) async -> Bool {
+        let owner = session
+        let old = playlists.first { $0.browseID == browseID }?.title
+        retitle(browseID, title)
         do {
             try await ytm.editPlaylist(browseID, title: title)
             devLog("renamed \(browseID)")
             return true
         } catch {
             guard session === owner else { return false }
-            playlists = before
+            // Only its name: the list may have changed meanwhile.
+            if let old, playlists.first(where: { $0.browseID == browseID })?.title == title { retitle(browseID, old) }
             fail("rename \(browseID)", error)
             return false
         }
@@ -270,36 +291,6 @@ final class Account {
         }
     }
 
-    /// Likes or unlikes a song: the button changes at once, and changes back if YouTube says no.
-    func setLiked(_ isLiked: Bool, videoID: String) async {
-        await rate(videoID, isLiked ? .like : .indifferent)
-    }
-
-    /// Likes, unlikes or dislikes a song. Rating controls change at once, and revert if YouTube says no.
-    func rate(_ videoID: String, _ rating: Rating) async {
-        let beforeLiked = likedIDs
-        let beforeDisliked = dislikedIDs
-        switch rating {
-        case .like:
-            likedIDs.insert(videoID)
-            dislikedIDs.remove(videoID)
-        case .dislike:
-            dislikedIDs.insert(videoID)
-            likedIDs.remove(videoID)
-        case .indifferent:
-            likedIDs.remove(videoID)
-            dislikedIDs.remove(videoID)
-        }
-        do {
-            try await ytm.rate(videoID, rating)
-            if rating != .like { liked?.removeAll { $0.videoID == videoID } }
-        } catch {
-            likedIDs = beforeLiked
-            dislikedIDs = beforeDisliked
-            fail("\(rating.rawValue) \(videoID)", error)
-        }
-    }
-
     /// Makes a playlist, with songs in it or empty, then reads the playlists again so the sidebar lists it
     /// (first, while YouTube Music doesn't list it yet). Nil, and the alert says why, if YouTube says no.
     func createPlaylist(title: String, description: String, privacy: PlaylistPrivacy,
@@ -320,6 +311,49 @@ final class Account {
         } catch {
             fail("new playlist with \(videoIDs.count) songs", error)
             return nil
+        }
+    }
+}
+
+// MARK: - Rating songs
+
+extension Account {
+    /// Likes or unlikes a song: the button changes at once, and changes back if YouTube says no.
+    func setLiked(_ isLiked: Bool, videoID: String) async {
+        await rate(videoID, isLiked ? .like : .indifferent)
+    }
+
+    /// Likes, unlikes or dislikes a song. Rating controls change at once, and revert if YouTube says no.
+    /// Only this song's: others may be rated meanwhile, and another account come into use.
+    func rate(_ videoID: String, _ rating: Rating, send: @Sendable (String, Rating) async throws -> Void = {
+        try await ytm.rate($0, $1)
+    }) async {
+        let owner = session, change = UUID()
+        let wasLiked = likedIDs.contains(videoID), wasDisliked = dislikedIDs.contains(videoID)
+        ratings[videoID] = change
+        defer { if ratings[videoID] == change { ratings[videoID] = nil } }
+        switch rating {
+        case .like:
+            likedIDs.insert(videoID)
+            dislikedIDs.remove(videoID)
+        case .dislike:
+            dislikedIDs.insert(videoID)
+            likedIDs.remove(videoID)
+        case .indifferent:
+            likedIDs.remove(videoID)
+            dislikedIDs.remove(videoID)
+        }
+        do {
+            try await send(videoID, rating)
+            guard session === owner else { return }
+            if rating != .like { liked?.removeAll { $0.videoID == videoID } }
+        } catch {
+            guard session === owner else { return }
+            if ratings[videoID] == change {   // not rated again since
+                if wasLiked { likedIDs.insert(videoID) } else { likedIDs.remove(videoID) }
+                if wasDisliked { dislikedIDs.insert(videoID) } else { dislikedIDs.remove(videoID) }
+            }
+            fail("\(rating.rawValue) \(videoID)", error)
         }
     }
 }
@@ -419,6 +453,7 @@ extension Account {
         liked = nil
         likedIDs = []
         dislikedIDs = []
+        ratings = [:]
         playlists = []
         saver.forget()
     }
