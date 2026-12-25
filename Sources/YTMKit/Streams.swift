@@ -35,17 +35,40 @@ extension YTMClient {
         }
     }
 
-    /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
+    /// The app clients' stream. Where their files are cut off, it's asked for once more under a new visitor ID: some
+    /// IDs are refused every file and others none, on one network (Dec 2026). If that's cut off too, HLS plays.
     private func anonymousStream(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
         let visitorData = await anonymousVisitorData()
+        let stream = try await askAppClients(videoID, opus: opus, visitorData: visitorData)
+        guard stream.isHLS, !stream.isLive else { return stream }
+        if isCurrent(visitorData) {
+            guard !renewedVisitor, areFilesCutOff else { return stream }
+            fileRefused()
+        }   // else another song's refusal has replaced it meanwhile
+        return (try? await anonymousStream(videoID, opus: opus)) ?? stream
+    }
+
+    /// Whether the app clients still ask with this visitor ID: not once `fileRefused` or another account replaced it.
+    /// Nil, for the account's own client, is.
+    private func isCurrent(_ visitorData: String?) -> Bool {
+        visitorData == nil || visitorData == (auth == nil ? web : anonymousWeb)?.visitorData
+    }
+
+    private var areFilesCutOff: Bool {
+        [ClientProfile.visionOS, .iosProducer].contains { cutOff[$0.name] == true }
+    }
+
+    /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
+    private func askAppClients(_ videoID: String, opus: Bool, visitorData: String) async throws -> ResolvedStream {
         do {
             let player = try await player(videoID, as: .visionOS, visitorData: visitorData)
-            return try await stream(from: player, client: .visionOS, opus: opus)
+            return try await stream(from: player, client: .visionOS, opus: opus, visitorData: visitorData)
         } catch YTMError.unplayable(let reason) {
             // visionOS answers a "Made for Kids" song as it does a missing one; iOS Producer
             // plays the former. Otherwise the first answer stands.
             guard let player = try? await player(videoID, as: .iosProducer, visitorData: visitorData),
-                  let stream = try? await stream(from: player, client: .iosProducer, opus: opus) else {
+                  let stream = try? await stream(from: player, client: .iosProducer, opus: opus,
+                                                 visitorData: visitorData) else {
                 throw YTMError.unplayable(reason)
             }
             return stream
@@ -116,7 +139,8 @@ extension YTMClient {
     /// The file (Opus, if asked for and there is one), unless it's cut off here and there's HLS to play
     /// instead; always HLS when live (a live stream's itag 140 is its live edge, which AVPlayer can't play
     /// as a file). The cut-off is probed on the file that would play: a refused Opus file's AAC can pass.
-    func stream(from player: JSON, client: ClientProfile, opus: Bool = false) async throws -> ResolvedStream {
+    func stream(from player: JSON, client: ClientProfile, opus: Bool = false,
+                visitorData: String? = nil) async throws -> ResolvedStream {
         let hls = Self.hlsStream(player)
         if Self.isLive(player) {
             guard var hls else { throw YTMError.noAudioStream }
@@ -124,10 +148,11 @@ extension YTMClient {
             return hls
         }
         let opusFile = opus ? await opusStream(player) : nil
-        guard let file = opusFile ?? Self.fileStream(player) else {
+        guard var file = opusFile ?? Self.fileStream(player) else {
             guard let hls else { throw YTMError.noAudioStream }
             return hls
         }
+        file.visitorData = visitorData
         if let hls, await isCutOff(file, client: client) { return hls }
         return file
     }
@@ -149,10 +174,12 @@ extension YTMClient {
 
     /// Whether googlevideo refuses this client's file bytes past 1 MiB on this network: one
     /// ranged GET at `offset`, just past the mark by default (403 there means cut off).
-    /// ponytail: probed once per client and visitor ID (`fileRefused` renews it); per song if networks flip mid-run.
+    /// The answer is about the visitor ID the file was asked for with, and only kept while that's the one in use: songs
+    /// load side by side, and one's refusal can come after another's has had the ID replaced.
+    /// ponytail: probed once per client and visitor ID; per song if networks flip mid-run.
     func isCutOff(_ file: ResolvedStream, client: ClientProfile, at offset: Int64 = cutOffOffset) async -> Bool {
         guard let length = file.contentLength, length > Self.cutOffOffset else { return false }
-        if let known = cutOff[client.name] { return known }
+        if let known = cutOff[client.name], isCurrent(file.visitorData) { return known }
         var request = URLRequest(url: file.url, timeoutInterval: 10)
         request.httpShouldHandleCookies = false
         request.setValue(client.userAgent, forHTTPHeaderField: "User-Agent")
@@ -161,7 +188,7 @@ extension YTMClient {
         guard let (_, response) = try? await session.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode,
               status == 403 || (200..<300).contains(status) else { return false }
-        cutOff[client.name] = status == 403
+        if isCurrent(file.visitorData) { cutOff[client.name] = status == 403 }
         return status == 403
     }
 
@@ -169,9 +196,11 @@ extension YTMClient {
     /// run's visitor ID held to each file's first ~1 MiB while new ones got every byte, which `isCutOff`'s probe
     /// (then of the AAC file only) let through. The first time, the anonymous visitor ID goes, so the next stream
     /// is asked for, and probed, under a new one; after that, these clients' files count as cut off and their HLS
-    /// plays, for the rest of the run.
+    /// plays, for the rest of the run. Not for a `file` of the old ID, such as a next song loaded before it went: that
+    /// one only has to be asked for again.
     /// ponytail: one new visitor ID per run; any later refusal (an expired URL's too) means HLS until relaunch.
-    public func fileRefused() {
+    public func fileRefused(_ file: ResolvedStream? = nil) {
+        guard isCurrent(file?.visitorData) else { return }
         if renewedVisitor {
             for client in [ClientProfile.visionOS, .iosProducer] { cutOff[client.name] = true }
         } else {
