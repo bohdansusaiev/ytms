@@ -34,6 +34,20 @@ extension WindowTests {
         }
     }
 
+    /// Replies coming in crashed ytms 0.0.26: the thread was read while it was being changed.
+    @Test func aCommentsRepliesOpenUnderIt() async throws {
+        try await TestWindow.with(Self.small, signedIn: false) { _ in   // as the comments were recorded
+            let comment = try #require(try await ytm.comments("comments").comments.first)
+            let comments = SongComments()
+            await comments.toggleReplies(comment)
+            let thread = try #require(comments.threads[comment.id])
+            #expect(thread.replies.map(\.author) == ["@listener1", "@listener2"])
+            #expect(thread.continuation != nil && !thread.isLoading)
+            await comments.moreReplies(comment.id)
+            #expect(comments.threads[comment.id]?.replies == thread.replies, "the same two again are listed once")
+        }
+    }
+
     /// The pick reaches the page at once (with a dot in the setting's name, it didn't).
     @Test func sortingPlaylistsOrdersTheCovers() async throws {
         try await TestWindow.with(Self.small) { ytms in
