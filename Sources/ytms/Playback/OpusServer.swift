@@ -103,7 +103,7 @@ import YTMKit
         case (let stream?, let file?) where file.hasSuffix(".m4s"):
             if let i = Int(file.dropLast(4)) {
                 do { body = try await ytm.opusFragment(of: stream, at: i) } catch {
-                    await segmentFailed(path[0], segment: i, error)
+                    await segmentFailed(path[0], stream, segment: i, error)
                 }
             }
         default: break
@@ -118,12 +118,12 @@ import YTMKit
     /// A segment of the song served as `name` that didn't come. googlevideo refusing it (an HTTP status) has
     /// `YTMClient` find a way round, then the song's deck fetch it again; no answer at all (offline) is left to
     /// AVPlayer, which waits and asks again.
-    private func segmentFailed(_ name: String, segment: Int, _ error: any Error) async {
+    private func segmentFailed(_ name: String, _ stream: ResolvedStream, segment: Int, _ error: any Error) async {
         let isRefusal = if case YTMError.http = error { true } else { false }
         guard failures.insert("\(name) \(isRefusal)").inserted else { return }
         devLog("opus: segment \(segment) didn't come: \(error.localizedDescription)")
         guard isRefusal else { return }
-        await ytm.fileRefused()
+        await ytm.fileRefused(stream)
         // Unless the deck has gone on to another song meanwhile.
         if let deck = decks.first(where: { $0.value.name == name })?.key { refused?(deck) }
     }
