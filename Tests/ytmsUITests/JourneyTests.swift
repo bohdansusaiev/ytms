@@ -132,6 +132,22 @@ extension WindowTests {
         }
     }
 
+    /// There, an artist's Top songs were squeezed to a letter a line beside the latest video, and the head's buttons
+    /// made the page wider than its room: its top and its end were out of reach.
+    @Test func anArtistFitsTheNarrowestWindow() async throws {
+        try await TestWindow.with(Self.small, size: NSSize(width: 980, height: 700)) { ytms in
+            try await ytms.ask(["upNext": true])
+            try await ytms.open("UC1")
+            let page = try #require(ytms.page), elements = try await ytms.pageElements
+            let songs = try #require(elements.all.first { $0.label == "Top songs" })
+            #expect(songs.frame.height < 30, "on one line")
+            #expect(try elements.control("Radio").frame.maxX <= elements.control("See all").frame.maxX)
+            let height = page.documentView?.frame.height
+            try await ytms.resize(NSSize(width: 980, height: 3400))   // as tall as it really is, with room for all of it
+            #expect(page.documentView?.frame.height == height)
+        }
+    }
+
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {
         try await TestWindow.with(Self.small) { ytms in
