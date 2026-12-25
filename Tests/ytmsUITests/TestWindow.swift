@@ -61,7 +61,7 @@ import Testing
         window.isReleasedWhenClosed = false
         let downloads = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         let host = NSHostingView(rootView: RootView().environment(player).environment(account)
-            .environment(Downloads(indexURL: downloads))
+            .environment(Downloads(indexURL: downloads, folder: URL(filePath: "/Volumes/ytms-not-connected")))
             .transaction {
                 if !animates { ($0.animation, $0.disablesAnimations) = (nil, true) }
             })

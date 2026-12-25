@@ -3,7 +3,9 @@ import YTMKit
 
 /// The one YouTube Music client the app shares; in Restricted Mode from its first request when
 /// Settings › Account has it on.
-let ytm = YTMClient(restrictedMode: UserDefaults.standard.bool(forKey: "restrictedMode"))
+let ytm = YTMClient(restrictedMode: UserDefaults.standard.bool(forKey: "restrictedMode"),
+                    visitors: VisitorStore(load: { UserDefaults.standard.data(forKey: "visitor") },
+                                           save: { UserDefaults.standard.set($0, forKey: "visitor") }))
 
 extension [Thumbnail] {
     /// The smallest thumbnail at least `pixels` wide, else the largest there is.

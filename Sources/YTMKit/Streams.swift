@@ -12,40 +12,49 @@ extension YTMClient {
     /// experiment (Nov 2026); HLS segments still play there.
     static let cutOffOffset: Int64 = 1 << 20
 
-    func resolveStream(videoID: String, opus: Bool = false) async throws -> ResolvedStream {
+    /// When a song is refused ("Premium only") and asking for it another way then fails, the refusal is thrown, as it
+    /// says more; `toKeep`, for a download, the failure is: it may pass, while a refused song is given up for good.
+    func resolveStream(videoID: String, opus: Bool = false, toKeep: Bool = false) async throws -> ResolvedStream {
         do {
-            return try await anonymousStream(videoID, opus: opus)
-        } catch {
-            if let stream = try await accountStream(videoID) { return stream }
-            throw error
+            return try await anonymousStream(videoID, opus: opus, toKeep: toKeep)
+        } catch let refusal {
+            do {
+                if let stream = try await accountStream(videoID) { return stream }
+            } catch let error where toKeep || error as? YTMError == .signedOut {
+                throw error
+            } catch {}
+            throw refusal
         }
     }
 
     /// The account's web player's stream, or nil where it has none to give: not Premium (known,
-    /// or found out by a cut-off file), refused, or failed.
+    /// or found out by a cut-off file), or refused. Throws what may pass.
     private func accountStream(_ videoID: String) async throws -> ResolvedStream? {
-        guard auth != nil, isPremium != false, cutOff[ClientProfile.webRemix.name] != true else { return nil }
-        do {
-            let stream = try await webStream(videoID: videoID)
-            return await isCutOff(stream, client: .webRemix, at: (stream.contentLength ?? 0) - 1024) ? nil : stream
-        } catch YTMError.signedOut {
-            throw YTMError.signedOut
-        } catch {
-            return nil
+        guard auth != nil, isPremium != false else { return nil }
+        if cutOff[ClientProfile.webRemix.name] != true {
+            do {
+                let stream = try await webStream(videoID: videoID)
+                let end = (stream.contentLength ?? 0) - 1024
+                if await !isCutOff(stream, client: .webRemix, at: end) { return stream }
+            } catch let error as YTMError where error.isFinal {
+                return nil
+            }
         }
+        if isPremium == true { throw DownloadError.fileRefused }   // a member's file does come, another time
+        return nil
     }
 
     /// The app clients' stream. Where their files are cut off, it's asked for once more under a new visitor ID: some
     /// IDs are refused every file and others none, on one network (Dec 2026). If that's cut off too, HLS plays.
-    private func anonymousStream(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
+    private func anonymousStream(_ videoID: String, opus: Bool, toKeep: Bool) async throws -> ResolvedStream {
         let visitorData = await anonymousVisitorData()
-        let stream = try await askAppClients(videoID, opus: opus, visitorData: visitorData)
+        let stream = try await askAppClients(videoID, opus: opus, toKeep: toKeep, visitorData: visitorData)
         guard stream.isHLS, !stream.isLive else { return stream }
         if isCurrent(visitorData) {
             guard !renewedVisitor, areFilesCutOff else { return stream }
             fileRefused()
         }   // else another song's refusal has replaced it meanwhile
-        return (try? await anonymousStream(videoID, opus: opus)) ?? stream
+        return (try? await anonymousStream(videoID, opus: opus, toKeep: toKeep)) ?? stream
     }
 
     /// Whether the app clients still ask with this visitor ID: not once `fileRefused` or another account replaced it.
@@ -59,19 +68,22 @@ extension YTMClient {
     }
 
     /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
-    private func askAppClients(_ videoID: String, opus: Bool, visitorData: String) async throws -> ResolvedStream {
+    private func askAppClients(_ videoID: String, opus: Bool, toKeep: Bool,
+                               visitorData: String) async throws -> ResolvedStream {
         do {
             let player = try await player(videoID, as: .visionOS, visitorData: visitorData)
             return try await stream(from: player, client: .visionOS, opus: opus, visitorData: visitorData)
         } catch YTMError.unplayable(let reason) {
             // visionOS answers a "Made for Kids" song as it does a missing one; iOS Producer
             // plays the former. Otherwise the first answer stands.
-            guard let player = try? await player(videoID, as: .iosProducer, visitorData: visitorData),
-                  let stream = try? await stream(from: player, client: .iosProducer, opus: opus,
-                                                 visitorData: visitorData) else {
+            do {
+                let player = try await player(videoID, as: .iosProducer, visitorData: visitorData)
+                return try await stream(from: player, client: .iosProducer, opus: opus, visitorData: visitorData)
+            } catch let error where toKeep && (error as? YTMError)?.isFinal != true {
+                throw error
+            } catch {
                 throw YTMError.unplayable(reason)
             }
-            return stream
         }
     }
 
@@ -98,7 +110,14 @@ extension YTMClient {
         if !visitorData.isEmpty { request.setValue(visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id") }
         request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
         let response = try await send(request)
-        if let error = Self.playabilityError(response["playabilityStatus"]) { throw error }
+        if let error = Self.playabilityError(response["playabilityStatus"]) {
+            // Taken for a bot's, the ID isn't kept: the next launch asks with another. A private video's answer is a
+            // `loginRequired` too, so by its words, which `hl` has in English; any it doesn't know leave the ID alone.
+            if case .loginRequired(let reason) = error, reason.contains("not a bot"), isCurrent(visitorData) {
+                forgetVisitor()
+            }
+            throw error
+        }
         return response
     }
 
@@ -188,7 +207,11 @@ extension YTMClient {
         guard let (_, response) = try? await session.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode,
               status == 403 || (200..<300).contains(status) else { return false }
-        if isCurrent(file.visitorData) { cutOff[client.name] = status == 403 }
+        if isCurrent(file.visitorData) {
+            cutOff[client.name] = status == 403
+            // The next launch asks anew.
+            if status == 403, client.name != ClientProfile.webRemix.name { forgetVisitor() }
+        }
         return status == 403
     }
 
@@ -201,6 +224,7 @@ extension YTMClient {
     /// ponytail: one new visitor ID per run; any later refusal (an expired URL's too) means HLS until relaunch.
     public func fileRefused(_ file: ResolvedStream? = nil) {
         guard isCurrent(file?.visitorData) else { return }
+        forgetVisitor()
         if renewedVisitor {
             for client in [ClientProfile.visionOS, .iosProducer] { cutOff[client.name] = true }
         } else {
