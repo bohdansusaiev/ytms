@@ -60,7 +60,7 @@ extension YTMClient {
 
     /// The file to download, resolved; `length`, when given, is the one already part-fetched.
     private func downloadableFile(_ videoID: String, length: Int64? = nil) async throws -> ResolvedStream {
-        let stream = try await resolveStream(videoID: videoID)
+        let stream = try await resolveStream(videoID: videoID, toKeep: true)
         guard !stream.isLive else { throw DownloadError.streamOnly }
         guard !stream.isHLS, let size = stream.contentLength, size > 0 else { throw DownloadError.fileRefused }
         if let length, size != length { throw DownloadError.interrupted }

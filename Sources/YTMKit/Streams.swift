@@ -12,31 +12,40 @@ extension YTMClient {
     /// experiment (Nov 2026); HLS segments still play there.
     static let cutOffOffset: Int64 = 1 << 20
 
-    func resolveStream(videoID: String, opus: Bool = false) async throws -> ResolvedStream {
+    /// When a song is refused ("Premium only") and asking for it another way then fails, the refusal is thrown, as it
+    /// says more; `toKeep`, for a download, the failure is: it may pass, while a refused song is given up for good.
+    func resolveStream(videoID: String, opus: Bool = false, toKeep: Bool = false) async throws -> ResolvedStream {
         do {
-            return try await anonymousStream(videoID, opus: opus)
-        } catch {
-            if let stream = try await accountStream(videoID) { return stream }
-            throw error
+            return try await anonymousStream(videoID, opus: opus, toKeep: toKeep)
+        } catch let refusal {
+            do {
+                if let stream = try await accountStream(videoID) { return stream }
+            } catch let error where toKeep || error as? YTMError == .signedOut {
+                throw error
+            } catch {}
+            throw refusal
         }
     }
 
     /// The account's web player's stream, or nil where it has none to give: not Premium (known,
-    /// or found out by a cut-off file), refused, or failed.
+    /// or found out by a cut-off file), or refused. Throws what may pass.
     private func accountStream(_ videoID: String) async throws -> ResolvedStream? {
-        guard auth != nil, isPremium != false, cutOff[ClientProfile.webRemix.name] != true else { return nil }
-        do {
-            let stream = try await webStream(videoID: videoID)
-            return await isCutOff(stream, client: .webRemix, at: (stream.contentLength ?? 0) - 1024) ? nil : stream
-        } catch YTMError.signedOut {
-            throw YTMError.signedOut
-        } catch {
-            return nil
+        guard auth != nil, isPremium != false else { return nil }
+        if cutOff[ClientProfile.webRemix.name] != true {
+            do {
+                let stream = try await webStream(videoID: videoID)
+                let end = (stream.contentLength ?? 0) - 1024
+                if await !isCutOff(stream, client: .webRemix, at: end) { return stream }
+            } catch let error as YTMError where error.isFinal {
+                return nil
+            }
         }
+        if isPremium == true { throw DownloadError.fileRefused }   // a member's file does come, another time
+        return nil
     }
 
     /// visionOS, then iOS Producer for what visionOS calls unplayable, with no account's visitor ID.
-    private func anonymousStream(_ videoID: String, opus: Bool) async throws -> ResolvedStream {
+    private func anonymousStream(_ videoID: String, opus: Bool, toKeep: Bool) async throws -> ResolvedStream {
         let visitorData = await anonymousVisitorData()
         do {
             let player = try await player(videoID, as: .visionOS, visitorData: visitorData)
@@ -44,11 +53,14 @@ extension YTMClient {
         } catch YTMError.unplayable(let reason) {
             // visionOS answers a "Made for Kids" song as it does a missing one; iOS Producer
             // plays the former. Otherwise the first answer stands.
-            guard let player = try? await player(videoID, as: .iosProducer, visitorData: visitorData),
-                  let stream = try? await stream(from: player, client: .iosProducer, opus: opus) else {
+            do {
+                let player = try await player(videoID, as: .iosProducer, visitorData: visitorData)
+                return try await stream(from: player, client: .iosProducer, opus: opus)
+            } catch let error where toKeep && (error as? YTMError)?.isFinal != true {
+                throw error
+            } catch {
                 throw YTMError.unplayable(reason)
             }
-            return stream
         }
     }
 
