@@ -114,12 +114,23 @@ import Testing
         if quiet < 8 { throw NeverSettles(window: window.frame.size, page: page?.documentView?.frame.size ?? .zero) }
     }
 
-    /// Rests the pointer on the middle of an element or, with nil, off the window.
+    /// Rests the pointer on the middle of an element or, with nil, off the window. It gets there in a few small steps, as
+    /// a hand's does.
     func point(at element: Element?) async throws {
-        let place = element.map { window.convertPoint(fromScreen: NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-        PretendPointer.move(to: place, in: try #require(window.contentView))
-        try await settle()
+        let view = try #require(window.contentView)
+        guard let element else {
+            PretendPointer.move(to: nil, in: view)
+            return try await settle()
+        }
+        let place = window.convertPoint(fromScreen: NSPoint(x: element.frame.midX, y: element.frame.midY))
+        for step in (0..<4).reversed() {
+            PretendPointer.move(to: NSPoint(x: place.x - Double(step), y: place.y), in: view)
+            try await settle()
+        }
     }
+
+    /// For a test the pointer's news didn't reach: where it is, what's there, and who follows it.
+    var pointerNews: String { window.contentView.map(PretendPointer.news) ?? "no view" }
 
     struct NeverSettles: Error { let window: NSSize, page: NSSize }
 
@@ -216,12 +227,12 @@ final class PretendPointer: NSEvent {
         }
     }()
 
-    /// To a place in the view's window, or off it: told, as AppKit would, to whoever follows it there.
+    /// To a place in the view's window, or off it: told, as AppKit would, to whoever follows it there. That can be a view
+    /// further in too.
     @MainActor static func move(to place: NSPoint?, in view: NSView) {
         answers
-        if view.trackingAreas.isEmpty { view.updateTrackingAreas() }
         at = view.window.flatMap { window in place.map { (ObjectIdentifier(window), $0) } }
-        for area in view.trackingAreas {
+        for (view, area) in followers(in: view) {
             func event(_ kind: NSEvent.EventType) -> NSEvent {
                 let event = PretendPointer()
                 (event.kind, event.place) = (kind, place ?? NSPoint(x: -10, y: -10))
@@ -229,13 +240,27 @@ final class PretendPointer: NSEvent {
                 return event
             }
             guard let owner = area.owner as? NSResponder else { continue }
-            if place == nil {
-                owner.mouseExited(with: event(.mouseExited))
-            } else {
+            if let place, view.visibleRect.contains(view.convert(place, from: nil)) {
                 owner.mouseEntered(with: event(.mouseEntered))
                 owner.mouseMoved(with: event(.mouseMoved))
+            } else {
+                owner.mouseExited(with: event(.mouseExited))
             }
         }
+    }
+
+    /// Who follows the pointer in a view and those in it. Brought up to date first, even where some do already:
+    /// SwiftUI has one for the pointer's shape and another for hovering.
+    @MainActor private static func followers(in view: NSView) -> [(NSView, NSTrackingArea)] {
+        view.updateTrackingAreas()
+        return view.trackingAreas.map { (view, $0) } + view.subviews.flatMap(followers)
+    }
+
+    @MainActor static func news(in view: NSView) -> String {
+        func name(_ thing: Any?) -> String { thing.map { String("\(Swift.type(of: $0))".prefix(60)) } ?? "nothing" }
+        let there = at.map { name(view.hitTest($0.place)) } ?? "nothing"
+        let who = followers(in: view).map { "\(name($0)) \($0.visibleRect), told: \(name($1.owner))" }
+        return "pointer at \(at.map { "\($0.place)" } ?? "none"), on \(there); followed by:\n\(who.joined(separator: "\n"))"
     }
 
     /// Whether SwiftUI hears of it on this macOS, asked of a view with nothing of ytms in it. So a test that needs it is

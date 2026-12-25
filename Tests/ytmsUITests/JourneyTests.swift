@@ -142,7 +142,8 @@ extension WindowTests {
             let links = try await shown("Button", "Artist "), menus = try await shown("MenuButton").count
             #expect(links.isEmpty == !tabsEverywhere, "without it only text, for speed")
             try await ytms.point(at: ytms.pageElements.control("Song 2"))
-            #expect(try await shown("Button", "Artist ") == (tabsEverywhere ? links : ["Artist 2"]))
+            #expect(try await shown("Button", "Artist ") == (tabsEverywhere ? links : ["Artist 2"]),
+                    "\(ytms.pointerNews)")
             #expect(try await shown("Button", "Guest ").contains("Guest 2"))
             #expect(try await shown("MenuButton").count == menus + 1, "the row's …")
 
