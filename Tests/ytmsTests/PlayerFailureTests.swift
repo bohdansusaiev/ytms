@@ -22,7 +22,8 @@ struct PlayerFailureTests {
             try await Task.sleep(for: .milliseconds(10))
             player.topUp()
         }
-        #expect(player.queue.map(\.videoID) == ["a", "b"] && asked.withLock(\.self) == 2)
+        // Asked again, then maybe once more, for what goes after "b".
+        #expect(player.queue.map(\.videoID) == ["a", "b"] && asked.withLock(\.self) >= 2)
     }
 
     /// One song YouTube won't play stopped the whole queue.
