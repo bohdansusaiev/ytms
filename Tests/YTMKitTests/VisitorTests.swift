@@ -123,6 +123,45 @@ import Testing
         #expect(store.data.withLock { $0 } == nil)
     }
 
+    /// YouTube takes the ID for a bot's: opening ytms again got another, until they were kept.
+    @Test(arguments: [false, true]) func oneTakenForABotsIsntKept(signedIn: Bool) async throws {
+        Pretend.reset(loginRequired: ["song": Self.botCheck])
+        let store = Kept(), client = client(store)
+        if signedIn {
+            await client.setAuth(account())
+            await client.setPremium(false)
+        }
+        let asked = await client.anonymousVisitorData()
+        #expect(store.visitorID == asked)
+        await #expect(throws: YTMError.loginRequired(Self.botCheck)) { try await client.stream(videoID: "song") }
+        #expect(store.visitorID == nil)
+        #expect(await self.client(store).anonymousVisitorData() != asked)
+    }
+
+    /// These say nothing of the ID.
+    @Test(arguments: ["This is a private video. Please sign in to verify that you may see it.", "Sign in to confirm your age"])
+    func oneIsKeptWhenAVideoIsRefused(_ reason: String) async throws {
+        Pretend.reset(loginRequired: ["song": reason])
+        let store = Kept()
+        await #expect(throws: YTMError.self) { try await client(store).stream(videoID: "song") }
+        #expect(store.visitorID == "visitor1")
+    }
+
+    /// The bot check comes once the ID it's about has been replaced: the new one stays.
+    @Test func aLateBotCheckIsAboutTheOldOne() async throws {
+        Pretend.reset(refusing: ["visitor1"], holding: "/player/late", loginRequired: ["late": Self.botCheck])
+        let store = Kept(), client = client(store)
+        let late = Task { try await client.stream(videoID: "late") }
+        while !Pretend.isHolding { try await Task.sleep(for: .milliseconds(1)) }
+        _ = try await client.stream(videoID: "song")
+        #expect(store.visitorID == "visitor2")
+        Pretend.letGo()
+        await #expect(throws: YTMError.loginRequired(Self.botCheck)) { try await late.value }
+        #expect(store.visitorID == "visitor2")
+    }
+
+    private static let botCheck = "Sign in to confirm you’re not a bot"
+
     private func client(_ store: Kept) -> YTMClient {
         YTMClient(session: Pretend.session,
                   visitors: VisitorStore(load: { store.data.withLock { $0 } }, save: { new in store.data.withLock { $0 = new } }))
@@ -138,11 +177,17 @@ import Testing
     }
 }
 
+private extension YTMClient {
+    func setPremium(_ isPremium: Bool) { self.isPremium = isPremium }
+}
+
 /// YouTube, with a new visitor ID on each page; the files of some are refused past 1 MiB.
 private final class Pretend: URLProtocol, @unchecked Sendable {
     private struct State {
         var pages = 0
         var refused: Set<String> = []
+        /// By song: why its player answers that you have to sign in.
+        var loginRequired: [String: String] = [:]
         /// The first answer at this path (`/<visitor>/<song>`, or `/player/<song>`) waits for `letGo()`.
         var holding: String?
         var held: Pretend?
@@ -156,8 +201,8 @@ private final class Pretend: URLProtocol, @unchecked Sendable {
 
     static var pages: Int { state.withLock { $0.pages } }
     static var isHolding: Bool { state.withLock { $0.held != nil } }
-    static func reset(refusing refused: Set<String> = [], holding: String? = nil) {
-        state.withLock { $0 = State(refused: refused, holding: holding) }
+    static func reset(refusing refused: Set<String> = [], holding: String? = nil, loginRequired: [String: String] = [:]) {
+        state.withLock { $0 = State(refused: refused, loginRequired: loginRequired, holding: holding) }
     }
     static func letGo() { state.withLock { $0.held.take() }?.answer() }
 
@@ -182,6 +227,9 @@ private final class Pretend: URLProtocol, @unchecked Sendable {
                 "adaptiveFormats":[{"itag":140,"mimeType":"audio/mp4","contentLength":"5000000",
                 "url":"https://files.test/\#(visitor)/\#(song)"}]}}
                 """#
+            if let reason = Self.state.withLock({ $0.loginRequired[song] }) {
+                body = #"{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"\#(reason)"}}"#
+            }
         } else if Self.state.withLock({ $0.refused.contains(url.pathComponents.dropFirst().first ?? "") }) {
             status = 403
         }

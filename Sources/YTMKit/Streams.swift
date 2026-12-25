@@ -98,7 +98,14 @@ extension YTMClient {
         if !visitorData.isEmpty { request.setValue(visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id") }
         request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
         let response = try await send(request)
-        if let error = Self.playabilityError(response["playabilityStatus"]) { throw error }
+        if let error = Self.playabilityError(response["playabilityStatus"]) {
+            // Taken for a bot's, the ID isn't kept: the next launch asks with another. A private video's answer is a
+            // `loginRequired` too, so by its words, which `hl` has in English; any it doesn't know leave the ID alone.
+            if case .loginRequired(let reason) = error, reason.contains("not a bot"), isCurrent(visitorData) {
+                forgetVisitor()
+            }
+            throw error
+        }
         return response
     }
 
@@ -190,7 +197,8 @@ extension YTMClient {
               status == 403 || (200..<300).contains(status) else { return false }
         if isCurrent(file.visitorData) {
             cutOff[client.name] = status == 403
-            if status == 403, client.name != ClientProfile.webRemix.name { forgetVisitor() }   // the next launch asks anew
+            // The next launch asks anew.
+            if status == 403, client.name != ClientProfile.webRemix.name { forgetVisitor() }
         }
         return status == 403
     }
