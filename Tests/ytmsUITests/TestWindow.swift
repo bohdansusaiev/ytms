@@ -161,7 +161,7 @@ import Testing
 /// Ends the run, saying what it was doing, if `body` isn't done in `seconds`: a test whose own thread is stuck in
 /// SwiftUI's layout can't fail, only hang.
 @MainActor func unlessStuck<T>(_ what: String, seconds: Double = 20, _ body: () async throws -> T) async rethrows -> T {
-    let stuck = DispatchWorkItem {
+    let stuck = DispatchWorkItem { @Sendable in   // off the main thread, which is the one that's stuck
         FileHandle.standardError.write(Data("✘ ytms froze for \(Int(seconds)) s: \(what)\n".utf8))
         exit(1)
     }
