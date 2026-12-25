@@ -23,9 +23,17 @@ extension [BrowseLink] {
 struct NameLine: View {
     let parts: [NamePart]
     var isLinked = true
+    @Environment(\.page) private var page
 
     var body: some View {
-        if isLinked, parts.contains(where: { $0.item != nil }) {
+        if isLinked, parts.count == 1, let item = parts[0].item {
+            // One name, as in most rows: all of the text is the link. Looking up where names are drawn costs far more,
+            // and with Keyboard navigation on every row has its links from the start.
+            Button { if let target = item.page { page?.wrappedValue = target } } label: { NameText(parts: parts) }
+                .buttonStyle(RowLinkStyle())
+                .accessibilityHint(item.opensHint)
+                .contextMenu { LibraryMenu(item: item) }
+        } else if isLinked, parts.contains(where: { $0.item != nil }) {
             NameText(parts: parts)
                 // VoiceOver has the links; the text only for a name that isn't one.
                 .accessibilityHidden(parts.allSatisfy { $0.item != nil || $0.isSeparator })
@@ -99,7 +107,7 @@ struct NameLinks: ViewModifier {
         }
         .buttonStyle(NameLinkStyle(index: n, links: $links))
         .accessibilityLabel(name)
-        .accessibilityHint(item.isArtist ? "Shows the artist" : "Shows the album")
+        .accessibilityHint(item.opensHint)
         .contextMenu { LibraryMenu(item: item) }
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX, y: frame.minY)
@@ -130,6 +138,11 @@ private struct NameLinkStyle: ButtonStyle {
             .onHover { links.pointed = $0 ? index : links.pointed == index ? nil : links.pointed }
             .onChange(of: configuration.isPressed) { links.isPressed = $1 }
     }
+}
+
+private extension ShelfItem {
+    /// What a click on its name does, for VoiceOver.
+    var opensHint: LocalizedStringKey { isArtist ? "Shows the artist" : "Shows the album" }
 }
 
 /// The names in a view are links, and which one the pointer is on.

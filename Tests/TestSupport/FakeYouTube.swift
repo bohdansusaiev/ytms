@@ -272,8 +272,13 @@ extension FakeYouTube {
     }
 
     private static func song(_ song: Song) -> Object {
-        func name(_ name: String, _ id: String, _ type: String) -> Object {
-            song.links ? ["runs": [["text": name, "navigationEndpoint": opens(id + name, type)]]] : text(name)
+        /// Several, "Artist A, Artist B", each open their own.
+        func name(_ names: String, _ id: String, _ type: String) -> Object {
+            guard song.links else { return text(names) }
+            let links = names.components(separatedBy: ", ").map { name -> Object in
+                ["text": name, "navigationEndpoint": opens(id + name, type)]
+            }
+            return ["runs": Array(links.map { [$0] }.joined(separator: [["text": ", "]]))]
         }
         return ["musicResponsiveListItemRenderer": [
             "flexColumns": [column(text(song.title)), column(name(song.artist, "UC", "ARTIST")),

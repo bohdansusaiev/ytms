@@ -120,24 +120,30 @@ extension WindowTests {
         }
     }
 
-    /// A song's artist and album open their pages once the pointer has been on its row. The row that scrolls away under it
-    /// isn't still marked when it comes back.
+    /// Each of a song's artists, and its album, open their page. With Keyboard navigation on they're links from the start.
     @Test func aRowsNamesOpenTheirPages() async throws {
-        var library = Self.library(of: 200)
-        library.liked = library.songs.map { song in
-            var song = song
-            song.links = true
-            return song
+        try await TestWindow.with(Self.duets, tabsEverywhere: true) { ytms in
+            for (name, page) in [("Artist 2", "UCArtist 2"), ("Guest 2", "UCGuest 2"), ("Album", "MPREb_Album")] {
+                try await ytms.press(name, on: "liked")
+                #expect(FakeYouTube.asked.contains("browse " + page))
+            }
         }
-        try await TestWindow.with(library) { ytms in
-            @MainActor func shown(_ role: String, _ name: String = "") async throws -> [Element] {
-                try await ytms.pageElements.all.filter { $0.role == role && $0.label.hasPrefix(name) }
+    }
+
+    /// The row under the pointer has its "…", and its names are links; one that scrolled away under it isn't still marked
+    /// when it comes back.
+    @Test(.enabled("this macOS doesn't hear the pretend pointer") { await PretendPointer.isHeard() },
+          arguments: [false, true]) func aRowPointedAtShowsWhatItOffers(tabsEverywhere: Bool) async throws {
+        try await TestWindow.with(Self.duets, tabsEverywhere: tabsEverywhere) { ytms in
+            @MainActor func shown(_ role: String, _ name: String = "") async throws -> [String] {
+                try await ytms.pageElements.all.filter { $0.role == role && $0.label.hasPrefix(name) }.map { $0.label }
             }
             try await ytms.open("liked")
-            #expect(try await shown("Button", "Artist ").isEmpty, "only text, for speed")
-            let menus = try await shown("MenuButton").count
+            let links = try await shown("Button", "Artist "), menus = try await shown("MenuButton").count
+            #expect(links.isEmpty == !tabsEverywhere, "without it only text, for speed")
             try await ytms.point(at: ytms.pageElements.control("Song 2"))
-            #expect(try await shown("Button", "Artist ").map { $0.label } == ["Artist 2"])
+            #expect(try await shown("Button", "Artist ") == (tabsEverywhere ? links : ["Artist 2"]))
+            #expect(try await shown("Button", "Guest ").contains("Guest 2"))
             #expect(try await shown("MenuButton").count == menus + 1, "the row's …")
 
             let page = try #require(ytms.page)
@@ -145,15 +151,21 @@ extension WindowTests {
             try await ytms.point(at: nil)
             try await ytms.scroll(page, to: 0)
             #expect(try await shown("MenuButton").count == menus)
-
-            try await ytms.press("Artist 2")
-            #expect(FakeYouTube.asked.contains("browse UCArtist 2"))
-            try await ytms.open("liked")
-            try await ytms.point(at: ytms.pageElements.control("Song 3"))
-            try await ytms.press("Album")
-            #expect(FakeYouTube.asked.contains("browse MPREb_Album"))
+            try await ytms.press("Guest 2")
+            #expect(FakeYouTube.asked.contains("browse UCGuest 2"))
         }
     }
+
+    /// 200 liked songs of two artists each, "Artist 2, Guest 2", every name with a page.
+    private static let duets: FakeYouTube.Library = {
+        var made = library(of: 200)
+        made.liked = made.songs.enumerated().map { n, song in
+            var song = song
+            (song.artist, song.links) = ("Artist \(n + 1), Guest \(n + 1)", true)
+            return song
+        }
+        return made
+    }()
 
     /// Each click goes on to the next: off, all, one, off. In the bar and in Now Playing, which say so.
     @Test func repeatGoesRoundItsThreeStates() async throws {

@@ -9,7 +9,7 @@ import YTMKit
 @MainActor struct NameLineTests {
     nonisolated static let lines = [["Queen"], ["Above & Beyond", "Richard Bedford", "Zoë Johnston"],
                                     ["AVY", "LTJ", "P", "Ty", "V"], ["Кино", "Björk"], ["أم كلثوم", "Queen", "فيروز"],
-                                    ["宇多田ヒカル", "Y"], ["방탄소년단", "아이유"]]
+                                    ["宇多田ヒカル", "Y"], ["방탄소년단", "아이유"], ["فيروز وأم كلثوم"], ["국립국악원 정악단"]]
 
     @Test(arguments: lines, [20.0, 45, 60, 80, 104, 150, 400]) func linksChangeNothing(names: [String], width: Double) throws {
         let parts = names.map { BrowseLink(name: $0, browseID: "UC" + $0) }.nameParts

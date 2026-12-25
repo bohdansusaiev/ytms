@@ -184,7 +184,7 @@ import Testing
     }
 }
 
-/// The pointer as the window hears of it, with the real one left alone: a window off screen never gets it.
+/// The pointer as a window hears of it, with the real one left alone: a window off screen never gets it.
 final class PretendPointer: NSEvent {
     private var kind = NSEvent.EventType.mouseMoved, place = NSPoint.zero, area: NSTrackingArea?
     private var over: NSWindow?, number = 0
@@ -196,27 +196,67 @@ final class PretendPointer: NSEvent {
     override var timestamp: TimeInterval { ProcessInfo.processInfo.systemUptime }
     override var modifierFlags: NSEvent.ModifierFlags { [] }
 
-    /// SwiftUI takes no notice of a pointer that's hidden, as it is while someone types.
-    private static let neverHidden: Void = {
-        guard let method = class_getClassMethod(NSCursor.self, NSSelectorFromString("_isHidden")) else { return }
-        let no: @convention(block) (AnyObject) -> Bool = { _ in false }
-        method_setImplementation(method, imp_implementationWithBlock(no))
+    /// Where it is, for whoever asks its window; nil while it's off it.
+    @MainActor private static var at: (window: ObjectIdentifier, place: NSPoint)?
+    /// SwiftUI takes no notice of a pointer that's hidden, as it is while someone types, and may ask where it is.
+    private static let answers: Void = {
+        if let method = class_getClassMethod(NSCursor.self, NSSelectorFromString("_isHidden")) {
+            let no: @convention(block) (AnyObject) -> Bool = { _ in false }
+            method_setImplementation(method, imp_implementationWithBlock(no))
+        }
+        let asked = #selector(getter: NSWindow.mouseLocationOutsideOfEventStream)
+        if let method = class_getInstanceMethod(NSWindow.self, asked) {
+            let real = unsafeBitCast(method_getImplementation(method),
+                                     to: (@convention(c) (AnyObject, Selector) -> NSPoint).self)
+            let place: @convention(block) (AnyObject) -> NSPoint = { window in
+                let id = ObjectIdentifier(window)
+                return MainActor.assumeIsolated { at?.window == id ? at?.place : nil } ?? real(window, asked)
+            }
+            method_setImplementation(method, imp_implementationWithBlock(place))
+        }
     }()
 
-    /// To a place in the view's window, or off it.
+    /// To a place in the view's window, or off it: told, as AppKit would, to whoever follows it there.
     @MainActor static func move(to place: NSPoint?, in view: NSView) {
-        neverHidden
+        answers
         if view.trackingAreas.isEmpty { view.updateTrackingAreas() }
-        func event(_ kind: NSEvent.EventType) -> NSEvent {
-            let event = PretendPointer()
-            (event.kind, event.place) = (kind, place ?? NSPoint(x: -10, y: -10))
-            (event.over, event.number) = (view.window, view.window?.windowNumber ?? 0)
-            event.area = view.trackingAreas.first { $0.owner === view }
-            return event
+        at = view.window.flatMap { window in place.map { (ObjectIdentifier(window), $0) } }
+        for area in view.trackingAreas {
+            func event(_ kind: NSEvent.EventType) -> NSEvent {
+                let event = PretendPointer()
+                (event.kind, event.place) = (kind, place ?? NSPoint(x: -10, y: -10))
+                (event.over, event.number, event.area) = (view.window, view.window?.windowNumber ?? 0, area)
+                return event
+            }
+            guard let owner = area.owner as? NSResponder else { continue }
+            if place == nil {
+                owner.mouseExited(with: event(.mouseExited))
+            } else {
+                owner.mouseEntered(with: event(.mouseEntered))
+                owner.mouseMoved(with: event(.mouseMoved))
+            }
         }
-        guard place != nil else { return view.mouseExited(with: event(.mouseExited)) }
-        view.mouseEntered(with: event(.mouseEntered))
-        view.mouseMoved(with: event(.mouseMoved))
+    }
+
+    /// Whether SwiftUI hears of it on this macOS, asked of a view with nothing of ytms in it. So a test that needs it is
+    /// skipped where macOS is why, with a line in the log, and one that runs and fails is about ytms.
+    @MainActor static func isHeard() async -> Bool {
+        final class Heard { var pointer = false }
+        let heard = Heard(), size = NSSize(width: 100, height: 100)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered,
+                              defer: false)
+        window.isReleasedWhenClosed = false
+        let view = NSHostingView(rootView: Color.red.onHover { if $0 { heard.pointer = true } })
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        for _ in 0..<20 where !heard.pointer {
+            try? await Task.sleep(for: .milliseconds(50))
+            move(to: NSPoint(x: 50, y: 50), in: view)
+        }
+        move(to: nil, in: view)
+        window.close()
+        if !heard.pointer { print("NOT COVERED on this macOS: what rows and cards show under the pointer") }
+        return heard.pointer
     }
 }
 
