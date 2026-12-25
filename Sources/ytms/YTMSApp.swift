@@ -202,6 +202,8 @@ struct YTMSApp: App {
         hasLoaded = true
         await downloads.load()   // first: offline, it's all there is to play
         await account.restore()
+        // Not when the account is there but couldn't be read (a locked Keychain): the next launch does.
+        if account.isSignedIn || account.accounts.isEmpty { downloads.resume() }
         await downloads.refreshPlaylists()
         Task(priority: .utility) { await downloads.repairArtists() }
     }

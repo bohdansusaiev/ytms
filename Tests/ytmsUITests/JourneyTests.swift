@@ -48,6 +48,17 @@ extension WindowTests {
         }
     }
 
+    /// The button said the Top 10 was downloaded when none of it was.
+    @Test func aTop10ThatFailedCanBeAskedForAgain() async throws {
+        try await TestWindow.with(Self.small) { ytms in   // its download folder isn't there
+            try await ytms.open("UC1")
+            try await ytms.press("Download Top 10")
+            _ = try await ytms.pageElements.control("Download Top 10")
+            try await ytms.open("downloads")
+            _ = try await ytms.pageElements.control("Queen — Top 10")
+        }
+    }
+
     /// The pick reaches the page at once (with a dot in the setting's name, it didn't).
     @Test func sortingPlaylistsOrdersTheCovers() async throws {
         try await TestWindow.with(Self.small) { ytms in

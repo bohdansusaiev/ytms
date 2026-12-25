@@ -77,7 +77,7 @@ struct ArtistTopSongs: View {
             .padding(.horizontal, 12)
             .frame(height: 28)
             .foregroundStyle(.secondary)
-        } else if let item = snapshotItem {
+        } else if let item = snapshotItem, downloads.contains(item: item.id) {
             Menu {
                 Button("Show in Downloads", systemImage: "arrow.down.to.line") {
                     page?.wrappedValue = .downloads

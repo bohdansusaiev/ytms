@@ -35,6 +35,23 @@ struct SongDownload: Sendable {
         return done
     }
 
+    /// Throws unless `folder` can take a song: its drive is connected and may be written to, and has room.
+    /// ponytail: room for most songs; an hour's mix can still fail at the end.
+    @concurrent static func check(_ folder: URL) async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard FileManager.default.isWritableFile(atPath: folder.path(percentEncoded: false)) else {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [NSURLErrorKey: folder])
+        }
+        let volume = try folder.resourceValues(forKeys: [
+            .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey
+        ])
+        // With what macOS would clear to make room, which only this Mac's own disk says. A server may not say at all.
+        let room = max(Int64(volume.volumeAvailableCapacity ?? 0), volume.volumeAvailableCapacityForImportantUsage ?? 0)
+        if let total = volume.volumeTotalCapacity, total > 0, room < 20 << 20 {
+            throw CocoaError(.fileWriteOutOfSpace, userInfo: [NSURLErrorKey: folder])
+        }
+    }
+
     /// Where a song is filed.
     static func destination(in folder: URL, artist: String, album: String?, title: String) -> URL {
         folder.appending(path: safeName(artist), directoryHint: .isDirectory)
